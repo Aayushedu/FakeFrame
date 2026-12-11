@@ -1,0 +1,286 @@
+#!/usr/bin/env python3
+"""Atomic checkpoint state manager for Fake Frame Malayalam DB upgrade (CP00-CP11)."""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+CP_ORDER = [
+    ("CP00", "Inspect source and create a backup"),
+    ("CP01", "Verify Python and development tools"),
+    ("CP02", "Download IMDb datasets"),
+    ("CP03", "Extract Malayalam movie candidates"),
+    ("CP04", "Verify languages and enrich metadata"),
+    ("CP05", "Clean, validate, and deduplicate records"),
+    ("CP06", "Generate and optimize SQLite database"),
+    ("CP07", "Integrate database into the Android app"),
+    ("CP08", "Verify gameplay and clue-generation compatibility"),
+    ("CP09", "Compile APK and resolve build errors"),
+    ("CP10", "Perform regression and performance testing"),
+    ("CP11", "Generate final APK and completion report"),
+]
+
+
+def utc_now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def atomic_write_text(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.tmp.{os.getpid()}")
+    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, path)
+
+
+def git_info(repo_root: Path) -> dict[str, Any]:
+    if not (repo_root / ".git").exists():
+        return {"branch": None, "commit": None, "dirty": None}
+    try:
+        branch = subprocess.check_output(
+            ["git", "-C", str(repo_root), "rev-parse", "--abbrev-ref", "HEAD"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        ).strip()
+        commit = subprocess.check_output(
+            ["git", "-C", str(repo_root), "rev-parse", "--short", "HEAD"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        ).strip()
+        status = subprocess.check_output(
+            ["git", "-C", str(repo_root), "status", "--porcelain"],
+            text=True,
+            stderr=subprocess.DEVNULL,
+        ).strip()
+        return {"branch": branch, "commit": commit, "dirty": bool(status)}
+    except Exception:
+        return {"branch": None, "commit": None, "dirty": None}
+
+
+def default_state(project_root: Path) -> dict[str, Any]:
+    return {
+        "project": "Fake Frame — Offline Malayalam Movie Database Upgrade",
+        "updated_at": utc_now(),
+        "paused": False,
+        "git": git_info(project_root),
+        "checkpoints": {
+            cp_id: {
+                "id": cp_id,
+                "title": title,
+                "status": "pending",
+                "updated_at": None,
+                "completed_work": [],
+                "remaining_work": [],
+                "artifacts": [],
+                "validation": [],
+                "errors": [],
+                "next_action": "",
+            }
+            for cp_id, title in CP_ORDER
+        },
+        "metrics": {},
+        "changelog": [],
+        "errors": [],
+    }
+
+
+def load_state(project_root: Path) -> dict[str, Any]:
+    state_path = project_root / "checkpoints" / "state.json"
+    if state_path.exists():
+        return json.loads(state_path.read_text(encoding="utf-8"))
+    return default_state(project_root)
+
+
+def save_all(project_root: Path, state: dict[str, Any]) -> None:
+    cp_dir = project_root / "checkpoints"
+    cp_dir.mkdir(parents=True, exist_ok=True)
+    state["updated_at"] = utc_now()
+    state["git"] = git_info(project_root)
+
+    atomic_write_text(cp_dir / "state.json", json.dumps(state, indent=2, ensure_ascii=False) + "\n")
+
+    # Render PROGRESS.md
+    lines = [
+        "# Fake Frame — Offline Malayalam Database Progress",
+        "",
+        f"- **Updated (UTC):** {state['updated_at']}",
+        f"- **Paused:** `{state.get('paused', False)}`",
+        f"- **Git:** branch=`{state['git'].get('branch')}`, commit=`{state['git'].get('commit')}`, dirty=`{state['git'].get('dirty')}`",
+        "",
+        "## Checkpoints",
+        "",
+    ]
+    earliest_incomplete = None
+    for cp_id, title in CP_ORDER:
+        cp = state["checkpoints"][cp_id]
+        st = cp["status"]
+        if st != "completed" and earliest_incomplete is None:
+            earliest_incomplete = (cp_id, cp)
+        badge = {"completed": "[DONE]", "in progress": "[IN PROGRESS]", "failed": "[FAILED]"}.get(st, "[PENDING]")
+        lines.append(f"### {cp_id} — {title} `{badge}` ({st})")
+        if cp.get("updated_at"):
+            lines.append(f"- **Last update:** {cp['updated_at']}")
+        if cp.get("completed_work"):
+            lines.append("- **Completed:**")
+            for item in cp["completed_work"]:
+                lines.append(f"  - {item}")
+        if cp.get("remaining_work"):
+            lines.append("- **Remaining:**")
+            for item in cp["remaining_work"]:
+                lines.append(f"  - {item}")
+        if cp.get("artifacts"):
+            lines.append("- **Artifacts:**")
+            for a in cp["artifacts"]:
+                lines.append(f"  - `{a}`")
+        if cp.get("validation"):
+            lines.append("- **Validation:**")
+            for v in cp["validation"]:
+                lines.append(f"  - {v}")
+        if cp.get("errors"):
+            lines.append("- **Errors:**")
+            for e in cp["errors"]:
+                lines.append(f"  - {e}")
+        if cp.get("next_action"):
+            lines.append(f"- **Next action:** {cp['next_action']}")
+        lines.append("")
+
+    if state.get("metrics"):
+        lines.append("## Metrics")
+        lines.append("")
+        for k, v in state["metrics"].items():
+            lines.append(f"- **{k}:** `{v}`")
+        lines.append("")
+
+    atomic_write_text(cp_dir / "PROGRESS.md", "\n".join(lines))
+
+    # Render RESUME.md
+    if earliest_incomplete is None:
+        resume_lines = [
+            "# Fake Frame — Resume Instructions",
+            "",
+            "- **Status:** All checkpoints (`CP00`–`CP11`) are `completed` and verified.",
+            f"- **Last verified (UTC):** {state['updated_at']}",
+            f"- **Git:** branch=`{state['git'].get('branch')}`, commit=`{state['git'].get('commit')}`, dirty=`{state['git'].get('dirty')}`",
+            "",
+            "1. Inspect `checkpoints/state.json`, `checkpoints/PROGRESS.md`, `app/src/main/assets/movies.db`, and release/debug APKs.",
+            "2. No pending work remains unless additional manual checks or changes are requested.",
+            "",
+        ]
+    else:
+        cp_id, cp = earliest_incomplete
+        resume_lines = [
+            "# Fake Frame — Resume Instructions",
+            "",
+            f"- **Resume point:** `{cp_id}` — {cp['title']} (status: `{cp['status']}`)",
+            f"- **Updated (UTC):** {state['updated_at']}",
+            f"- **Git:** branch=`{state['git'].get('branch')}`, commit=`{state['git'].get('commit')}`, dirty=`{state['git'].get('dirty')}`",
+            "",
+            "## Steps on RESUME",
+            "",
+            "1. Read `checkpoints/state.json`, `checkpoints/PROGRESS.md`, and `checkpoints/ERRORS.md`.",
+            "2. Verify prior completed artifacts on disk without re-running valid steps.",
+            f"3. Execute exact next action for `{cp_id}`: {cp.get('next_action') or 'Continue stage cleanly.'}",
+            "",
+        ]
+    atomic_write_text(cp_dir / "RESUME.md", "\n".join(resume_lines))
+
+    # Render CHANGELOG.md
+    cl_lines = ["# Fake Frame — Database Upgrade Changelog & Decisions", ""]
+    for entry in state.get("changelog", []):
+        cl_lines.append(f"- **{entry['time']}** [{entry['cp']}]: {entry['summary']}")
+        for f in entry.get("files", []):
+            cl_lines.append(f"  - `{f}`")
+    cl_lines.append("")
+    atomic_write_text(cp_dir / "CHANGELOG.md", "\n".join(cl_lines))
+
+    # Render ERRORS.md
+    err_lines = ["# Fake Frame — Unresolved Errors & Attempted Fixes", ""]
+    active_errors = [e for e in state.get("errors", []) if not e.get("resolved")]
+    resolved_errors = [e for e in state.get("errors", []) if e.get("resolved")]
+    err_lines.append("## Unresolved Errors")
+    err_lines.append("")
+    if not active_errors:
+        err_lines.append("- None.")
+    else:
+        for e in active_errors:
+            err_lines.append(f"- **{e['time']}** [{e['cp']}]: {e['message']}")
+            if e.get("fix"):
+                err_lines.append(f"  - Attempted fix: {e['fix']}")
+    err_lines.extend(["", "## Resolved History", ""])
+    if not resolved_errors:
+        err_lines.append("- None.")
+    else:
+        for e in resolved_errors:
+            err_lines.append(f"- **{e['time']}** [{e['cp']}] (resolved): {e['message']} -> {e.get('fix', '')}")
+    err_lines.append("")
+    atomic_write_text(cp_dir / "ERRORS.md", "\n".join(err_lines))
+
+
+def update_cp(
+    project_root: Path,
+    cp_id: str,
+    *,
+    status: str | None = None,
+    completed_work: list[str] | None = None,
+    remaining_work: list[str] | None = None,
+    artifacts: list[str] | None = None,
+    validation: list[str] | None = None,
+    errors: list[str] | None = None,
+    next_action: str | None = None,
+    metrics_update: dict[str, Any] | None = None,
+    changelog_summary: str | None = None,
+    changelog_files: list[str] | None = None,
+    paused: bool | None = None,
+) -> dict[str, Any]:
+    state = load_state(project_root)
+    cp = state["checkpoints"][cp_id]
+    cp["updated_at"] = utc_now()
+    if status is not None:
+        cp["status"] = status
+    if completed_work is not None:
+        cp["completed_work"] = completed_work
+    if remaining_work is not None:
+        cp["remaining_work"] = remaining_work
+    if artifacts is not None:
+        cp["artifacts"] = artifacts
+    if validation is not None:
+        cp["validation"] = validation
+    if errors is not None:
+        cp["errors"] = errors
+    if next_action is not None:
+        cp["next_action"] = next_action
+    if paused is not None:
+        state["paused"] = paused
+    if metrics_update:
+        state.setdefault("metrics", {}).update(metrics_update)
+    if changelog_summary:
+        state.setdefault("changelog", []).append(
+            {
+                "time": utc_now(),
+                "cp": cp_id,
+                "summary": changelog_summary,
+                "files": changelog_files or [],
+            }
+        )
+    save_all(project_root, state)
+    return state
+
+
+def record_error(project_root: Path, cp_id: str, message: str, fix: str = "", resolved: bool = False) -> None:
+    state = load_state(project_root)
+    state.setdefault("errors", []).append(
+        {
+            "time": utc_now(),
+            "cp": cp_id,
+            "message": message,
+            "fix": fix,
+            "resolved": resolved,
+        }
+    )
+    save_all(project_root, state)

@@ -1,0 +1,44 @@
+# Fake Frame — Android
+
+Native Kotlin + Jetpack Compose + Material 3 Expressive pass-and-play party game app for Android 6.0+ (`minSdk = 23`, `compileSdk = 36`, `targetSdk = 36`), upgraded to the **Fake Frame** Expressive design language while preserving all existing modes, data schemas, and offline gameplay.
+
+## Stack & Bundled Assets
+
+- **UI Stack:** Native Android (Kotlin + Jetpack Compose + Material 3 Expressive)
+- **Bundled Offline Fonts:** `Bricolage Grotesque` (Bold/ExtraBold) and `DM Sans` (Regular/Medium/Bold) in `app/src/main/res/font/` (no runtime internet font fetches)
+- **Data Preservation:** Uses `com.fakeframes.game` and preserves existing `SharedPreferences` (`players`, `appearance`, `movie_filters`, `party_prompts`) and `files/wikidata-genres.json` so existing user data upgrades safely.
+
+## Build & Sign Commands
+
+Requires **JDK 17**, **Android SDK 36** (`platforms;android-36`, `build-tools;35.0.0`), and the bundled **Gradle 8.11.1** wrapper:
+
+```bash
+# Build debug APK (debug-signed)
+./gradlew assembleDebug
+
+# Run JVM unit tests and Android Lint
+./gradlew testDebugUnitTest lintDebug
+
+# Run instrumentation UI tests on a connected device/emulator
+./gradlew connectedDebugAndroidTest
+
+# Build and sign a release APK (after configuring signingConfig or signing with apksigner)
+./gradlew assembleRelease
+apksigner sign --ks path/to/release.jks --out app-release-signed.apk app/build/outputs/apk/release/app-release-unsigned.apk
+```
+
+- Debug APK output: `app/build/outputs/apk/debug/app-debug.apk`
+- Unsigned release APK output: `app/build/outputs/apk/release/app-release-unsigned.apk`
+
+## Gameplay & Features
+
+- **Movie Impostor (3–20 players):** Private pass-and-play reveals (`1..N` impostors), secret discussion, private ballot with self-vote block, multi-impostor ties, and session scoreboard (`+1 pt` per winning player, `0 pt` on ties). Uses 12 curated starter movies offline plus key-free **Wikidata Action API** downloads/refresh (`CC0 1.0 Public Domain Dedication`). Clues come only from themes, optional characters, and actors (never genres or synopses).
+- **Word Impostor:** Completely offline categories (`Random`, `Animals`, `Objects`, `Jobs`, `Food`, `Nature`, `Places`) with toggleable category hint and non-repeating round picks.
+- **Truth or Dare (Spotlight Shuffle):** Powered solely by participant-supplied prompts entered in-app or imported from `.txt` (`Truth: ...` / `Dare: ...`, max 256 KB; see [`sample_truth_or_dare.txt`](sample_truth_or_dare.txt)). Includes animated wheel spin, optional 60s card timer, flip animations, and pass/decline at zero penalty.
+- **Look and feel:** Five switchable themes (`Midnight Party`, `Sunny Side`, `Neon Arcade`, `Retro Reel`, `AMOLED Black`) plus preserved `Follow device` and custom hue wheel options, paired with `Animations`, `Sound effects`, and `Haptic buzz` toggles.
+
+## Current Scope & Limitations
+
+- Movie records depend on crowd-curated Wikidata statements; missing years, cast, characters, or themes are reported honestly, and movies with zero eligible clues under active filters are skipped.
+- Does not ship the hypothetical 90+ rewritten movie list mentioned in early mockups; all starter movies and downloaded Wikidata metadata contain only verified facts.
+- Local pass-and-play only (no online multiplayer); active round state and scores are session-scoped.

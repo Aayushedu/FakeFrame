@@ -1,0 +1,516 @@
+package com.fakeframes.game
+
+import android.content.SharedPreferences
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONObject
+import java.security.SecureRandom
+import kotlin.random.asKotlinRandom
+
+val supportedLanguages = linkedMapOf(
+    "all" to "All languages",
+    "en" to "English",
+    "ml" to "Malayalam",
+    "ta" to "Tamil",
+    "hi" to "Hindi",
+    "te" to "Telugu",
+    "kn" to "Kannada",
+    "ko" to "Korean",
+    "ja" to "Japanese"
+)
+
+val wordCategories: List<String> = listOf(
+    "Random",
+    "Animals",
+    "Objects",
+    "Jobs",
+    "Food",
+    "Nature",
+    "Places"
+)
+
+data class PlayerSlot(
+    val id: Int,
+    val name: String,
+    val colorIndex: Int = (id - 1) % 20,
+    val avatarIndex: Int = (id - 1) % 20
+)
+
+val wordDeck: List<Movie> = listOf(
+    // Food
+    "Pizza" to "Food",
+    "Chocolate" to "Food",
+    "Popcorn" to "Food",
+    "Sushi" to "Food",
+    "Coconut" to "Food",
+    "Pineapple" to "Food",
+    "Taco" to "Food",
+    "Croissant" to "Food",
+    "Pancake" to "Food",
+    // Animals
+    "Penguin" to "Animals",
+    "Giraffe" to "Animals",
+    "Elephant" to "Animals",
+    "Dolphin" to "Animals",
+    "Octopus" to "Animals",
+    "Chameleon" to "Animals",
+    "Flamingo" to "Animals",
+    "Kangaroo" to "Animals",
+    // Objects
+    "Guitar" to "Objects",
+    "Piano" to "Objects",
+    "Telescope" to "Objects",
+    "Camera" to "Objects",
+    "Umbrella" to "Objects",
+    "Backpack" to "Objects",
+    "Clock" to "Objects",
+    "Scissors" to "Objects",
+    "Lantern" to "Objects",
+    "Compass" to "Objects",
+    "Robot" to "Objects",
+    "Chessboard" to "Objects",
+    // Jobs
+    "Doctor" to "Jobs",
+    "Chef" to "Jobs",
+    "Pilot" to "Jobs",
+    "Teacher" to "Jobs",
+    "Firefighter" to "Jobs",
+    "Astronaut" to "Jobs",
+    "Detective" to "Jobs",
+    "Architect" to "Jobs",
+    // Nature
+    "Volcano" to "Nature",
+    "Rainbow" to "Nature",
+    "Waterfall" to "Nature",
+    "Thunder" to "Nature",
+    "Camping" to "Nature",
+    "Glacier" to "Nature",
+    "Monsoon" to "Nature",
+    "Canyon" to "Nature",
+    // Places
+    "Airport" to "Places",
+    "Lighthouse" to "Places",
+    "Library" to "Places",
+    "Castle" to "Places",
+    "Subway" to "Places",
+    "Museum" to "Places",
+    "Rooftop" to "Places",
+    "Harbor" to "Places"
+).mapIndexed { i, (word, category) ->
+    Movie(
+        id = -1000 - i,
+        title = word,
+        year = "",
+        language = category,
+        clues = listOf(category)
+    )
+}
+
+class GameState(
+    private val repo: MovieRepository? = null,
+    private val playerPrefs: SharedPreferences? = null,
+    private val filterPrefs: SharedPreferences? = null
+) : ViewModel() {
+
+    private var nextPlayerId = 5
+
+    var screen by mutableStateOf("home")
+    var topTab by mutableStateOf("home") // "home" | "players" | "themes"
+    var gameMode by mutableStateOf("movie") // "movie" | "word" | "party"
+
+    var wordHint by mutableStateOf(true)
+    var wordCategory by mutableStateOf("Random")
+
+    val playerSlots = mutableStateListOf(
+        PlayerSlot(1, "Player 1", 0, 0),
+        PlayerSlot(2, "Player 2", 1, 1),
+        PlayerSlot(3, "Player 3", 2, 2),
+        PlayerSlot(4, "Player 4", 3, 3)
+    )
+
+    var language by mutableStateOf("all")
+    var impostorCount by mutableIntStateOf(1)
+    var clueCount by mutableIntStateOf(1)
+    var allowCharacters by mutableStateOf(true)
+    // 0 = Any year, -1 = Classics (< 1980), 1980..2020 = decade start
+    var releaseDecade by mutableIntStateOf(0)
+
+    var movie by mutableStateOf<Movie?>(null)
+    var impostors by mutableStateOf(setOf<Int>())
+    var hints by mutableStateOf(listOf<String>())
+    var index by mutableIntStateOf(0)
+    var reveal by mutableStateOf(false)
+    var votes by mutableStateOf(listOf<Int>())
+    var eliminated by mutableStateOf(setOf<Int>())
+
+    var cached by mutableStateOf(listOf<Movie>())
+    var recent by mutableStateOf(listOf<Int>())
+    var message by mutableStateOf("")
+    var scores by mutableStateOf<Map<Int, Int>>(emptyMap())
+    var roundsPlayed by mutableIntStateOf(0)
+    var lastWinnerIndices by mutableStateOf(setOf<Int>())
+
+    // Preserved in-memory session state (optional field retained for test compatibility)
+    var token by mutableStateOf("")
+    var libraryPage by mutableIntStateOf(1)
+    var isSyncing by mutableStateOf(false)
+    var cacheLoaded by mutableStateOf(repo == null)
+    var cacheError by mutableStateOf(false)
+
+    private val rng = SecureRandom().asKotlinRandom()
+
+    init {
+        playerPrefs?.getString("players", null)?.let { saved ->
+            runCatching {
+                val a = JSONArray(saved)
+                val loaded = (0 until a.length()).map { i ->
+                    val p = a.getJSONObject(i)
+                    PlayerSlot(
+                        id = p.getInt("id"),
+                        name = p.getString("name"),
+                        colorIndex = p.optInt("color", i % 20).coerceIn(0, 19),
+                        avatarIndex = p.optInt("avatar", i % 20).coerceIn(0, 19)
+                    )
+                }
+                if (loaded.size in 3..20 && loaded.map { it.id }.distinct().size == loaded.size) {
+                    playerSlots.clear()
+                    playerSlots.addAll(loaded)
+                    nextPlayerId = (loaded.maxOfOrNull { it.id } ?: 0) + 1
+                }
+            }
+        }
+        filterPrefs?.let { prefs ->
+            releaseDecade = prefs.getInt("decade", 0)
+            language = prefs.getString("language", "all") ?: "all"
+            allowCharacters = prefs.getBoolean("allow_characters", true)
+            clueCount = prefs.getInt("clue_count", 1).coerceIn(1, 3)
+        }
+        if (repo != null) {
+            viewModelScope.launch {
+                try {
+                    cached = repo.load()
+                } catch (_: Exception) {
+                    cacheError = true
+                    message = "Movie cache could not be read. It has been kept for recovery."
+                } finally {
+                    cacheLoaded = true
+                }
+            }
+        }
+    }
+
+    fun playerNames(): List<String> = playerSlots.map { it.name }
+
+    private fun savePlayers() {
+        val a = JSONArray()
+        playerSlots.forEach {
+            a.put(
+                JSONObject()
+                    .put("id", it.id)
+                    .put("name", it.name)
+                    .put("color", it.colorIndex)
+                    .put("avatar", it.avatarIndex)
+            )
+        }
+        playerPrefs?.edit()?.putString("players", a.toString())?.apply()
+    }
+
+    fun persistMovieFilters() {
+        filterPrefs?.edit()
+            ?.putInt("decade", releaseDecade)
+            ?.putString("language", language)
+            ?.putBoolean("allow_characters", allowCharacters)
+            ?.putInt("clue_count", clueCount)
+            ?.apply()
+    }
+
+    fun setPlayersForTest(names: List<String>) {
+        playerSlots.clear()
+        names.forEach { name ->
+            val idx = nextPlayerId - 1
+            playerSlots.add(PlayerSlot(nextPlayerId++, name, idx % 20, idx % 20))
+        }
+        impostorCount = impostorCount.coerceIn(1, ((playerSlots.size - 1) / 2).coerceAtLeast(1))
+    }
+
+    fun addPlayer() {
+        if (playerSlots.size >= 20) return
+        val existing = playerSlots.map { it.name.trim().lowercase() }.toSet()
+        var candidateNum = playerSlots.size + 1
+        while ("player $candidateNum" in existing) {
+            candidateNum++
+        }
+        val slotNum = nextPlayerId++
+        playerSlots.add(PlayerSlot(slotNum, "Player $candidateNum", (slotNum - 1) % 20, (slotNum - 1) % 20))
+        savePlayers()
+    }
+
+    fun removePlayerAt(i: Int) {
+        if (playerSlots.size <= 3 || i !in playerSlots.indices) return
+        playerSlots.removeAt(i)
+        savePlayers()
+        impostorCount = impostorCount.coerceIn(1, ((playerSlots.size - 1) / 2).coerceAtLeast(1))
+    }
+
+    fun updatePlayer(i: Int, name: String) {
+        if (i !in playerSlots.indices) return
+        playerSlots[i] = playerSlots[i].copy(name = name)
+        savePlayers()
+    }
+
+    fun cyclePlayerColor(i: Int) {
+        if (i in playerSlots.indices) {
+            playerSlots[i] = playerSlots[i].copy(
+                colorIndex = (playerSlots[i].colorIndex + 1) % 20,
+                avatarIndex = (playerSlots[i].avatarIndex + 1) % 20
+            )
+            savePlayers()
+        }
+    }
+
+    fun setPlayerColor(i: Int, colorIndex: Int) {
+        if (i in playerSlots.indices) {
+            playerSlots[i] = playerSlots[i].copy(colorIndex = colorIndex.mod(20))
+            savePlayers()
+        }
+    }
+
+    fun hasValidPlayers(): Boolean {
+        if (playerSlots.size < 3) return false
+        val trimmed = playerSlots.map { it.name.trim() }
+        return trimmed.all { it.isNotEmpty() } &&
+            trimmed.map { it.lowercase() }.distinct().size == trimmed.size
+    }
+
+    fun selectLanguage(code: String) {
+        language = code
+        if (!isSyncing) libraryPage = 1
+        message = ""
+        persistMovieFilters()
+    }
+
+    fun selectDecade(decade: Int) {
+        releaseDecade = if (decade != 0 && releaseDecade == decade) 0 else decade
+        message = ""
+        persistMovieFilters()
+    }
+
+    fun navigateTo(target: String) {
+        reveal = false
+        message = ""
+        screen = target
+        when (target) {
+            "home" -> topTab = "home"
+            "players" -> topTab = "players"
+            "settings" -> topTab = "themes"
+        }
+    }
+
+    fun combinedLibrary(): List<Movie> =
+        cached + demoMovies.filter { d ->
+            cached.none { it.title.equals(d.title, ignoreCase = true) && it.year == d.year }
+        }
+
+    fun eligibleClues(movie: Movie): List<String> = movie.clues.filter {
+        it.startsWith("Theme: ") || it.startsWith("Actor: ") || (allowCharacters && it.startsWith("Character: "))
+    }
+
+    fun availableMovies(lang: String = language, minClues: Int = clueCount): List<Movie> =
+        combinedLibrary().filter { m ->
+            val langOk = lang == "all" || m.language == lang
+            val yearNum = m.year.toIntOrNull()
+            val yearOk = when (releaseDecade) {
+                0 -> true
+                -1 -> yearNum != null && yearNum < 1980
+                else -> yearNum != null && yearNum in releaseDecade..(releaseDecade + 9)
+            }
+            langOk && yearOk && eligibleClues(m).size >= minClues
+        }
+
+    fun isActiveRound(): Boolean = screen in setOf("reveal", "discussion", "vote")
+
+    fun start() {
+        if (!hasValidPlayers()) {
+            message = "Player names must be non-empty and unique."
+            return
+        }
+        for (i in playerSlots.indices) {
+            val trimmed = playerSlots[i].name.trim()
+            if (playerSlots[i].name != trimmed) {
+                playerSlots[i] = playerSlots[i].copy(name = trimmed)
+            }
+        }
+        savePlayers()
+        val maxImpostors = ((playerSlots.size - 1) / 2).coerceAtLeast(1)
+        impostorCount = impostorCount.coerceIn(1, maxImpostors)
+
+        val pool = if (gameMode == "word") {
+            wordDeck.filter { wordCategory == "Random" || it.language == wordCategory }
+        } else {
+            availableMovies()
+        }
+        if (pool.isEmpty()) {
+            message = "No movies for these filters. Sync more films or change filters."
+            return
+        }
+        val fresh = pool.filter { it.id !in recent }
+        val selected = (fresh.ifEmpty { pool }).random(rng)
+        recent = (recent + selected.id).takeLast((pool.size - 1).coerceIn(0, 30))
+        movie = selected
+        hints = if (gameMode == "word") {
+            if (wordHint) selected.clues else emptyList()
+        } else {
+            val clues = eligibleClues(selected)
+            val other = clues.filterNot { it.startsWith("Actor: ") }.shuffled(rng).take(clueCount)
+            val actors = clues.filter { it.startsWith("Actor: ") }.shuffled(rng).take(1)
+            (other + actors).ifEmpty { clues.shuffled(rng).take(1) }
+        }
+        impostors = playerSlots.indices.shuffled(rng).take(impostorCount).toSet()
+        index = 0
+        reveal = false
+        votes = emptyList()
+        eliminated = emptySet()
+        lastWinnerIndices = emptySet()
+        message = ""
+        screen = "reveal"
+    }
+
+    fun next() {
+        if (screen != "reveal" || playerSlots.isEmpty()) return
+        reveal = false
+        index++
+        if (index >= playerSlots.size) {
+            index = 0
+            screen = "discussion"
+        }
+    }
+
+    fun beginVoting() {
+        if (playerSlots.isEmpty()) return
+        index = 0
+        reveal = false
+        votes = emptyList()
+        eliminated = emptySet()
+        message = ""
+        screen = "vote"
+    }
+
+    fun vote(target: Int) {
+        if (screen != "vote" || index !in playerSlots.indices || target !in playerSlots.indices || target == index) {
+            return
+        }
+        votes = votes + target
+        index++
+        reveal = false
+        if (index >= playerSlots.size) {
+            val counts = votes.groupingBy { it }.eachCount()
+            val ranked = playerSlots.indices.sortedByDescending { counts[it] ?: 0 }
+            val cutoffIndex = (impostorCount - 1).coerceIn(0, ranked.lastIndex)
+            val cutoff = counts[ranked[cutoffIndex]] ?: 0
+            eliminated = ranked.filter { (counts[it] ?: 0) >= cutoff }.toSet()
+            if (eliminated.size == impostorCount) {
+                val crewWin = eliminated == impostors
+                val winners = playerSlots.indices.filter { (it in impostors) != crewWin }.toSet()
+                lastWinnerIndices = winners
+                scores = scores.toMutableMap().also { totals ->
+                    winners.forEach { i ->
+                        val id = playerSlots[i].id
+                        totals[id] = (totals[id] ?: 0) + 1
+                    }
+                }
+            } else {
+                lastWinnerIndices = emptySet()
+            }
+            roundsPlayed++
+            screen = "result"
+        }
+    }
+
+    fun voteCounts(): Map<Int, Int> = votes.groupingBy { it }.eachCount()
+
+    fun isTie(): Boolean = eliminated.size != impostorCount
+
+    fun resetScores() {
+        scores = emptyMap()
+        roundsPlayed = 0
+        lastWinnerIndices = emptySet()
+    }
+
+    fun syncMovies() {
+        val repository = repo ?: return
+        if (isSyncing || !cacheLoaded || cacheError) return
+        isSyncing = true
+        message = ""
+        viewModelScope.launch {
+            try {
+                val oldSize = cached.size
+                val updated = repository.syncWikidata(language, libraryPage, cached)
+                cached = updated
+                val added = updated.size - oldSize
+                message = if (added > 0) {
+                    "Added $added movie(s) from Wikidata. ${updated.size} cached."
+                } else {
+                    "Checked page $libraryPage (${updated.size} cached offline)."
+                }
+                libraryPage = (libraryPage + 1).coerceAtMost(500)
+            } catch (e: Exception) {
+                message = e.message?.takeIf { it.isNotBlank() } ?: "Wikidata download failed."
+            } finally {
+                isSyncing = false
+            }
+        }
+    }
+
+    fun refreshCachedMovies() {
+        val repository = repo ?: return
+        if (isSyncing || !cacheLoaded || cacheError || cached.isEmpty()) return
+        isSyncing = true
+        message = ""
+        viewModelScope.launch {
+            try {
+                val (updated, changed) = repository.refreshCached(cached)
+                cached = updated
+                message = if (changed > 0) {
+                    "Updated $changed cached movie(s) with fresh Wikidata info."
+                } else {
+                    "All ${updated.size} cached movie(s) are up to date."
+                }
+            } catch (e: Exception) {
+                message = e.message?.takeIf { it.isNotBlank() } ?: "Refresh failed. Existing cache preserved."
+            } finally {
+                isSyncing = false
+            }
+        }
+    }
+
+    fun clearDownloadedMovies() {
+        val repository = repo ?: return
+        if (isSyncing || !cacheLoaded) return
+        viewModelScope.launch {
+            repository.clearCache()
+            cached = emptyList()
+            cacheError = false
+            message = "Cleared downloaded cache. Starter library remains available."
+        }
+    }
+
+    companion object {
+        fun factory(repo: MovieRepository, context: android.content.Context): ViewModelProvider.Factory =
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T = GameState(
+                    repo = repo,
+                    playerPrefs = context.getSharedPreferences("players", android.content.Context.MODE_PRIVATE),
+                    filterPrefs = context.getSharedPreferences("movie_filters", android.content.Context.MODE_PRIVATE)
+                ) as T
+            }
+    }
+}

@@ -1,0 +1,101 @@
+# Fake Frame — Development & Recovery Checkpoints
+
+Durable checkpoint log for **Fake Frame** (`com.fakeframes.game`, Kotlin + Jetpack Compose + Material 3 Expressive).
+No credentials, tokens, signing keystores, or private user data are recorded here.
+
+- **Workspace root:** `FakeFrame/`
+- **Version control state:** Not a Git repository (`NO_GIT_REPO` — seeded cleanly from the `existing-android-source/FakeFrames` ZIP baseline; changes tracked via non-destructive file verification and packaged ZIP snapshots).
+- **Pre-existing user/preservation guarantees:** Preserves `applicationId = "com.fakeframes.game"`, `SharedPreferences` (`players`, `appearance`, `movie_filters`, `party_prompts`), and `files/wikidata-genres.json`. Earlier `FakeFramesAfterparty/` scratch directory left untouched.
+
+---
+
+## Checkpoint 1 — Baseline Inspection & Recovery Audit
+- **Date:** 2026-12-10 / Audit refreshed 2026-12-11
+- **Status:** COMPLETED (VERIFIED)
+- **Completed work:**
+  - Verified project stack in `app/build.gradle.kts`, `build.gradle.kts`, and `settings.gradle.kts`: Native Kotlin + Jetpack Compose + Material 3 Expressive (`1.5.0-alpha17`), `compileSdk = 36`, `targetSdk = 36`, `minSdk = 23`, JDK 17, Gradle Wrapper `8.11.1`, `versionCode = 2`, `versionName = "2.0.0"`.
+  - Audited `Fake-Frame-Preview-With-Checkpoints.zip` (`Fake-Frame-Antigravity-Prompt.md` diff vs prior ZIP confirmed the only addition is `## Checkpoints and recovery`).
+  - Renamed app branding to **Fake Frame** in `settings.gradle.kts`, `app/src/main/res/values/strings.xml`, `README.md`, and `.github/workflows/build.yml`.
+- **Files changed/inspected:** `settings.gradle.kts`, `build.gradle.kts`, `app/build.gradle.kts`, `app/src/main/AndroidManifest.xml`, `app/src/main/res/values/strings.xml`, `.github/workflows/build.yml`
+- **Deliverables / artifacts:** Workspace baseline established cleanly without altering host/SDK/security settings.
+- **Known problems / notes:** No `.git` repo in source ZIP baseline; `.github/workflows/build.yml` updated from `FakeFrames-debug` to `FakeFrame-debug`.
+- **Next step:** Proceed to Checkpoint 2 (Design System, Offline Assets, & Feedback Service verification).
+
+---
+
+## Checkpoint 2 — Design System, Offline Fonts, Icons, Themes & Feedback Service
+- **Date:** 2026-12-10 / Verified 2026-12-11
+- **Status:** COMPLETED (VERIFIED)
+- **Completed work:**
+  - Bundled OFL static fonts offline in `app/src/main/res/font/`: `bricolage_grotesque_bold.ttf`, `bricolage_grotesque_extrabold.ttf`, `dm_sans_regular.ttf`, `dm_sans_medium.ttf`, `dm_sans_bold.ttf` (zero runtime font fetches).
+  - Implemented Expressive tokens, shapes, alternating player circle/rounded-square avatars, spring/easing `MotionTokens`, `areAnimationsAllowed()` reduced-motion checks, and 5 switchable themes (`Midnight Party`, `Sunny Side`, `Neon Arcade`, `Retro Reel`, `AMOLED Black`) plus collapsible `Follow device` + HSV custom hue wheel in `DesignSystem.kt`.
+  - Built reusable vector-only `Components.kt` (`0` emoji / non-BMP characters confirmed across all `.kt` files) and adaptive/round/square launcher mipmaps (`mipmap-anydpi-v26/`, `mipmap-*dpi/`).
+  - Implemented `FeedbackServices.kt` (`AppFeedbackService` with `HapticEvent` enum, `VIBRATE` permission in `AndroidManifest.xml`, `>=50ms` haptic throttle, muted/reduced-motion no-ops, missing-vibrator safe fallback).
+- **Files changed/inspected:** `DesignSystem.kt`, `FeedbackServices.kt`, `Components.kt`, `AndroidManifest.xml`, `res/font/*.ttf`, `res/mipmap-*`
+- **Commands & checks:** Source scan for emojis returned `0` matches; `5` TTF fonts confirmed in `res/font/`.
+- **Known problems / notes:** None.
+- **Next step:** Proceed to Checkpoint 3 (Data Layer & Preserved Pass-and-Play Game Modes).
+
+---
+
+## Checkpoint 3 — Data Layer & Preserved Game Modes
+- **Date:** 2026-12-10 / Verified 2026-12-11
+- **Status:** COMPLETED (VERIFIED)
+- **Completed work:**
+  - **Movie Impostor (`Movies.kt`, `GameState.kt`, `Screens.kt`):** Preserved 3–20-player pass-and-play reveals, discussion timer, private voting (no self-vote), multi-impostor tie rules, and session scoreboard (`+1 pt` per winning player, `0 pt` on tie). Replaced SPARQL with key-free Wikidata Action API (`WIKIDATA_API_URL = "https://www.wikidata.org/w/api.php"`), retained `AtomicFileCacheStore` (`files/wikidata-genres.json`), 12 starter films offline, non-repeating picks, genre clue exclusion, title-spoiler filtering, optional character-name clues, `refreshCached()`, and `Classics` (`<1980`) / decade / `Any year` / language filters.
+  - **Word Impostor (`GameState.kt`, `Screens.kt`):** Preserved offline word pack across `Random`, `Animals`, `Objects`, `Jobs`, `Food`, `Nature`, `Places` with toggleable category hint, private reveals, voting, and scoreboard.
+  - **Spotlight Shuffle (`PartyMode.kt`):** Preserved participant-supplied-only custom prompt deck (`SharedPreferences("party_prompts")`), `.txt` import (`Truth:` / `Dare:`, 256 KB guard via `readPartyTextSafely()`, deduplication via `parsePartyImport()`), uniform animated wheel spin, Pink/Sky 3D `rotateY` flip card, optional 60s timer, and zero-penalty `Pass (0 pt)`.
+  - **Navigation & Accessibility (`MainActivity.kt`, `Screens.kt`):** Predictive `BackHandler` + leave-round confirmation dialog, centered `480.dp` wide-screen column, `safeDrawingPadding()`, `FLAG_SECURE` intentionally omitted (screenshots allowed).
+- **Files changed/inspected:** `Movies.kt`, `GameState.kt`, `PartyMode.kt`, `Screens.kt`, `MainActivity.kt`, `sample_truth_or_dare.txt`
+- **Known problems / notes:** Movie metadata completeness depends on crowd-curated Wikidata items; missing years/cast/characters/themes are reported honestly and films with zero eligible clues under active filters are skipped. Early preview mockup differences (keeping Word Impostor + Movie library on Home, Movie Impostor pass-and-play instead of buzz-in quiz, custom-only Spotlight Shuffle instead of prewritten heat tiers) follow the mandatory Preservation section.
+- **Next step:** Proceed to Checkpoint 4 (Unit Tests, Live Wikidata Verification, Phone & Tablet UI Verification).
+
+---
+
+## Checkpoint 4 — Test Suite, Live Wikidata Check, Phone & Tablet Verification
+- **Date:** 2026-12-10
+- **Status:** COMPLETED (PRIOR TO FINAL CHECKPOINT SYSTEM UPDATE — SEE CHECKPOINT 5 FOR FULL RE-VERIFICATION)
+- **Completed work:**
+  - Updated `landscapeOrientation_keepsScreensUsableThroughRotation` in `FakeFramesUiTest.kt` to detect natural device orientation (`Surface.ROTATION_0`) dynamically so both phones (portrait-natural) and tablets (landscape-natural) rotate cleanly across Portrait <-> Landscape.
+  - Verified on `FakeFrames_Tablet` (`2560x1600 @ 320dpi`): `10/10` instrumentation tests passed (`0` failed, `0` skipped); visually verified centered `480.dp` tablet layout.
+  - Verified on `FakeFrames_Phone` (`1080x2400 @ 420dpi`): `10/10` instrumentation tests passed (`0` failed, `0` skipped) after the `FakeFramesUiTest.kt` fix. Earlier live showcase on identical `src/main` verified real Wikidata download (`10` cached films persisting offline across `am force-stop`), real Android DocumentsUI `.txt` import (`8` prompts), and all 14 visual preview comparisons.
+- **Commands & results (on 2026-12-10):**
+  - `FakeFrames_Tablet` `:app:connectedDebugAndroidTest`: PASS (`10/10`)
+  - `FakeFrames_Phone` `:app:connectedDebugAndroidTest`: PASS (`10/10`)
+  - `.\gradlew.bat --no-daemon clean :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease`: PASS (`16/16` unit tests, `0` lint errors / `31` warnings)
+  - `apksigner.bat verify --verbose --print-certs`: PASS (`Verifies`, v1=true, v2=true, Android Debug signer)
+- **Known problems / notes:** `FakeFrames_SmallPhone` passed `10/10` before the `FakeFramesUiTest.kt` tablet rotation test edit and still needs a post-edit run; `CHECKPOINTS.md` also needs to be packaged inside `FakeFrame-Android-Source.zip`.
+- **Next step:** Execute Checkpoint 5 (`FakeFrames_SmallPhone` post-edit verification + clean Gradle test/lint/APK build) and Checkpoint 6 (final ZIP & deliverable verification).
+
+---
+
+## Checkpoint 5 — SmallPhone Re-Verification & Clean Final Build
+- **Date:** 2026-12-11
+- **Status:** COMPLETED (VERIFIED)
+- **Completed work:**
+  - Ran clean Gradle build + JVM unit tests + Lint + release APK compile (`.\gradlew.bat --no-daemon clean :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease`): PASS (`97` executed, `1` up-to-date).
+  - Executed `:app:connectedDebugAndroidTest` on `FakeFrames_SmallPhone` (`720x1280 @ 320dpi`, Android 16) and inspected `ff_small_home.png` (`360dp` small-screen layout clean, no overlapping controls, floating pill bottom bar above gesture bar).
+  - Verified clean unit test, instrumentation test, and lint XML outputs directly on disk.
+- **Commands & test results:**
+  - `.\gradlew.bat --no-daemon clean :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease` -> PASS (`testDebugUnitTest`: `16/16` passed [`GameStateTest` 11, `MovieRepositoryTest` 3, `PartyModeTest` 2]; `lintDebug`: `0` errors / `31` warnings; `:app:lintVitalRelease` + `:app:assembleRelease`: PASS).
+  - `FakeFrames_SmallPhone` `:app:connectedDebugAndroidTest` -> PASS (`10/10` passed, `0` failed, `0` skipped, `41.945s`, `2026-12-11T06:47:42Z`).
+  - Note: Android/Kotlin sources and tests under `app/src/` were untouched after `FakeFrames_Phone` (`10/10`) and `FakeFrames_Tablet` (`10/10`) passed, and only `.github/workflows/build.yml` (`name: FakeFrame-debug`) and `CHECKPOINTS.md` exist outside `app/src/`.
+- **Files changed/inspected:** `CHECKPOINTS.md`, `.github/workflows/build.yml`, `app/build/test-results/testDebugUnitTest/*.xml`, `app/build/outputs/androidTest-results/connected/debug/*.xml`, `app/build/reports/lint-results-debug.xml`
+- **Known problems / notes:** Zero emulators left running (`adb devices -l` returned empty). Release APK (`app-release-unsigned.apk`) remains unsigned until the user supplies their own release keystore.
+- **Next step:** Verify APK signatures and package `FakeFrame-Android-Source.zip` (Checkpoint 6).
+
+---
+
+## Checkpoint 6 — APK Verification & Source Packaging
+- **Date:** 2026-12-11
+- **Status:** COMPLETED (APKs VERIFIED; SOURCE READY FOR ARCHIVING)
+- **Completed work:**
+  - Copied clean `app-debug.apk` to `../FakeFrame-debug.apk` (`12,984,910` bytes, `SHA-256: 22d46406bb5a722a3402228150301e4e58ba9b83cef7a8cba96454ad13d3ed13`).
+  - Verified unsigned release build `app/build/outputs/apk/release/app-release-unsigned.apk` (`9,545,456` bytes, `SHA-256: b158d952b2775755666ee9309650b11cc0cd1dac29a415c457638038d7fcdf92`).
+  - Verified debug APK signature with `build-tools/35.0.0/apksigner.bat verify --verbose --print-certs`: `Verifies` (v1 = `true`, v2 = `true`, signer `C=US, O=Android, CN=Android Debug`, cert SHA-256 `e6426f61e26df6493afcdf3882d3191ce7eaf9dc4dd8f8ad3b2247c219fed8f9`).
+- **Deliverables:**
+  - Debug-signed APK: `../FakeFrame-debug.apk` and `app/build/outputs/apk/debug/app-debug.apk`
+  - Unsigned release APK: `app/build/outputs/apk/release/app-release-unsigned.apk`
+  - Source ZIP target: `../FakeFrame-Android-Source.zip` (excludes `.gradle/`, `.kotlin/`, `build/`, `.idea/`, `local.properties`, APKs, keystores; includes `CHECKPOINTS.md` and `sample_truth_or_dare.txt`)
+  - Sample Truth or Dare file: `sample_truth_or_dare.txt`
+- **Next step:** Final delivery (archive integrity and secret/path scan run by `package_ff.py`).

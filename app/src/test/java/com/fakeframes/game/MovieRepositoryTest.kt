@@ -1,0 +1,154 @@
+package com.fakeframes.game
+
+import kotlinx.coroutines.test.runTest
+import org.json.JSONObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.io.IOException
+
+class MovieRepositoryTest {
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
+
+    private class FileCacheStore(private val file: File) : CacheStore {
+        override fun readText(): String? = if (file.exists()) file.readText(Charsets.UTF_8) else null
+        override fun writeText(text: String) {
+            file.parentFile?.mkdirs()
+            file.writeText(text, Charsets.UTF_8)
+        }
+        override fun clear() {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun syncWikidata_parsesClaimsFiltersTitleLeaksExcludesGenresFromCluesAndSurvivesRestart() = runTest {
+        val transport = WikidataTransport { url ->
+            when {
+                url.contains("list=search") -> JSONObject("""{"query":{"search":[{"title":"Q192724"}]}}""")
+                url.contains("ids=Q192724") -> JSONObject(
+                    """
+                    {
+                      "entities": {
+                        "Q192724": {
+                          "labels": {"en": {"value": "Iron Man"}},
+                          "claims": {
+                            "P577": [{"mainsnak":{"datavalue":{"value":{"time":"+2008-05-02T00:00:00Z"}}}}],
+                            "P364": [{"mainsnak":{"datavalue":{"value":{"id":"Q1860"}}}}],
+                            "P136": [{"mainsnak":{"datavalue":{"value":{"id":"Q200"}}}}],
+                            "P921": [{"mainsnak":{"datavalue":{"value":{"id":"Q201"}}}},{"mainsnak":{"datavalue":{"value":{"id":"Q202"}}}}],
+                            "P674": [{"mainsnak":{"datavalue":{"value":{"id":"Q203"}}}}],
+                            "P161": [{"mainsnak":{"datavalue":{"value":{"id":"Q204"}}}}]
+                          }
+                        }
+                      }
+                    }
+                    """.trimIndent()
+                )
+                else -> JSONObject(
+                    """
+                    {
+                      "entities": {
+                        "Q200": {"labels": {"en": {"value": "Superhero film"}}},
+                        "Q201": {"labels": {"en": {"value": "Iron armor"}}},
+                        "Q202": {"labels": {"en": {"value": "Inventor"}}},
+                        "Q203": {"labels": {"en": {"value": "Tony Stark"}}},
+                        "Q204": {"labels": {"en": {"value": "Robert Downey Jr."}}}
+                      }
+                    }
+                    """.trimIndent()
+                )
+            }
+        }
+
+        val cacheFile = tempFolder.newFile("wikidata-genres.json")
+        cacheFile.delete()
+        val repo = MovieRepository(FileCacheStore(cacheFile), transport)
+
+        val synced = repo.syncWikidata("en", 1, emptyList())
+        assertEquals(1, synced.size)
+        val movie = synced.single()
+        assertEquals(192724, movie.id)
+        assertEquals("Iron Man", movie.title)
+        assertEquals("2008", movie.year)
+        assertEquals("en", movie.language)
+        assertEquals(listOf("Superhero film"), movie.genres)
+        // "Iron armor" leaks "Iron" from "Iron Man", and "Superhero film" is a genre
+        assertFalse(movie.clues.any { it.contains("Iron", ignoreCase = true) })
+        assertFalse(movie.clues.any { it.contains("Superhero", ignoreCase = true) })
+        assertTrue(movie.clues.contains("Theme: Inventor"))
+        assertTrue(movie.clues.contains("Character: Tony Stark"))
+        assertTrue(movie.clues.contains("Actor: Robert Downey Jr."))
+
+        // Fresh offline repository instance reads cached JSON cleanly (simulated app restart)
+        val offlineRepo = MovieRepository(FileCacheStore(cacheFile), WikidataTransport { throw IOException("Offline") })
+        val reloaded = offlineRepo.load()
+        assertEquals(synced, reloaded)
+    }
+
+    @Test
+    fun refreshCached_enrichesMissingFieldsAndPreservesOnNetworkFailure() = runTest {
+        val existing = listOf(Movie(44578, "Titanic", "", "en", listOf("Theme: Disaster")))
+        val cacheFile = tempFolder.newFile("wikidata-genres.json")
+        val seedRepo = MovieRepository(FileCacheStore(cacheFile), WikidataTransport { throw IOException("Unused") })
+        seedRepo.save(existing)
+
+        // Failed network refresh leaves existing cache intact
+        val failingRepo = MovieRepository(FileCacheStore(cacheFile), WikidataTransport { throw IOException("Offline") })
+        val err = runCatching { failingRepo.refreshCached(existing) }
+        assertTrue(err.isFailure)
+        assertEquals(existing, failingRepo.load())
+
+        // Successful refresh adds newly available year and actor without erasing prior clues
+        val refreshTransport = WikidataTransport { url ->
+            if (url.contains("ids=Q44578")) {
+                JSONObject(
+                    """
+                    {
+                      "entities": {
+                        "Q44578": {
+                          "labels": {"en": {"value": "Titanic"}},
+                          "claims": {
+                            "P577": [{"mainsnak":{"datavalue":{"value":{"time":"+1997-12-19T00:00:00Z"}}}}],
+                            "P161": [{"mainsnak":{"datavalue":{"value":{"id":"Q301"}}}}]
+                          }
+                        }
+                      }
+                    }
+                    """.trimIndent()
+                )
+            } else {
+                JSONObject("""{"entities":{"Q301":{"labels":{"en":{"value":"Kate Winslet"}}}}}""")
+            }
+        }
+        val okRepo = MovieRepository(FileCacheStore(cacheFile), refreshTransport)
+        val (refreshed, changedCount) = okRepo.refreshCached(existing)
+        assertEquals(1, changedCount)
+        assertEquals("1997", refreshed.single().year)
+        assertTrue(refreshed.single().clues.contains("Theme: Disaster"))
+        assertTrue(refreshed.single().clues.contains("Actor: Kate Winslet"))
+    }
+
+    @Test
+    fun load_reportsCorruptionAndParsesLegacySchemaWithoutGenresField() = runTest {
+        val cacheFile = tempFolder.newFile("wikidata-genres.json")
+        cacheFile.writeText("{corrupt json")
+        val repo = MovieRepository(FileCacheStore(cacheFile))
+
+        assertTrue(runCatching { repo.load() }.isFailure)
+        assertEquals("{corrupt json", cacheFile.readText())
+
+        // Legacy JSON written by older baseline app without "genres" still loads cleanly
+        cacheFile.writeText("""[{"id":999,"title":"Legacy Classic","year":"1994","language":"en","clues":["Theme: Redemption"]}]""")
+        val loaded = repo.load()
+        assertEquals(1, loaded.size)
+        assertEquals("Legacy Classic", loaded.single().title)
+        assertTrue(loaded.single().genres.isEmpty())
+    }
+}

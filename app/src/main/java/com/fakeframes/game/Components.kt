@@ -1,0 +1,1074 @@
+package com.fakeframes.game
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+// ---------------------------- Inline Vector Icons ----------------------------
+
+@Composable
+fun FramePlayLogoIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width; val h = size.height
+        val stroke = w * 0.085f
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(w * 0.14f, h * 0.22f),
+            size = Size(w * 0.72f, h * 0.56f),
+            cornerRadius = CornerRadius(w * 0.14f, w * 0.14f),
+            style = Stroke(width = stroke)
+        )
+        val tri = Path().apply {
+            moveTo(w * 0.43f, h * 0.36f)
+            lineTo(w * 0.64f, h * 0.50f)
+            lineTo(w * 0.43f, h * 0.64f)
+            close()
+        }
+        drawPath(tri, tint)
+    }
+}
+
+@Composable
+fun SolidPlayTriangleIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width; val h = size.height
+        val tri = Path().apply {
+            moveTo(w * 0.34f, h * 0.24f)
+            lineTo(w * 0.76f, h * 0.50f)
+            lineTo(w * 0.34f, h * 0.76f)
+            close()
+        }
+        drawPath(tri, tint)
+    }
+}
+
+@Composable
+fun FlameIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width; val h = size.height
+        val outer = Path().apply {
+            moveTo(w * 0.52f, h * 0.12f)
+            cubicTo(w * 0.78f, h * 0.34f, w * 0.84f, h * 0.60f, w * 0.70f, h * 0.78f)
+            cubicTo(w * 0.60f, h * 0.90f, w * 0.40f, h * 0.90f, w * 0.30f, h * 0.78f)
+            cubicTo(w * 0.17f, h * 0.62f, w * 0.24f, h * 0.38f, w * 0.40f, h * 0.28f)
+            lineTo(w * 0.42f, h * 0.44f)
+            close()
+        }
+        drawPath(outer, tint, style = Stroke(width = w * 0.085f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+}
+
+@Composable
+fun WordSparkleIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width; val h = size.height
+        val star = Path().apply {
+            moveTo(w * 0.50f, h * 0.12f)
+            lineTo(w * 0.60f, h * 0.40f)
+            lineTo(w * 0.88f, h * 0.50f)
+            lineTo(w * 0.60f, h * 0.60f)
+            lineTo(w * 0.50f, h * 0.88f)
+            lineTo(w * 0.40f, h * 0.60f)
+            lineTo(w * 0.12f, h * 0.50f)
+            lineTo(w * 0.40f, h * 0.40f)
+            close()
+        }
+        drawPath(star, tint)
+    }
+}
+
+@Composable
+fun ThemeContrastIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val r = size.minDimension * 0.36f
+        val c = Offset(size.width / 2f, size.height / 2f)
+        drawCircle(tint, radius = r, center = c, style = Stroke(width = size.minDimension * 0.085f))
+        drawArc(
+            color = tint,
+            startAngle = -90f,
+            sweepAngle = 180f,
+            useCenter = true,
+            topLeft = Offset(c.x - r, c.y - r),
+            size = Size(r * 2f, r * 2f)
+        )
+    }
+}
+
+@Composable
+fun ChevronBackIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width; val h = size.height
+        val path = Path().apply {
+            moveTo(w * 0.62f, h * 0.24f)
+            lineTo(w * 0.36f, h * 0.50f)
+            lineTo(w * 0.62f, h * 0.76f)
+        }
+        drawPath(path, tint, style = Stroke(width = w * 0.095f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+}
+
+@Composable
+fun CloseCrossIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width; val h = size.height
+        val s = w * 0.095f
+        drawLine(tint, Offset(w * 0.28f, h * 0.28f), Offset(w * 0.72f, h * 0.72f), strokeWidth = s, cap = StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.72f, h * 0.28f), Offset(w * 0.28f, h * 0.72f), strokeWidth = s, cap = StrokeCap.Round)
+    }
+}
+
+@Composable
+fun CheckmarkIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width; val h = size.height
+        val path = Path().apply {
+            moveTo(w * 0.22f, h * 0.52f)
+            lineTo(w * 0.42f, h * 0.72f)
+            lineTo(w * 0.78f, h * 0.30f)
+        }
+        drawPath(path, tint, style = Stroke(width = w * 0.11f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+}
+
+@Composable
+fun CrownIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width; val h = size.height
+        val p = Path().apply {
+            moveTo(w * 0.18f, h * 0.74f)
+            lineTo(w * 0.22f, h * 0.34f)
+            lineTo(w * 0.39f, h * 0.52f)
+            lineTo(w * 0.50f, h * 0.24f)
+            lineTo(w * 0.61f, h * 0.52f)
+            lineTo(w * 0.78f, h * 0.34f)
+            lineTo(w * 0.82f, h * 0.74f)
+            close()
+        }
+        drawPath(p, tint)
+    }
+}
+
+@Composable
+fun HomeIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width; val h = size.height
+        val p = Path().apply {
+            moveTo(w * 0.16f, h * 0.48f)
+            lineTo(w * 0.50f, h * 0.18f)
+            lineTo(w * 0.84f, h * 0.48f)
+            lineTo(w * 0.76f, h * 0.48f)
+            lineTo(w * 0.76f, h * 0.82f)
+            lineTo(w * 0.24f, h * 0.82f)
+            lineTo(w * 0.24f, h * 0.48f)
+            close()
+        }
+        drawPath(p, tint)
+    }
+}
+
+@Composable
+fun HelpQuestionIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width; val h = size.height
+        drawCircle(tint, radius = w * 0.40f, style = Stroke(width = w * 0.085f))
+        val q = Path().apply {
+            moveTo(w * 0.40f, h * 0.38f)
+            cubicTo(w * 0.40f, h * 0.28f, w * 0.61f, h * 0.28f, w * 0.61f, h * 0.40f)
+            cubicTo(w * 0.61f, h * 0.48f, w * 0.50f, h * 0.49f, w * 0.50f, h * 0.58f)
+        }
+        drawPath(q, tint, style = Stroke(width = w * 0.085f, cap = StrokeCap.Round))
+        drawCircle(tint, radius = w * 0.05f, center = Offset(w * 0.50f, h * 0.70f))
+    }
+}
+
+@Composable
+fun DevilMascotMark(accent: Color, ink: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(72.dp)) {
+        val w = size.width; val h = size.height
+        drawPath(
+            Path().apply {
+                moveTo(w * 0.16f, h * 0.36f)
+                lineTo(w * 0.14f, h * 0.06f)
+                lineTo(w * 0.38f, h * 0.24f)
+                close()
+            },
+            accent
+        )
+        drawPath(
+            Path().apply {
+                moveTo(w * 0.84f, h * 0.36f)
+                lineTo(w * 0.86f, h * 0.06f)
+                lineTo(w * 0.62f, h * 0.24f)
+                close()
+            },
+            accent
+        )
+        drawCircle(accent, radius = w * 0.38f, center = Offset(w * 0.5f, h * 0.54f))
+        // Brow lines & smirk
+        drawLine(ink, Offset(w * 0.31f, h * 0.40f), Offset(w * 0.43f, h * 0.45f), strokeWidth = w * 0.045f, cap = StrokeCap.Round)
+        drawLine(ink, Offset(w * 0.69f, h * 0.40f), Offset(w * 0.57f, h * 0.45f), strokeWidth = w * 0.045f, cap = StrokeCap.Round)
+        drawCircle(ink, radius = w * 0.045f, center = Offset(w * 0.37f, h * 0.51f))
+        drawCircle(ink, radius = w * 0.045f, center = Offset(w * 0.63f, h * 0.51f))
+        drawArc(
+            color = ink,
+            startAngle = 15f,
+            sweepAngle = 150f,
+            useCenter = false,
+            topLeft = Offset(w * 0.32f, h * 0.56f),
+            size = Size(w * 0.36f, h * 0.20f),
+            style = Stroke(width = w * 0.045f, cap = StrokeCap.Round)
+        )
+    }
+}
+
+// ---------------------------- Reusable Expressive Primitives ----------------------------
+
+@Composable
+private fun Modifier.pressScale(
+    interactionSource: MutableInteractionSource,
+    animationsOn: Boolean
+): Modifier {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && animationsOn) 0.96f else 1f,
+        animationSpec = if (pressed) tween(MotionTokens.DURATION_FAST) else MotionTokens.bouncySpring(),
+        label = "btnPressScale"
+    )
+    return graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
+@Composable
+fun StaggeredEntry(
+    index: Int,
+    animationsOn: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    if (!animationsOn) {
+        Box(modifier) { content() }
+        return
+    }
+    var shown by remember { mutableStateOf(false) }
+    val delayMs = (index.coerceIn(0, MotionTokens.MAX_STAGGER_ITEMS) * MotionTokens.STAGGER_STEP_MS)
+    LaunchedEffect(Unit) {
+        delay(delayMs.toLong())
+        shown = true
+    }
+    AnimatedVisibility(
+        visible = shown,
+        modifier = modifier,
+        enter = fadeIn(tween(MotionTokens.DURATION_SLOW, easing = MotionTokens.easeStandard)) +
+            slideInVertically(tween(MotionTokens.DURATION_SLOW, easing = MotionTokens.easeStandard)) { it / 8 }
+    ) {
+        content()
+    }
+}
+
+@Composable
+fun ExpressivePrimaryButton(
+    label: String,
+    containerColor: Color,
+    contentColor: Color,
+    enabled: Boolean = true,
+    animationsOn: Boolean = true,
+    leadingIcon: (@Composable () -> Unit)? = null,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val feedback = LocalFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    Button(
+        onClick = {
+            feedback?.trigger(HapticEvent.CONFIRM)
+            onClick()
+        },
+        enabled = enabled,
+        interactionSource = interactionSource,
+        shape = ExpressivePrimaryButtonShape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = containerColor,
+            contentColor = contentColor,
+            disabledContainerColor = LocalFakeFramePalette.current.surfaceHigh,
+            disabledContentColor = LocalFakeFramePalette.current.textMuted
+        ),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 60.dp)
+            .pressScale(interactionSource, animationsOn)
+    ) {
+        if (leadingIcon != null) {
+            leadingIcon()
+            Spacer(Modifier.width(10.dp))
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+@Composable
+fun ExpressiveSecondaryButton(
+    label: String,
+    containerColor: Color = LocalFakeFramePalette.current.surfaceHigh,
+    contentColor: Color = LocalFakeFramePalette.current.text,
+    enabled: Boolean = true,
+    animationsOn: Boolean = true,
+    borderColor: Color? = null,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val feedback = LocalFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    Button(
+        onClick = {
+            feedback?.trigger(HapticEvent.TAP)
+            onClick()
+        },
+        enabled = enabled,
+        interactionSource = interactionSource,
+        shape = CircleShape,
+        border = borderColor?.let { BorderStroke(1.5.dp, it) },
+        colors = ButtonDefaults.buttonColors(
+            containerColor = containerColor,
+            contentColor = contentColor,
+            disabledContainerColor = LocalFakeFramePalette.current.surfaceHigh.copy(alpha = 0.72f),
+            disabledContentColor = LocalFakeFramePalette.current.textMuted.copy(alpha = 0.75f)
+        ),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        modifier = modifier
+            .heightIn(min = 52.dp)
+            .pressScale(interactionSource, animationsOn)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+@Composable
+fun ExpressiveChip(
+    label: String,
+    selected: Boolean,
+    selectedColor: Color,
+    selectedContentColor: Color,
+    animationsOn: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val p = LocalFakeFramePalette.current
+    val feedback = LocalFeedback.current
+    val bg by animateColorAsState(
+        targetValue = if (selected) selectedColor else p.surface,
+        animationSpec = if (animationsOn) MotionTokens.bouncySpring() else tween(0),
+        label = "chipBg"
+    )
+    val fg by animateColorAsState(
+        targetValue = if (selected) selectedContentColor else p.text,
+        animationSpec = if (animationsOn) MotionTokens.bouncySpring() else tween(0),
+        label = "chipFg"
+    )
+    Surface(
+        onClick = {
+            feedback?.trigger(HapticEvent.SELECT)
+            onClick()
+        },
+        shape = CircleShape,
+        color = bg,
+        border = if (!selected) BorderStroke(1.dp, p.outline.copy(alpha = 0.35f)) else null,
+        modifier = modifier.heightIn(min = 48.dp)
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp)
+        ) {
+            Text(
+                text = label,
+                color = fg,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+@Composable
+fun ExpressiveHeroCard(
+    cornerIndex: Int,
+    containerColor: Color,
+    blobColor: Color,
+    onClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val shape = expressiveCardShape(cornerIndex)
+    val feedback = LocalFeedback.current
+    Surface(
+        shape = shape,
+        color = containerColor,
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(role = Role.Button) {
+                        feedback?.trigger(HapticEvent.TAP)
+                        onClick()
+                    }
+                } else {
+                    Modifier
+                }
+            )
+    ) {
+        Box(modifier = Modifier.clip(shape)) {
+            Canvas(Modifier.matchParentSize()) {
+                val r = size.minDimension * 0.62f
+                val cx = if (cornerIndex % 2 == 0) size.width * 0.92f else size.width * 0.10f
+                val cy = if (cornerIndex % 2 == 0) size.height * 0.25f else size.height * 0.84f
+                drawCircle(color = blobColor.copy(alpha = 0.38f), radius = r, center = Offset(cx, cy))
+            }
+            content()
+        }
+    }
+}
+
+@Composable
+fun PlayerAvatar(
+    player: PlayerSlot,
+    index: Int,
+    size: Dp = 44.dp,
+    modifier: Modifier = Modifier
+) {
+    val p = LocalFakeFramePalette.current
+    val palette = playerColorPalette(p)
+    val spec = palette[player.colorIndex.mod(palette.size)]
+    val initial = player.name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?"
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .size(size)
+            .clip(avatarShapeForIndex(index))
+            .background(spec.fill)
+    ) {
+        Text(
+            text = initial,
+            color = spec.onFill,
+            style = if (size >= 60.dp) MaterialTheme.typography.displayLarge else MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.ExtraBold
+        )
+    }
+}
+
+@Composable
+fun ScoreTile(
+    player: PlayerSlot,
+    index: Int,
+    score: Int,
+    pulse: Boolean,
+    animationsOn: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val p = LocalFakeFramePalette.current
+    val spec = playerColorPalette(p)[player.colorIndex.mod(20)]
+    val animatedScore by animateIntAsState(
+        targetValue = score,
+        animationSpec = if (animationsOn) tween(MotionTokens.DURATION_BASE) else tween(0),
+        label = "scoreVal"
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (pulse && animationsOn) 1.05f else 1f,
+        animationSpec = MotionTokens.bouncySpring(),
+        label = "tilePulse"
+    )
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = spec.fill,
+        modifier = modifier.graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = player.name,
+                color = spec.onFill,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = animatedScore.toString(),
+                color = spec.onFill,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.ExtraBold
+            )
+        }
+    }
+}
+
+@Composable
+fun ExpressiveSwitchRow(
+    title: String,
+    subtitle: String? = null,
+    checked: Boolean,
+    animationsOn: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val p = LocalFakeFramePalette.current
+    val feedback = LocalFeedback.current
+    val trackColor by animateColorAsState(
+        targetValue = if (checked) p.mint else p.toggleOffTrack,
+        animationSpec = if (animationsOn) MotionTokens.bouncySpring() else tween(0),
+        label = "toggleTrack"
+    )
+    val thumbOffset by animateDpAsState(
+        targetValue = if (checked) 24.dp else 4.dp,
+        animationSpec = if (animationsOn) MotionTokens.bouncySpring() else tween(0),
+        label = "toggleThumb"
+    )
+    val thumbColor = if (checked) p.onMint else Color.White
+
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = p.surface,
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(
+                role = Role.Switch,
+                onClickLabel = title
+            ) {
+                feedback?.trigger(HapticEvent.SELECT)
+                onCheckedChange(!checked)
+            }
+            .semantics {
+                contentDescription = title
+                stateDescription = if (checked) "On" else "Off"
+            }
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .defaultMinSize(minHeight = 60.dp)
+                .padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleSmall, color = p.text)
+                if (!subtitle.isNullOrBlank()) {
+                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = p.textMuted)
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .size(width = 52.dp, height = 30.dp)
+                    .clip(CircleShape)
+                    .background(trackColor),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                Box(
+                    modifier = Modifier
+                        .offset { IntOffset(thumbOffset.roundToPx(), 0) }
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .background(thumbColor)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun ThemePreviewCard(
+    palette: FakeFramePalette,
+    selected: Boolean,
+    animationsOn: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val active = LocalFakeFramePalette.current
+    val feedback = LocalFeedback.current
+    val borderColor by animateColorAsState(
+        targetValue = if (selected) active.lemon else active.outline.copy(alpha = 0.25f),
+        animationSpec = if (animationsOn) MotionTokens.bouncySpring() else tween(0),
+        label = "themeCardBorder"
+    )
+    val borderWidth by animateDpAsState(
+        targetValue = if (selected) 2.5.dp else 1.dp,
+        animationSpec = if (animationsOn) MotionTokens.bouncySpring() else tween(0),
+        label = "themeCardBorderW"
+    )
+    Surface(
+        onClick = {
+            feedback?.trigger(HapticEvent.SELECT)
+            onClick()
+        },
+        shape = RoundedCornerShape(24.dp),
+        color = palette.surface,
+        border = BorderStroke(borderWidth, borderColor),
+        modifier = modifier.heightIn(min = 104.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                palette.dotColors.forEach { dot ->
+                    Box(
+                        Modifier
+                            .size(14.dp)
+                            .clip(CircleShape)
+                            .background(dot)
+                    )
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = palette.label,
+                    color = palette.text,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                if (selected) {
+                    CheckmarkIcon(
+                        tint = palette.text,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun CountdownRing(
+    secondsLeft: Int,
+    totalSeconds: Int,
+    animationsOn: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val p = LocalFakeFramePalette.current
+    val fraction = (secondsLeft.toFloat() / totalSeconds.coerceAtLeast(1)).coerceIn(0f, 1f)
+    val ringColor = when {
+        secondsLeft <= 5 -> p.coral
+        secondsLeft <= 10 -> p.lemon
+        else -> p.mint
+    }
+    val inf = rememberInfiniteTransition(label = "ringPulse")
+    val pulseScale by inf.animateFloat(
+        initialValue = 1f,
+        targetValue = if (secondsLeft in 1..5 && animationsOn) 1.09f else 1f,
+        animationSpec = infiniteRepeatable(tween(450), RepeatMode.Reverse),
+        label = "ringPulseVal"
+    )
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .size(48.dp)
+            .graphicsLayer {
+                scaleX = pulseScale
+                scaleY = pulseScale
+            }
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val sw = 4.dp.toPx()
+            drawArc(
+                color = p.surfaceHighest,
+                startAngle = -90f,
+                sweepAngle = 360f,
+                useCenter = false,
+                style = Stroke(width = sw, cap = StrokeCap.Round)
+            )
+            drawArc(
+                color = ringColor,
+                startAngle = -90f,
+                sweepAngle = 360f * fraction,
+                useCenter = false,
+                style = Stroke(width = sw, cap = StrokeCap.Round)
+            )
+        }
+        Text(
+            text = secondsLeft.toString(),
+            style = MaterialTheme.typography.labelLarge,
+            color = p.text,
+            fontWeight = FontWeight.ExtraBold
+        )
+    }
+}
+
+private data class ConfettiPiece(
+    val xFrac: Float,
+    val yStart: Float,
+    val speed: Float,
+    val spinSpeed: Float,
+    val sizeDp: Float,
+    val colorIdx: Int,
+    val isCircle: Boolean
+)
+
+@Composable
+fun ConfettiOverlay(
+    animationsOn: Boolean,
+    modifier: Modifier = Modifier
+) {
+    if (!animationsOn) return
+    val p = LocalFakeFramePalette.current
+    val palette = remember(p) { listOf(p.coral, p.lemon, p.mint, p.sky, p.pink) }
+    val pieces = remember {
+        List(60) { i ->
+            ConfettiPiece(
+                xFrac = ((i * 37 + 13) % 97) / 97f,
+                yStart = -((i * 19) % 40) / 100f,
+                speed = 0.7f + ((i * 23) % 10) / 14f,
+                spinSpeed = ((i % 5) + 1) * 90f,
+                sizeDp = 5f + (i % 5) * 2f,
+                colorIdx = i % 5,
+                isCircle = i % 3 == 0
+            )
+        }
+    }
+    val progress = remember { Animatable(0f) }
+    var visible by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        progress.animateTo(1f, tween(1800, easing = LinearEasing))
+        visible = false
+    }
+    if (!visible) return
+
+    Canvas(modifier.fillMaxSize()) {
+        val t = progress.value
+        val alpha = (1f - ((t - 0.7f).coerceAtLeast(0f) / 0.3f)).coerceIn(0f, 1f)
+        pieces.forEach { piece ->
+            val x = piece.xFrac * size.width + sin(t * 2f * PI + piece.xFrac * 10f).toFloat() * 14.dp.toPx()
+            val y = (piece.yStart + t * piece.speed * 1.25f) * size.height
+            val color = palette[piece.colorIdx].copy(alpha = alpha)
+            val s = piece.sizeDp.dp.toPx()
+            if (piece.isCircle) {
+                drawCircle(color = color, radius = s * 0.55f, center = Offset(x, y))
+            } else {
+                rotate(degrees = t * piece.spinSpeed, pivot = Offset(x, y)) {
+                    drawRoundRect(
+                        color = color,
+                        topLeft = Offset(x - s * 0.5f, y - s * 0.3f),
+                        size = Size(s, s * 0.6f),
+                        cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun WinnerBlobHero(
+    initial: String,
+    accentColor: Color,
+    animationsOn: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val p = LocalFakeFramePalette.current
+    val feedback = LocalFeedback.current
+    var popped by remember { mutableStateOf(!animationsOn) }
+    LaunchedEffect(Unit) {
+        if (animationsOn) {
+            feedback?.trigger(HapticEvent.WIN)
+            popped = true
+        }
+    }
+    val scale by animateFloatAsState(
+        targetValue = if (popped) 1f else 0.72f,
+        animationSpec = MotionTokens.bouncySpring(),
+        label = "blobPop"
+    )
+    val inf = rememberInfiniteTransition(label = "ringRot")
+    val ringRot by inf.animateFloat(
+        initialValue = 0f,
+        targetValue = if (animationsOn) 360f else 0f,
+        animationSpec = infiniteRepeatable(tween(14000, easing = LinearEasing)),
+        label = "ringAngle"
+    )
+    val ink = bestInkFor(accentColor)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .size(210.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+    ) {
+        Canvas(Modifier.size(204.dp)) {
+            rotate(ringRot) {
+                drawCircle(
+                    color = accentColor.copy(alpha = 0.85f),
+                    radius = size.minDimension * 0.45f,
+                    style = Stroke(
+                        width = 3.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 12f), 0f),
+                        cap = StrokeCap.Round
+                    )
+                )
+            }
+            // Soft organic blob matching 04-winner.png
+            val w = size.width; val h = size.height
+            val blob = Path().apply {
+                moveTo(w * 0.50f, h * 0.14f)
+                cubicTo(w * 0.78f, h * 0.12f, w * 0.89f, h * 0.34f, w * 0.84f, h * 0.58f)
+                cubicTo(w * 0.80f, h * 0.81f, w * 0.58f, h * 0.89f, w * 0.36f, h * 0.84f)
+                cubicTo(w * 0.15f, h * 0.78f, w * 0.12f, h * 0.50f, w * 0.20f, h * 0.30f)
+                cubicTo(w * 0.27f, h * 0.15f, w * 0.36f, h * 0.15f, w * 0.50f, h * 0.14f)
+                close()
+            }
+            drawPath(blob, accentColor)
+        }
+        Text(
+            text = initial,
+            color = ink,
+            fontFamily = BricolageFontFamily,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = 64.sp
+        )
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .offset(x = (-18).dp, y = 14.dp)
+                .size(44.dp)
+                .clip(CircleShape)
+                .background(p.lemon)
+        ) {
+            CrownIcon(tint = p.onLemon, modifier = Modifier.size(22.dp))
+        }
+    }
+}
+
+@Composable
+fun RankedScoreRow(
+    rank: Int,
+    player: PlayerSlot,
+    playerIndex: Int,
+    score: Int,
+    animationsOn: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val p = LocalFakeFramePalette.current
+    val spec = playerColorPalette(p)[player.colorIndex.mod(20)]
+    val animatedScore by animateIntAsState(
+        targetValue = score,
+        animationSpec = if (animationsOn) tween(600) else tween(0),
+        label = "rankedScore"
+    )
+    Surface(
+        shape = CircleShape,
+        color = spec.fill,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(avatarShapeForIndex(playerIndex))
+                    .background(spec.onFill.copy(alpha = 0.18f))
+            ) {
+                Text(
+                    text = rank.toString(),
+                    color = spec.onFill,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            }
+            Text(
+                text = player.name,
+                color = spec.onFill,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = if (animatedScore == 1) "1 pt" else "$animatedScore pts",
+                color = spec.onFill,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.ExtraBold
+            )
+        }
+    }
+}
+
+@Composable
+fun FloatingPillBottomNav(
+    activeTab: String,
+    animationsOn: Boolean,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val p = LocalFakeFramePalette.current
+    val feedback = LocalFeedback.current
+    val tabs = listOf(
+        "home" to "Home",
+        "players" to "Players",
+        "themes" to "Themes"
+    )
+    Surface(
+        shape = CircleShape,
+        color = p.surface,
+        border = BorderStroke(1.dp, p.outline.copy(alpha = 0.25f)),
+        shadowElevation = 6.dp,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 4.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            tabs.forEach { (id, label) ->
+                val selected = activeTab == id
+                val pillBg by animateColorAsState(
+                    targetValue = if (selected) p.lemon else Color.Transparent,
+                    animationSpec = if (animationsOn) MotionTokens.bouncySpring() else tween(0),
+                    label = "navPillBg"
+                )
+                val pillFg by animateColorAsState(
+                    targetValue = if (selected) p.onLemon else p.textMuted,
+                    animationSpec = if (animationsOn) MotionTokens.bouncySpring() else tween(0),
+                    label = "navPillFg"
+                )
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp)
+                        .clip(CircleShape)
+                        .background(pillBg)
+                        .clickable(role = Role.Tab) {
+                            feedback?.trigger(HapticEvent.TAP)
+                            onSelect(id)
+                        }
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
+                    ) {
+                        if (id == "home" && selected) {
+                            HomeIcon(tint = pillFg, modifier = Modifier.size(16.dp))
+                        }
+                        Text(
+                            text = label,
+                            color = pillFg,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
