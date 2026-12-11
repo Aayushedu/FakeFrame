@@ -1,11 +1,11 @@
 {
   "project": "Fake Frame — Offline Malayalam Movie Database Upgrade",
-  "updated_at": "2026-12-11T08:22:46Z",
+  "updated_at": "2026-12-11T08:25:22Z",
   "paused": false,
   "git": {
     "branch": "main",
-    "commit": "ee53744",
-    "dirty": true
+    "commit": "d22ae8d",
+    "dirty": false
   },
   "checkpoints": {
     "CP00": {
@@ -228,14 +228,28 @@
     "CP11": {
       "id": "CP11",
       "title": "Generate final APK and completion report",
-      "status": "in progress",
-      "updated_at": "2026-12-11T08:22:46Z",
-      "completed_work": [],
+      "status": "completed",
+      "updated_at": "2026-12-11T08:25:22Z",
+      "completed_work": [
+        "Final clean build passed (:app:testDebugUnitTest 17/17, :app:lintDebug 0 errors, :app:assembleDebug, :app:assembleRelease)",
+        "Copied debug APK to ../FakeFrame-debug.apk and packaged portable source archive ../FakeFrame-Android-Source.zip (no raw IMDb datasets, no build outputs, no secrets or local machine paths)"
+      ],
       "remaining_work": [],
-      "artifacts": [],
-      "validation": [],
+      "artifacts": [
+        "../FakeFrame-debug.apk",
+        "app/build/outputs/apk/debug/app-debug.apk",
+        "app/build/outputs/apk/release/app-release-unsigned.apk",
+        "../FakeFrame-Android-Source.zip",
+        "app/src/main/assets/movies.db",
+        "checkpoints/PROGRESS.md",
+        "checkpoints/state.json",
+        "CHECKPOINTS.md"
+      ],
+      "validation": [
+        "17/17 unit tests, 36/36 connected UI tests across 3 AVDs, 0 lint errors, apksigner v1+v2 verified"
+      ],
       "errors": [],
-      "next_action": "Run final clean Gradle build/unit tests/lint, verify apksigner, and generate FakeFrame-Android-Source.zip"
+      "next_action": "Delivered and verified; ready for further requests."
     }
   },
   "metrics": {
@@ -331,6 +345,12 @@
         "CHECKPOINTS.md",
         ".gitignore"
       ]
+    },
+    {
+      "time": "2026-12-11T08:25:22Z",
+      "cp": "CP11",
+      "summary": "CP11 completed final clean verification build, APK signing check, and source ZIP packaging",
+      "files": []
     }
   ],
   "errors": [

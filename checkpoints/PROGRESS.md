@@ -1,8 +1,8 @@
 # Fake Frame — Offline Malayalam Database Progress
 
-- **Updated (UTC):** 2026-12-11T08:22:46Z
+- **Updated (UTC):** 2026-12-11T08:25:22Z
 - **Paused:** `False`
-- **Git:** branch=`main`, commit=`ee53744`, dirty=`True`
+- **Git:** branch=`main`, commit=`d22ae8d`, dirty=`False`
 
 ## Checkpoints
 
@@ -134,9 +134,23 @@
   - Live upgrade test verified Premam Wikidata deduplication (668 bundled + 1 synced + 12 starter = 681 playable) and offline bundled-movies.db preservation
 - **Next action:** Run Phone upgrade-preservation + offline check and 12 UI regression tests on FakeFrames_Phone, FakeFrames_SmallPhone, and FakeFrames_Tablet
 
-### CP11 — Generate final APK and completion report `[IN PROGRESS]` (in progress)
-- **Last update:** 2026-12-11T08:22:46Z
-- **Next action:** Run final clean Gradle build/unit tests/lint, verify apksigner, and generate FakeFrame-Android-Source.zip
+### CP11 — Generate final APK and completion report `[DONE]` (completed)
+- **Last update:** 2026-12-11T08:25:22Z
+- **Completed:**
+  - Final clean build passed (:app:testDebugUnitTest 17/17, :app:lintDebug 0 errors, :app:assembleDebug, :app:assembleRelease)
+  - Copied debug APK to ../FakeFrame-debug.apk and packaged portable source archive ../FakeFrame-Android-Source.zip (no raw IMDb datasets, no build outputs, no secrets or local machine paths)
+- **Artifacts:**
+  - `../FakeFrame-debug.apk`
+  - `app/build/outputs/apk/debug/app-debug.apk`
+  - `app/build/outputs/apk/release/app-release-unsigned.apk`
+  - `../FakeFrame-Android-Source.zip`
+  - `app/src/main/assets/movies.db`
+  - `checkpoints/PROGRESS.md`
+  - `checkpoints/state.json`
+  - `CHECKPOINTS.md`
+- **Validation:**
+  - 17/17 unit tests, 36/36 connected UI tests across 3 AVDs, 0 lint errors, apksigner v1+v2 verified
+- **Next action:** Delivered and verified; ready for further requests.
 
 ## Metrics
 
