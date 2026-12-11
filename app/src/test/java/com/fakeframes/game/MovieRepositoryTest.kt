@@ -151,4 +151,78 @@ class MovieRepositoryTest {
         assertEquals("Legacy Classic", loaded.single().title)
         assertTrue(loaded.single().genres.isEmpty())
     }
+
+    @Test
+    fun clearCache_preservesBundledOfflineLibraryAndDeduplicatesByTitleYear() = runTest {
+        val sampleBundled = Movie(
+            id = -105525650,
+            title = "The Goat Life",
+            year = "2024",
+            language = "ml",
+            clues = listOf("Actor: Prithviraj Sukumaran", "Character: Najib"),
+            genres = listOf("Drama"),
+            imdbId = "tt5525650",
+            directors = listOf("Blessy"),
+            rating = 7.1,
+            votes = 51101,
+            runtimeMinutes = 173
+        )
+        val fakeBundled = object : BundledMovieStore {
+            override fun hasDatabase(): Boolean = true
+            override fun totalDistinctCount(inMemoryMovies: List<Movie>): Int =
+                if (inMemoryMovies.any { it.title.equals(sampleBundled.title, true) && it.year == sampleBundled.year }) 0 else 1
+
+            override fun countMatchingByLanguage(
+                languages: Collection<String>,
+                releaseDecade: Int,
+                allowCharacters: Boolean,
+                minClues: Int,
+                inMemoryMovies: List<Movie>
+            ): Map<String, Int> {
+                val distinct = totalDistinctCount(inMemoryMovies)
+                return mapOf("all" to distinct, "ml" to distinct)
+            }
+
+            override fun countEligibleForPick(
+                language: String,
+                releaseDecade: Int,
+                allowCharacters: Boolean,
+                minClues: Int,
+                inMemoryMovies: List<Movie>,
+                recentIds: Set<Int>
+            ): Int = if (sampleBundled.id in recentIds) 0 else totalDistinctCount(inMemoryMovies)
+
+            override fun pickAtOffset(
+                language: String,
+                releaseDecade: Int,
+                allowCharacters: Boolean,
+                minClues: Int,
+                inMemoryMovies: List<Movie>,
+                recentIds: Set<Int>,
+                offset: Int
+            ): Movie? = if (countEligibleForPick(language, releaseDecade, allowCharacters, minClues, inMemoryMovies, recentIds) > 0) sampleBundled else null
+
+            override fun previewMatching(
+                language: String,
+                releaseDecade: Int,
+                allowCharacters: Boolean,
+                minClues: Int,
+                inMemoryMovies: List<Movie>,
+                limit: Int
+            ): List<Movie> = if (totalDistinctCount(inMemoryMovies) > 0) listOf(sampleBundled) else emptyList()
+        }
+
+        val cacheFile = tempFolder.newFile("wikidata-genres.json")
+        val repo = MovieRepository(FileCacheStore(cacheFile), WikidataTransport { throw IOException("Offline") }, bundledStore = fakeBundled)
+        repo.save(listOf(Movie(999999, "The Goat Life", "2024", "ml", listOf("Actor: Prithviraj Sukumaran"))))
+
+        assertTrue(repo.isBundledDatabaseAvailable())
+        // While cached copy exists, bundled store excludes duplicate
+        assertEquals(0, repo.bundledTotalCount(repo.load()))
+        // Clearing Wikidata cache must NOT destroy bundled library
+        repo.clearCache()
+        assertTrue(repo.load().isEmpty())
+        assertEquals(1, repo.bundledTotalCount(emptyList()))
+        assertEquals("The Goat Life", repo.previewBundled("ml", 0, true, 1, emptyList()).single().title)
+    }
 }

@@ -13,3 +13,5 @@ local.properties
 imdb_data/
 *.tsv.gz
 movies_out/
+__pycache__/
+*.pyc

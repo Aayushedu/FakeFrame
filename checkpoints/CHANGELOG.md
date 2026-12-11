@@ -11,3 +11,16 @@
 - **2026-12-11T07:48:37Z** [CP05]: CP05 validated and deduplicated 671 playable Malayalam records (0 duplicates, 0 zero-clue skipped)
 - **2026-12-11T07:48:40Z** [CP06]: CP06 generated and VACUUMed app/src/main/assets/movies.db (671 Malayalam films, 620.0 KB)
   - `app/src/main/assets/movies.db`
+- **2026-12-11T07:52:42Z** [CP07]: CP07 integrated async indexed SqliteBundledMovieStore into MovieRepository, GameState, UI, and tests
+  - `app/src/main/java/com/fakeframes/game/Movies.kt`
+  - `app/src/main/java/com/fakeframes/game/GameState.kt`
+  - `app/src/main/java/com/fakeframes/game/Screens.kt`
+  - `app/src/test/java/com/fakeframes/game/MovieRepositoryTest.kt`
+  - `app/src/androidTest/java/com/fakeframes/game/FakeFramesUiTest.kt`
+  - `app/src/androidTest/java/com/fakeframes/game/BundledDatabaseTest.kt`
+- **2026-12-11T08:22:46Z** [CP10]: CP10 verified 12/12 regression tests across Phone, SmallPhone, and Tablet plus offline upgrade preservation and badge contrast fix
+  - `app/src/main/java/com/fakeframes/game/Screens.kt`
+  - `app/src/androidTest/java/com/fakeframes/game/BundledDatabaseTest.kt`
+  - `README.md`
+  - `CHECKPOINTS.md`
+  - `.gitignore`

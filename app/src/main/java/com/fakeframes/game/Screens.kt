@@ -69,6 +69,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import java.util.Locale
 import kotlin.math.atan2
 
 // ---------------------------- Shared Headers ----------------------------
@@ -380,9 +381,9 @@ fun HomeScreen(
             }
         }
 
-        // Compact Movie Library link (Wikidata cache + download)
+        // Compact Movie Library link (Bundled offline DB + Wikidata cache + starter)
         ExpressiveSecondaryButton(
-            label = "Movie library · ${s.cached.size} cached (${s.combinedLibrary().size} total)",
+            label = "Movie library · ${s.cached.size} cached (${s.totalKnownLibraryCount()} total)",
             animationsOn = animationsOn,
             onClick = { s.navigateTo("library") },
             modifier = Modifier.fillMaxWidth()
@@ -589,7 +590,7 @@ fun SetupScreen(
     val p = LocalFakeFramePalette.current
     val feedback = LocalFeedback.current
     val validPlayers = s.hasValidPlayers()
-    val matchingCount = s.availableMovies().size
+    val matchingCount = s.availableMatchCount
 
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         ScreenHeader(
@@ -717,7 +718,7 @@ fun SetupScreen(
             LanguagePicker(
                 langs = supportedLanguages,
                 selected = s.language,
-                countFor = { code -> s.availableMovies(lang = code).size }
+                countFor = { code -> s.languageCounts[code] ?: s.availableMovies(lang = code).size }
             ) { code -> s.selectLanguage(code) }
 
             Text("IMPOSTOR CLUES PER ROUND", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
@@ -749,7 +750,11 @@ fun SetupScreen(
             )
 
             Text(
-                "$matchingCount playable movie(s) (${s.cached.size} cached + ${demoMovies.size} offline starter).",
+                if (s.bundledTotalCount > 0) {
+                    "$matchingCount playable movie(s) (${s.bundledTotalCount} offline DB + ${s.cached.size} cached + ${demoMovies.size} starter)."
+                } else {
+                    "$matchingCount playable movie(s) (${s.cached.size} cached + ${demoMovies.size} offline starter)."
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = p.textMuted
             )
@@ -771,10 +776,10 @@ fun SetupScreen(
         }
 
         ExpressivePrimaryButton(
-            label = "Roll the reel",
+            label = if (s.isStartingRound) "Picking movie…" else "Roll the reel",
             containerColor = p.coral,
             contentColor = p.onCoral,
-            enabled = validPlayers && (s.gameMode == "word" || matchingCount > 0),
+            enabled = validPlayers && !s.isStartingRound && (s.gameMode == "word" || matchingCount > 0),
             animationsOn = animationsOn,
             leadingIcon = { SolidPlayTriangleIcon(tint = p.onCoral, modifier = Modifier.size(18.dp)) },
             onClick = {
@@ -811,7 +816,7 @@ fun LibraryScreen(s: GameState, animationsOn: Boolean) {
             titleContentColor = p.text,
             textContentColor = p.textMuted,
             title = { Text("Clear downloaded movies?") },
-            text = { Text("Downloaded Wikidata movies will be removed from this device. Offline starter movies remain available.") },
+            text = { Text("Downloaded Wikidata movies will be removed from this device. Offline starter and bundled Malayalam movies remain available.") },
             confirmButton = {
                 TextButton(onClick = { s.clearDownloadedMovies(); confirmClear = false }) {
                     Text("Clear cache", color = p.pink)
@@ -839,12 +844,16 @@ fun LibraryScreen(s: GameState, animationsOn: Boolean) {
         ) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    "${s.cached.size} downloaded · ${demoMovies.size} offline starter films",
+                    if (s.bundledTotalCount > 0) {
+                        "${s.bundledTotalCount} offline Malayalam DB · ${s.cached.size} synced · ${demoMovies.size} starter"
+                    } else {
+                        "${s.cached.size} downloaded · ${demoMovies.size} offline starter films"
+                    },
                     style = MaterialTheme.typography.titleMedium,
                     color = p.text
                 )
                 Text(
-                    "${s.availableMovies().size} playable under your current filters. Downloaded movies work completely offline without any API key.",
+                    "${s.availableMatchCount} playable under your current filters. Offline DB and downloaded movies work without any API key.",
                     style = MaterialTheme.typography.bodySmall,
                     color = p.textMuted
                 )
@@ -878,7 +887,7 @@ fun LibraryScreen(s: GameState, animationsOn: Boolean) {
         LanguagePicker(
             langs = supportedLanguages,
             selected = s.language,
-            countFor = { code -> s.availableMovies(lang = code, minClues = 1).size },
+            countFor = { code -> s.languageCounts[code] ?: s.availableMovies(lang = code, minClues = 1).size },
             enabled = !s.isSyncing
         ) { s.selectLanguage(it) }
 
@@ -930,7 +939,7 @@ fun LibraryScreen(s: GameState, animationsOn: Boolean) {
             color = p.surfaceHigh
         ) {
             Text(
-                "Movie metadata sourced from Wikidata (CC0 1.0 Public Domain Dedication). Wikidata may omit cast, characters, themes, or release years; missing fields are shown honestly and films without clues are skipped.",
+                "Movie metadata combines non-commercial IMDb datasets verified via Wikidata original spoken language (P364) with optional live Wikidata downloads (CC0 1.0 Public Domain Dedication). Missing fields are shown honestly and films without safe clues are skipped.",
                 style = MaterialTheme.typography.bodySmall,
                 color = p.textMuted,
                 modifier = Modifier.padding(14.dp)
@@ -938,10 +947,20 @@ fun LibraryScreen(s: GameState, animationsOn: Boolean) {
         }
 
         Text("AVAILABLE TITLES PREVIEW", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
-        s.combinedLibrary().take(20).forEach { m ->
+        s.previewMovies.forEach { m ->
             val eligibleCount = s.eligibleClues(m).size
             val yearLabel = m.year.ifBlank { "Year unknown" }
             val langLabel = supportedLanguages[m.language] ?: "Language unknown"
+            val (badgeLabel, badgeBg, badgeInk) = when {
+                m.id <= BUNDLED_MOVIE_ID_THRESHOLD -> Triple("Offline DB", p.sky, p.onSky)
+                m.id < 0 -> Triple("Starter", p.mint, p.onMint)
+                else -> Triple("Wikidata", p.lemon, p.onLemon)
+            }
+            val metaLine = buildList {
+                if (m.directors.isNotEmpty()) add("Dir. ${m.directors.take(2).joinToString(", ")}")
+                m.rating?.let { add("IMDb ${"%.1f".format(Locale.US, it)}") }
+                m.runtimeMinutes?.let { add("${it}m") }
+            }.joinToString(" · ")
             Surface(
                 shape = RoundedCornerShape(18.dp),
                 color = p.surface,
@@ -959,17 +978,27 @@ fun LibraryScreen(s: GameState, animationsOn: Boolean) {
                             color = p.text,
                             modifier = Modifier.weight(1f)
                         )
-                        Text(
-                            text = if (m.id < 0) "Starter" else "Wikidata",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (m.id < 0) p.mint else p.lemon
-                        )
+                        Surface(shape = CircleShape, color = badgeBg) {
+                            Text(
+                                text = badgeLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = badgeInk,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
                     }
                     Text(
                         "$yearLabel · $langLabel · $eligibleCount eligible clue(s)",
                         style = MaterialTheme.typography.bodySmall,
                         color = p.textMuted
                     )
+                    if (metaLine.isNotBlank()) {
+                        Text(
+                            metaLine,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = p.textMuted.copy(alpha = 0.85f)
+                        )
+                    }
                 }
             }
         }

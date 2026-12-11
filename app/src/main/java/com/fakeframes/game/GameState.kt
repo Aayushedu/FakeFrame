@@ -9,7 +9,10 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.SecureRandom
@@ -164,7 +167,14 @@ class GameState(
     var isSyncing by mutableStateOf(false)
     var cacheLoaded by mutableStateOf(repo == null)
     var cacheError by mutableStateOf(false)
+    var bundledDbReady by mutableStateOf(false)
+    var bundledTotalCount by mutableIntStateOf(0)
+    var availableMatchCount by mutableIntStateOf(0)
+    var languageCounts by mutableStateOf<Map<String, Int>>(emptyMap())
+    var previewMovies by mutableStateOf<List<Movie>>(demoMovies)
+    var isStartingRound by mutableStateOf(false)
 
+    private var statsRefreshJob: Job? = null
     private val rng = SecureRandom().asKotlinRandom()
 
     init {
@@ -193,8 +203,14 @@ class GameState(
             allowCharacters = prefs.getBoolean("allow_characters", true)
             clueCount = prefs.getInt("clue_count", 1).coerceIn(1, 3)
         }
+        recomputeInMemoryStats()
         if (repo != null) {
             viewModelScope.launch {
+                try {
+                    bundledDbReady = repo.isBundledDatabaseAvailable()
+                } catch (_: Exception) {
+                    bundledDbReady = false
+                }
                 try {
                     cached = repo.load()
                 } catch (_: Exception) {
@@ -203,6 +219,7 @@ class GameState(
                 } finally {
                     cacheLoaded = true
                 }
+                refreshLibraryStatsNow()
             }
         }
     }
@@ -230,6 +247,8 @@ class GameState(
             ?.putBoolean("allow_characters", allowCharacters)
             ?.putInt("clue_count", clueCount)
             ?.apply()
+        recomputeInMemoryStats()
+        scheduleLibraryStatsRefresh()
     }
 
     fun setPlayersForTest(names: List<String>) {
@@ -335,9 +354,93 @@ class GameState(
             langOk && yearOk && eligibleClues(m).size >= minClues
         }
 
+    fun totalKnownLibraryCount(): Int = combinedLibrary().size + bundledTotalCount
+
+    private fun recomputeInMemoryStats() {
+        val counts = supportedLanguages.keys.associateWith { code -> availableMovies(lang = code).size }
+        languageCounts = counts
+        availableMatchCount = counts[language] ?: 0
+        if (!bundledDbReady) {
+            previewMovies = availableMovies().ifEmpty { combinedLibrary() }.take(20)
+        }
+    }
+
+    private fun scheduleLibraryStatsRefresh() {
+        if (repo == null) {
+            recomputeInMemoryStats()
+            return
+        }
+        statsRefreshJob?.cancel()
+        statsRefreshJob = viewModelScope.launch {
+            refreshLibraryStatsNow()
+        }
+    }
+
+    private suspend fun refreshLibraryStatsNow() {
+        val repository = repo
+        val allInMemory = combinedLibrary()
+        val inMemByLang = supportedLanguages.keys.associateWith { code -> availableMovies(lang = code).size }
+        val inMemMatching = availableMovies()
+        if (repository == null || !bundledDbReady) {
+            languageCounts = inMemByLang
+            availableMatchCount = inMemByLang[language] ?: 0
+            previewMovies = inMemMatching.ifEmpty { allInMemory }.take(20)
+            return
+        }
+        val bundledDistinct = repository.bundledTotalCount(allInMemory)
+        val bundledByLang = repository.bundledCountsByLanguage(
+            languages = supportedLanguages.keys,
+            releaseDecade = releaseDecade,
+            allowCharacters = allowCharacters,
+            minClues = clueCount,
+            inMemoryMovies = allInMemory
+        )
+        val mergedCounts = supportedLanguages.keys.associateWith { code ->
+            (inMemByLang[code] ?: 0) + (bundledByLang[code] ?: 0)
+        }
+        val needBundledPreview = (20 - inMemMatching.size).coerceAtLeast(1)
+        val bundledPreview = repository.previewBundled(
+            language = language,
+            releaseDecade = releaseDecade,
+            allowCharacters = allowCharacters,
+            minClues = clueCount,
+            inMemoryMovies = allInMemory,
+            limit = needBundledPreview
+        )
+        bundledTotalCount = bundledDistinct
+        languageCounts = mergedCounts
+        availableMatchCount = mergedCounts[language] ?: 0
+        previewMovies = (inMemMatching + bundledPreview).take(20)
+    }
+
+    private fun buildHintsForMovie(selected: Movie): List<String> = if (gameMode == "word") {
+        if (wordHint) selected.clues else emptyList()
+    } else {
+        val clues = eligibleClues(selected)
+        val other = clues.filterNot { it.startsWith("Actor: ") }.shuffled(rng).take(clueCount)
+        val actors = clues.filter { it.startsWith("Actor: ") }.shuffled(rng).take(1)
+        (other + actors).ifEmpty { clues.shuffled(rng).take(1) }
+    }
+
+    private fun launchReadyRound(selected: Movie, poolSize: Int) {
+        recent = (recent + selected.id).takeLast((poolSize - 1).coerceIn(0, 30))
+        movie = selected
+        hints = buildHintsForMovie(selected)
+        impostors = playerSlots.indices.shuffled(rng).take(impostorCount).toSet()
+        index = 0
+        reveal = false
+        votes = emptyList()
+        eliminated = emptySet()
+        lastWinnerIndices = emptySet()
+        message = ""
+        isStartingRound = false
+        screen = "reveal"
+    }
+
     fun isActiveRound(): Boolean = screen in setOf("reveal", "discussion", "vote")
 
     fun start() {
+        if (isStartingRound) return
         if (!hasValidPlayers()) {
             message = "Player names must be non-empty and unique."
             return
@@ -352,35 +455,93 @@ class GameState(
         val maxImpostors = ((playerSlots.size - 1) / 2).coerceAtLeast(1)
         impostorCount = impostorCount.coerceIn(1, maxImpostors)
 
-        val pool = if (gameMode == "word") {
-            wordDeck.filter { wordCategory == "Random" || it.language == wordCategory }
-        } else {
-            availableMovies()
-        }
-        if (pool.isEmpty()) {
-            message = "No movies for these filters. Sync more films or change filters."
+        if (gameMode == "word") {
+            val pool = wordDeck.filter { wordCategory == "Random" || it.language == wordCategory }
+            val fresh = pool.filter { it.id !in recent }
+            val selected = (fresh.ifEmpty { pool }).random(rng)
+            launchReadyRound(selected, pool.size)
             return
         }
-        val fresh = pool.filter { it.id !in recent }
-        val selected = (fresh.ifEmpty { pool }).random(rng)
-        recent = (recent + selected.id).takeLast((pool.size - 1).coerceIn(0, 30))
-        movie = selected
-        hints = if (gameMode == "word") {
-            if (wordHint) selected.clues else emptyList()
-        } else {
-            val clues = eligibleClues(selected)
-            val other = clues.filterNot { it.startsWith("Actor: ") }.shuffled(rng).take(clueCount)
-            val actors = clues.filter { it.startsWith("Actor: ") }.shuffled(rng).take(1)
-            (other + actors).ifEmpty { clues.shuffled(rng).take(1) }
+
+        val repository = repo
+        if (repository == null || !bundledDbReady) {
+            val pool = availableMovies()
+            if (pool.isEmpty()) {
+                message = "No movies for these filters. Sync more films or change filters."
+                return
+            }
+            val fresh = pool.filter { it.id !in recent }
+            val selected = (fresh.ifEmpty { pool }).random(rng)
+            launchReadyRound(selected, pool.size)
+            return
         }
-        impostors = playerSlots.indices.shuffled(rng).take(impostorCount).toSet()
-        index = 0
-        reveal = false
-        votes = emptyList()
-        eliminated = emptySet()
-        lastWinnerIndices = emptySet()
+
+        isStartingRound = true
         message = ""
-        screen = "reveal"
+        val snapshotLang = language
+        val snapshotDecade = releaseDecade
+        val snapshotAllowChars = allowCharacters
+        val snapshotClueCount = clueCount
+        val snapshotInMemoryAll = combinedLibrary()
+        val snapshotInMemoryPool = availableMovies()
+        val snapshotRecent = recent.toSet()
+
+        viewModelScope.launch {
+            try {
+                var effectiveRecent = snapshotRecent
+                var activeInMemory = snapshotInMemoryPool.filter { it.id !in effectiveRecent }
+                var bundledEligible = repository.bundledPlayableCountForPick(
+                    language = snapshotLang,
+                    releaseDecade = snapshotDecade,
+                    allowCharacters = snapshotAllowChars,
+                    minClues = snapshotClueCount,
+                    inMemoryMovies = snapshotInMemoryAll,
+                    recentIds = effectiveRecent
+                )
+                if (activeInMemory.isEmpty() && bundledEligible == 0) {
+                    effectiveRecent = emptySet()
+                    activeInMemory = snapshotInMemoryPool
+                    bundledEligible = repository.bundledPlayableCountForPick(
+                        language = snapshotLang,
+                        releaseDecade = snapshotDecade,
+                        allowCharacters = snapshotAllowChars,
+                        minClues = snapshotClueCount,
+                        inMemoryMovies = snapshotInMemoryAll,
+                        recentIds = emptySet()
+                    )
+                }
+                val totalEligible = activeInMemory.size + bundledEligible
+                if (totalEligible <= 0) {
+                    isStartingRound = false
+                    message = "No movies for these filters. Sync more films or change filters."
+                    return@launch
+                }
+                val choice = rng.nextInt(totalEligible)
+                val selected = if (choice < activeInMemory.size) {
+                    activeInMemory[choice]
+                } else {
+                    repository.pickBundledAtOffset(
+                        language = snapshotLang,
+                        releaseDecade = snapshotDecade,
+                        allowCharacters = snapshotAllowChars,
+                        minClues = snapshotClueCount,
+                        inMemoryMovies = snapshotInMemoryAll,
+                        recentIds = effectiveRecent,
+                        offset = choice - activeInMemory.size
+                    )
+                }
+                if (selected == null) {
+                    isStartingRound = false
+                    message = "No movies for these filters. Sync more films or change filters."
+                    return@launch
+                }
+                val totalPoolSize = languageCounts[snapshotLang] ?: totalEligible
+                launchReadyRound(selected, maxOf(totalEligible, totalPoolSize))
+            } catch (e: Exception) {
+                isStartingRound = false
+                message = e.message?.takeIf { it.isNotBlank() } ?: "Could not load offline movie pool."
+            }
+        }
     }
 
     fun next() {
@@ -454,6 +615,7 @@ class GameState(
                 val oldSize = cached.size
                 val updated = repository.syncWikidata(language, libraryPage, cached)
                 cached = updated
+                refreshLibraryStatsNow()
                 val added = updated.size - oldSize
                 message = if (added > 0) {
                     "Added $added movie(s) from Wikidata. ${updated.size} cached."
@@ -478,6 +640,7 @@ class GameState(
             try {
                 val (updated, changed) = repository.refreshCached(cached)
                 cached = updated
+                refreshLibraryStatsNow()
                 message = if (changed > 0) {
                     "Updated $changed cached movie(s) with fresh Wikidata info."
                 } else {
@@ -498,7 +661,12 @@ class GameState(
             repository.clearCache()
             cached = emptyList()
             cacheError = false
-            message = "Cleared downloaded cache. Starter library remains available."
+            refreshLibraryStatsNow()
+            message = if (bundledDbReady) {
+                "Cleared downloaded cache. Starter and offline Malayalam DB remain available."
+            } else {
+                "Cleared downloaded cache. Starter library remains available."
+            }
         }
     }
 

@@ -1,10 +1,10 @@
 {
   "project": "Fake Frame — Offline Malayalam Movie Database Upgrade",
-  "updated_at": "2026-12-11T07:48:40Z",
+  "updated_at": "2026-12-11T08:22:46Z",
   "paused": false,
   "git": {
     "branch": "main",
-    "commit": "2fc6b25",
+    "commit": "ee53744",
     "dirty": true
   },
   "checkpoints": {
@@ -65,7 +65,7 @@
       ],
       "remaining_work": [],
       "artifacts": [
-        "C:\\Users\\aayus\\.gemini\\antigravity\\scratch\\FakeFrame_imdb_work\\raw"
+        "../FakeFrame_imdb_work\\raw"
       ],
       "validation": [
         "All 6 .tsv.gz files matched Content-Length and passed streaming gzip decompression; total raw size = 1,961,897,058 bytes (1961.90 MB)"
@@ -84,8 +84,8 @@
       ],
       "remaining_work": [],
       "artifacts": [
-        "C:\\Users\\aayus\\.gemini\\antigravity\\scratch\\FakeFrame_imdb_work\\stage\\imdb_candidates.json",
-        "C:\\Users\\aayus\\.gemini\\antigravity\\scratch\\FakeFrame_imdb_work\\stage\\imdb_extract_summary.json"
+        "../FakeFrame_imdb_work\\stage\\imdb_candidates.json",
+        "../FakeFrame_imdb_work\\stage\\imdb_extract_summary.json"
       ],
       "validation": [
         "Extracted 47,628 candidate pool with directors, top-5 cast, character names, ratings, votes, runtime"
@@ -105,8 +105,8 @@
       ],
       "remaining_work": [],
       "artifacts": [
-        "C:\\Users\\aayus\\.gemini\\antigravity\\scratch\\FakeFrame_imdb_work\\stage\\classified_records.json",
-        "C:\\Users\\aayus\\.gemini\\antigravity\\scratch\\FakeFrame_imdb_work\\stage\\uncertain_malayalam_report.json"
+        "../FakeFrame_imdb_work\\stage\\classified_records.json",
+        "../FakeFrame_imdb_work\\stage\\uncertain_malayalam_report.json"
       ],
       "validation": [
         "Confirmed=671, Uncertain=29, Dubbed/Non-ML-Excluded=98"
@@ -125,7 +125,7 @@
       ],
       "remaining_work": [],
       "artifacts": [
-        "C:\\Users\\aayus\\.gemini\\antigravity\\scratch\\FakeFrame_imdb_work\\stage\\clean_malayalam_records.json"
+        "../FakeFrame_imdb_work\\stage\\clean_malayalam_records.json"
       ],
       "validation": [
         "Playable count = 671 (with characters disabled: 671)",
@@ -156,9 +156,14 @@
     "CP07": {
       "id": "CP07",
       "title": "Integrate database into the Android app",
-      "status": "pending",
-      "updated_at": null,
-      "completed_work": [],
+      "status": "completed",
+      "updated_at": "2026-12-11T07:52:42Z",
+      "completed_work": [
+        "Extended Movie dataclass in Movies.kt with optional IMDb/Wikidata/director/rating/votes/runtime fields while keeping legacy JSON compatibility",
+        "Implemented BundledMovieStore and async indexed SqliteBundledMovieStore unpacking assets/movies.db off main thread",
+        "Updated MovieRepository and GameState to unify cached + bundled SQLite + starter libraries asynchronously with uniform random selection, deduplication, and cache-clear preservation",
+        "Updated Home, Setup, and Library screens in Screens.kt plus unit/UI tests"
+      ],
       "remaining_work": [],
       "artifacts": [],
       "validation": [],
@@ -168,50 +173,69 @@
     "CP08": {
       "id": "CP08",
       "title": "Verify gameplay and clue-generation compatibility",
-      "status": "pending",
-      "updated_at": null,
-      "completed_work": [],
+      "status": "completed",
+      "updated_at": "2026-12-11T07:56:42Z",
+      "completed_work": [
+        "Verified 17/17 JVM unit tests including offline SQLite/cache-clear/clue compatibility checks"
+      ],
       "remaining_work": [],
       "artifacts": [],
-      "validation": [],
+      "validation": [
+        "GameStateTest (11), MovieRepositoryTest (4), PartyModeTest (2): 17/17 passed, 0 failed, 0 skipped"
+      ],
       "errors": [],
-      "next_action": ""
+      "next_action": "Finalize CP09 build verification and start CP10 device regression tests"
     },
     "CP09": {
       "id": "CP09",
       "title": "Compile APK and resolve build errors",
-      "status": "pending",
-      "updated_at": null,
-      "completed_work": [],
+      "status": "completed",
+      "updated_at": "2026-12-11T07:56:43Z",
+      "completed_work": [
+        "Fixed PackageInfo.longVersionCode minSdk 23 lint error cleanly",
+        "Built debug APK (13,403,052 bytes), androidTest APK, and unsigned release APK (9,721,794 bytes)"
+      ],
       "remaining_work": [],
       "artifacts": [],
-      "validation": [],
+      "validation": [
+        "lintDebug: 0 errors / 31 warnings",
+        "lintVitalRelease & assembleRelease passed cleanly"
+      ],
       "errors": [],
-      "next_action": ""
+      "next_action": "Run CP10 12-test instrumentation suite + upgrade-preserving-preferences + offline tests on Phone, SmallPhone, and Tablet"
     },
     "CP10": {
       "id": "CP10",
       "title": "Perform regression and performance testing",
-      "status": "pending",
-      "updated_at": null,
-      "completed_work": [],
+      "status": "completed",
+      "updated_at": "2026-12-11T08:22:46Z",
+      "completed_work": [
+        "Verified APK upgrade in-place preserving players.xml, appearance.xml, and wikidata-genres.json while unpacking bundled-movies.db offline with Wi-Fi + Data disabled",
+        "Executed 12/12 instrumented regression tests on FakeFrames_Phone (1080x2400 @ 420dpi)",
+        "Executed 12/12 instrumented regression tests on FakeFrames_SmallPhone (720x1280 @ 320dpi)",
+        "Executed 12/12 instrumented regression tests on FakeFrames_Tablet (2560x1600 @ 320dpi)",
+        "Fixed LibraryScreen badge contrast pill colors and visually verified Phone, SmallPhone, Tablet, and Library screenshots"
+      ],
       "remaining_work": [],
       "artifacts": [],
-      "validation": [],
+      "validation": [
+        "36/36 connectedDebugAndroidTest executions passed across Phone (12/12), SmallPhone (12/12), Tablet (12/12)",
+        "Live upgrade test verified Premam Wikidata deduplication (668 bundled + 1 synced + 12 starter = 681 playable) and offline bundled-movies.db preservation"
+      ],
       "errors": [],
-      "next_action": ""
+      "next_action": "Run Phone upgrade-preservation + offline check and 12 UI regression tests on FakeFrames_Phone, FakeFrames_SmallPhone, and FakeFrames_Tablet"
     },
     "CP11": {
       "id": "CP11",
       "title": "Generate final APK and completion report",
-      "status": "pending",
-      "updated_at": null,
+      "status": "in progress",
+      "updated_at": "2026-12-11T08:22:46Z",
       "completed_work": [],
       "remaining_work": [],
       "artifacts": [],
       "validation": [],
       "errors": [],
-      "next_action": ""
+      "next_action": "Run final clean Gradle build/unit tests/lint, verify apksigner, and generate FakeFrame-Android-Source.zip"
     }
   },
   "metrics": {
@@ -229,7 +253,10 @@
     "zero_clue_skipped_count": 0,
     "sqlite_bytes": 634880,
     "sqlite_kb": 620.0,
-    "sqlite_sha256": "c5c2d61dbdec9cfd398746b9393bb55eec79b5d00458088bf9a06888ee102ff0"
+    "sqlite_sha256": "c5c2d61dbdec9cfd398746b9393bb55eec79b5d00458088bf9a06888ee102ff0",
+    "previous_debug_apk_bytes": 12984910,
+    "updated_debug_apk_bytes": 13403052,
+    "updated_release_apk_bytes": 9721794
   },
   "changelog": [
     {
@@ -279,7 +306,54 @@
       "files": [
         "app/src/main/assets/movies.db"
       ]
+    },
+    {
+      "time": "2026-12-11T07:52:42Z",
+      "cp": "CP07",
+      "summary": "CP07 integrated async indexed SqliteBundledMovieStore into MovieRepository, GameState, UI, and tests",
+      "files": [
+        "app/src/main/java/com/fakeframes/game/Movies.kt",
+        "app/src/main/java/com/fakeframes/game/GameState.kt",
+        "app/src/main/java/com/fakeframes/game/Screens.kt",
+        "app/src/test/java/com/fakeframes/game/MovieRepositoryTest.kt",
+        "app/src/androidTest/java/com/fakeframes/game/FakeFramesUiTest.kt",
+        "app/src/androidTest/java/com/fakeframes/game/BundledDatabaseTest.kt"
+      ]
+    },
+    {
+      "time": "2026-12-11T08:22:46Z",
+      "cp": "CP10",
+      "summary": "CP10 verified 12/12 regression tests across Phone, SmallPhone, and Tablet plus offline upgrade preservation and badge contrast fix",
+      "files": [
+        "app/src/main/java/com/fakeframes/game/Screens.kt",
+        "app/src/androidTest/java/com/fakeframes/game/BundledDatabaseTest.kt",
+        "README.md",
+        "CHECKPOINTS.md",
+        ".gitignore"
+      ]
     }
   ],
-  "errors": []
+  "errors": [
+    {
+      "time": "2026-12-11T07:54:30Z",
+      "cp": "CP09",
+      "message": "Lint NewApi error on PackageInfo.longVersionCode (minSdk 23)",
+      "fix": "Guarded with Build.VERSION.SDK_INT >= 28 fallback to versionCode",
+      "resolved": true
+    },
+    {
+      "time": "2026-12-11T08:06:23Z",
+      "cp": "CP10",
+      "message": "JUnit4 InvalidTestClassError in BundledDatabaseTest: @Test expression body returned Boolean from File.delete()",
+      "fix": "Changed test method to Unit block body wrapping runBlocking",
+      "resolved": true
+    },
+    {
+      "time": "2026-12-11T08:10:56Z",
+      "cp": "CP10",
+      "message": "BundledDatabaseTest back-navigation failed Set the stage visibility after LibraryScreen scroll",
+      "fix": "Added performScrollTo() on Back to setup button, waitUntil for Set the stage, and substring=true for Scoreboard header",
+      "resolved": true
+    }
+  ]
 }

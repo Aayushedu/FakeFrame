@@ -159,25 +159,43 @@ class FakeFramesUiTest {
     @Test
     fun starterMoviesAndLanguageAndDecadeFilters_workAndReportEmptyFilter() {
         composeRule.onNodeWithText("Movie Impostor").performScrollTo().performClick()
-        composeRule.onNodeWithText("12 movies match", substring = true).performScrollTo().assertExists()
+        composeRule.waitUntil(8_000) {
+            composeRule.onAllNodesWithText("681 movies match", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("681 movies match", substring = true).performScrollTo().assertExists()
 
         // Classics (< 1980 -> 12 Angry Men)
         composeRule.onNodeWithText("Classics").performScrollTo().performClick()
+        composeRule.waitUntil(8_000) {
+            composeRule.onAllNodesWithText("1 movies match", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithText("1 movies match", substring = true).performScrollTo().assertExists()
         composeRule.onNodeWithText("Classics").performScrollTo().performClick() // toggles back to Any year
-        composeRule.onNodeWithText("12 movies match", substring = true).performScrollTo().assertExists()
+        composeRule.waitUntil(8_000) {
+            composeRule.onAllNodesWithText("681 movies match", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("681 movies match", substring = true).performScrollTo().assertExists()
 
-        // Select Tamil (0 starter movies)
-        composeRule.onNodeWithText("All languages (12)").performScrollTo().performClick()
+        // Select Tamil (0 starter/bundled movies)
+        composeRule.onNodeWithText("All languages (681)").performScrollTo().performClick()
         composeRule.onNodeWithText("Tamil (0)").performScrollTo().performClick()
+        composeRule.waitUntil(8_000) {
+            composeRule.onAllNodesWithText("0 movies match", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithText("0 movies match", substring = true).performScrollTo().assertExists()
         composeRule.onNodeWithText("No playable movies match", substring = true).performScrollTo().assertExists()
         composeRule.onNodeWithText("Roll the reel").performScrollTo().assertIsNotEnabled()
 
-        // Switch to Malayalam (2 starter movies) -> starts cleanly
+        // Switch to Malayalam (2 starter + 669 unique bundled = 671) -> starts cleanly
         composeRule.onNodeWithText("Tamil (0)").performScrollTo().performClick()
-        composeRule.onNodeWithText("Malayalam (2)").performScrollTo().performClick()
+        composeRule.onNodeWithText("Malayalam (671)").performScrollTo().performClick()
+        composeRule.waitUntil(8_000) {
+            composeRule.onAllNodesWithText("671 movies match", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithText("Roll the reel").performScrollTo().performClick()
+        composeRule.waitUntil(8_000) {
+            composeRule.onAllNodesWithText("Player 1 of 4").fetchSemanticsNodes().isNotEmpty()
+        }
         composeRule.onNodeWithText("Player 1 of 4").assertIsDisplayed()
     }
 

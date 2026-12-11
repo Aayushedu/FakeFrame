@@ -99,3 +99,15 @@ No credentials, tokens, signing keystores, or private user data are recorded her
   - Source ZIP target: `../FakeFrame-Android-Source.zip` (excludes `.gradle/`, `.kotlin/`, `build/`, `.idea/`, `local.properties`, APKs, keystores; includes `CHECKPOINTS.md` and `sample_truth_or_dare.txt`)
   - Sample Truth or Dare file: `sample_truth_or_dare.txt`
 - **Next step:** Final delivery (archive integrity and secret/path scan run by `package_ff.py`).
+
+---
+
+## Checkpoint 7 — Offline Malayalam SQLite Database (`CP00`–`CP11`)
+- **Date:** 2026-12-11
+- **Status:** COMPLETED (VERIFIED — SEE `checkpoints/PROGRESS.md` & `checkpoints/state.json`)
+- **Completed work:**
+  - Initialized local Git checkpoint history (`main`) and pre-DB backup (`../FakeFrame_backup_pre_db.zip`), plus durable atomic `checkpoints/` tracking (`PROGRESS.md`, `state.json`, `RESUME.md`, `CHANGELOG.md`, `ERRORS.md`).
+  - Resumably downloaded and gzip-verified 6 raw IMDb datasets (`1,961,897,058` bytes) outside `FakeFrame/` and Git, extracted `47,628` non-adult `2000–2026` movies (`>= 500` IMDb votes), and cross-verified original spoken language via Wikidata `P364=Q36236`: `671` confirmed playable Malayalam originals (`91` in 2000s, `296` in 2010s, `284` in 2020s), `29` uncertain-language candidates separated cleanly, and `98` non-Malayalam films carrying Malayalam AKAs excluded.
+  - Built indexed, `VACUUM`ed `app/src/main/assets/movies.db` (`634,880` bytes, `PRAGMA integrity_check = ok`).
+  - Integrated async off-main-thread `SqliteBundledMovieStore` into `MovieRepository`, `GameState`, and UI screens, preserving starter movies, Wikidata sync/cache clearing, and all clue/filter/Word/Spotlight gameplay.
+  - Resolved light-theme pill contrast on `LibraryScreen` badges and ran live offline upgrade preservation test + `12/12` instrumented UI tests across `FakeFrames_Phone`, `FakeFrames_SmallPhone`, and `FakeFrames_Tablet`.

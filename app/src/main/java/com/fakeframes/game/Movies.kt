@@ -1,6 +1,7 @@
 package com.fakeframes.game
 
 import android.content.Context
+import android.database.sqlite.SQLiteDatabase
 import android.util.AtomicFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -16,6 +17,7 @@ import java.net.UnknownHostException
 import java.util.Locale
 
 const val WIKIDATA_API_URL = "https://www.wikidata.org/w/api.php"
+const val BUNDLED_MOVIE_ID_THRESHOLD = -100_000_000
 
 data class Movie(
     val id: Int,
@@ -23,20 +25,34 @@ data class Movie(
     val year: String,
     val language: String,
     val clues: List<String>,
-    val genres: List<String> = emptyList()
+    val genres: List<String> = emptyList(),
+    val imdbId: String = "",
+    val wikidataQid: String = "",
+    val directors: List<String> = emptyList(),
+    val rating: Double? = null,
+    val votes: Int = 0,
+    val runtimeMinutes: Int? = null
 ) {
-    fun json(): JSONObject = JSONObject()
-        .put("id", id)
-        .put("title", title)
-        .put("year", year)
-        .put("language", language)
-        .put("clues", JSONArray(clues))
-        .put("genres", JSONArray(genres))
+    fun json(): JSONObject = JSONObject().apply {
+        put("id", id)
+        put("title", title)
+        put("year", year)
+        put("language", language)
+        put("clues", JSONArray(clues))
+        put("genres", JSONArray(genres))
+        if (imdbId.isNotBlank()) put("imdbId", imdbId)
+        if (wikidataQid.isNotBlank()) put("wikidataQid", wikidataQid)
+        if (directors.isNotEmpty()) put("directors", JSONArray(directors))
+        if (rating != null) put("rating", rating)
+        if (votes > 0) put("votes", votes)
+        if (runtimeMinutes != null) put("runtimeMinutes", runtimeMinutes)
+    }
 
     companion object {
         fun parse(j: JSONObject): Movie {
             val cluesArr = j.optJSONArray("clues") ?: JSONArray()
             val genresArr = j.optJSONArray("genres") ?: JSONArray()
+            val dirsArr = j.optJSONArray("directors") ?: JSONArray()
             return Movie(
                 id = j.getInt("id"),
                 title = j.getString("title"),
@@ -47,9 +63,370 @@ data class Movie(
                 },
                 genres = (0 until genresArr.length()).mapNotNull {
                     genresArr.optString(it).takeIf { g -> g.isNotBlank() }
-                }
+                },
+                imdbId = j.optString("imdbId", ""),
+                wikidataQid = j.optString("wikidataQid", ""),
+                directors = (0 until dirsArr.length()).mapNotNull {
+                    dirsArr.optString(it).takeIf { d -> d.isNotBlank() }
+                },
+                rating = if (j.has("rating") && !j.isNull("rating")) j.optDouble("rating").takeIf { !it.isNaN() } else null,
+                votes = j.optInt("votes", 0),
+                runtimeMinutes = if (j.has("runtimeMinutes") && !j.isNull("runtimeMinutes")) j.optInt("runtimeMinutes") else null
             )
         }
+    }
+}
+
+interface BundledMovieStore {
+    fun hasDatabase(): Boolean
+    fun totalDistinctCount(inMemoryMovies: List<Movie>): Int
+    fun countMatchingByLanguage(
+        languages: Collection<String>,
+        releaseDecade: Int,
+        allowCharacters: Boolean,
+        minClues: Int,
+        inMemoryMovies: List<Movie>
+    ): Map<String, Int>
+    fun countEligibleForPick(
+        language: String,
+        releaseDecade: Int,
+        allowCharacters: Boolean,
+        minClues: Int,
+        inMemoryMovies: List<Movie>,
+        recentIds: Set<Int>
+    ): Int
+    fun pickAtOffset(
+        language: String,
+        releaseDecade: Int,
+        allowCharacters: Boolean,
+        minClues: Int,
+        inMemoryMovies: List<Movie>,
+        recentIds: Set<Int>,
+        offset: Int
+    ): Movie?
+    fun previewMatching(
+        language: String,
+        releaseDecade: Int,
+        allowCharacters: Boolean,
+        minClues: Int,
+        inMemoryMovies: List<Movie>,
+        limit: Int
+    ): List<Movie>
+}
+
+object EmptyBundledMovieStore : BundledMovieStore {
+    override fun hasDatabase(): Boolean = false
+    override fun totalDistinctCount(inMemoryMovies: List<Movie>): Int = 0
+    override fun countMatchingByLanguage(
+        languages: Collection<String>,
+        releaseDecade: Int,
+        allowCharacters: Boolean,
+        minClues: Int,
+        inMemoryMovies: List<Movie>
+    ): Map<String, Int> = emptyMap()
+    override fun countEligibleForPick(
+        language: String,
+        releaseDecade: Int,
+        allowCharacters: Boolean,
+        minClues: Int,
+        inMemoryMovies: List<Movie>,
+        recentIds: Set<Int>
+    ): Int = 0
+    override fun pickAtOffset(
+        language: String,
+        releaseDecade: Int,
+        allowCharacters: Boolean,
+        minClues: Int,
+        inMemoryMovies: List<Movie>,
+        recentIds: Set<Int>,
+        offset: Int
+    ): Movie? = null
+    override fun previewMatching(
+        language: String,
+        releaseDecade: Int,
+        allowCharacters: Boolean,
+        minClues: Int,
+        inMemoryMovies: List<Movie>,
+        limit: Int
+    ): List<Movie> = emptyList()
+}
+
+class SqliteBundledMovieStore(
+    private val context: Context,
+    private val assetName: String = "movies.db",
+    private val localDbName: String = "bundled-movies.db"
+) : BundledMovieStore {
+
+    private val lock = Any()
+    @Volatile
+    private var openedDb: SQLiteDatabase? = null
+
+    private fun appStamp(): String = runCatching {
+        @Suppress("DEPRECATION")
+        val info = context.packageManager.getPackageInfo(context.packageName, 0)
+        val ver = if (android.os.Build.VERSION.SDK_INT >= 28) {
+            info.longVersionCode
+        } else {
+            @Suppress("DEPRECATION")
+            info.versionCode.toLong()
+        }
+        "$ver:${info.lastUpdateTime}"
+    }.getOrDefault("1")
+
+    private fun ensureDb(): SQLiteDatabase? = synchronized(lock) {
+        openedDb?.let { if (it.isOpen) return it }
+        val dbFile = File(context.filesDir, localDbName)
+        val metaFile = File(context.filesDir, "$localDbName.meta")
+        val stamp = appStamp()
+        val needsCopy = !dbFile.exists() || !metaFile.exists() ||
+            runCatching { metaFile.readText(Charsets.UTF_8) }.getOrNull() != stamp
+
+        if (needsCopy) {
+            val copied = runCatching {
+                val tmp = File(context.filesDir, "$localDbName.tmp")
+                context.assets.open(assetName).use { input ->
+                    tmp.outputStream().use { out ->
+                        input.copyTo(out)
+                    }
+                }
+                if (dbFile.exists()) dbFile.delete()
+                if (!tmp.renameTo(dbFile)) {
+                    tmp.copyTo(dbFile, overwrite = true)
+                    tmp.delete()
+                }
+                metaFile.writeText(stamp, Charsets.UTF_8)
+                true
+            }.getOrDefault(false)
+            if (!copied && !dbFile.exists()) return null
+        }
+
+        return runCatching {
+            SQLiteDatabase.openDatabase(dbFile.path, null, SQLiteDatabase.OPEN_READONLY).also {
+                openedDb = it
+            }
+        }.getOrNull()
+    }
+
+    override fun hasDatabase(): Boolean = ensureDb() != null
+
+    private fun findCollidingIds(db: SQLiteDatabase, inMemoryMovies: List<Movie>): Set<Int> {
+        if (inMemoryMovies.isEmpty()) return emptySet()
+        val titleYears = inMemoryMovies.map {
+            it.title.trim().lowercase(Locale.ROOT) to it.year.trim()
+        }.toSet()
+        val qids = inMemoryMovies.mapNotNull { m ->
+            when {
+                m.wikidataQid.isNotBlank() -> m.wikidataQid
+                m.id > 0 -> "Q${m.id}"
+                else -> null
+            }
+        }.toSet()
+        val imdbIds = inMemoryMovies.mapNotNull { it.imdbId.takeIf(String::isNotBlank) }.toSet()
+
+        val colliding = hashSetOf<Int>()
+        val titles = inMemoryMovies.map { it.title.trim() }.filter { it.isNotEmpty() }.distinct()
+        titles.chunked(400).forEach { chunk ->
+            val ph = chunk.joinToString(",") { "?" }
+            db.rawQuery(
+                "SELECT id, title, year, wikidata_qid, imdb_id FROM movies WHERE title IN ($ph) COLLATE NOCASE",
+                chunk.toTypedArray()
+            ).use { c ->
+                while (c.moveToNext()) {
+                    val id = c.getInt(0)
+                    val t = c.getString(1).trim().lowercase(Locale.ROOT)
+                    val y = if (c.isNull(2)) "" else c.getInt(2).toString()
+                    val qid = if (c.isNull(3)) "" else c.getString(3)
+                    val iid = if (c.isNull(4)) "" else c.getString(4)
+                    if ((t to y) in titleYears || (qid.isNotBlank() && qid in qids) || (iid.isNotBlank() && iid in imdbIds)) {
+                        colliding += id
+                    }
+                }
+            }
+        }
+        qids.toList().chunked(400).forEach { chunk ->
+            val ph = chunk.joinToString(",") { "?" }
+            db.rawQuery(
+                "SELECT id FROM movies WHERE wikidata_qid IN ($ph)",
+                chunk.toTypedArray()
+            ).use { c ->
+                while (c.moveToNext()) colliding += c.getInt(0)
+            }
+        }
+        return colliding
+    }
+
+    private fun buildFilterClause(
+        language: String?,
+        releaseDecade: Int,
+        allowCharacters: Boolean,
+        minClues: Int,
+        excludedIds: Set<Int>
+    ): Pair<String, Array<String>> {
+        val clauses = mutableListOf<String>()
+        val args = mutableListOf<String>()
+
+        if (!language.isNullOrBlank() && language != "all") {
+            clauses += "language = ?"
+            args += language
+        }
+        when (releaseDecade) {
+            0 -> Unit
+            -1 -> clauses += "decade = -1"
+            else -> {
+                clauses += "decade = ?"
+                args += releaseDecade.toString()
+            }
+        }
+        val clueCol = if (allowCharacters) "clue_count_all" else "clue_count_no_char"
+        clauses += "$clueCol >= ?"
+        args += minClues.toString()
+
+        val sqlExcluded = excludedIds.take(800)
+        if (sqlExcluded.isNotEmpty()) {
+            clauses += "id NOT IN (${sqlExcluded.joinToString(",")})"
+        }
+        val where = if (clauses.isEmpty()) "1=1" else clauses.joinToString(" AND ")
+        return where to args.toTypedArray()
+    }
+
+    private fun parseRow(c: android.database.Cursor): Movie {
+        val id = c.getInt(0)
+        val imdbId = c.getString(1) ?: ""
+        val qid = c.getString(2) ?: ""
+        val title = c.getString(3) ?: ""
+        val year = if (c.isNull(4)) "" else c.getInt(4).toString()
+        val lang = c.getString(5) ?: ""
+        val genres = parseJsonStringList(c.getString(6))
+        val dirs = parseJsonStringList(c.getString(7))
+        val rating = if (c.isNull(8)) null else c.getDouble(8)
+        val votes = c.getInt(9)
+        val runtime = if (c.isNull(10)) null else c.getInt(10)
+        val clues = parseJsonStringList(c.getString(11))
+        return Movie(
+            id = id,
+            title = title,
+            year = year,
+            language = lang,
+            clues = clues,
+            genres = genres,
+            imdbId = imdbId,
+            wikidataQid = qid,
+            directors = dirs,
+            rating = rating,
+            votes = votes,
+            runtimeMinutes = runtime
+        )
+    }
+
+    private fun parseJsonStringList(raw: String?): List<String> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).mapNotNull { arr.optString(it).takeIf(String::isNotBlank) }
+        }.getOrDefault(emptyList())
+    }
+
+    override fun totalDistinctCount(inMemoryMovies: List<Movie>): Int {
+        val db = ensureDb() ?: return 0
+        val colliding = findCollidingIds(db, inMemoryMovies)
+        val total = db.rawQuery("SELECT COUNT(*) FROM movies", emptyArray()).use { c ->
+            if (c.moveToFirst()) c.getInt(0) else 0
+        }
+        return (total - colliding.size).coerceAtLeast(0)
+    }
+
+    override fun countMatchingByLanguage(
+        languages: Collection<String>,
+        releaseDecade: Int,
+        allowCharacters: Boolean,
+        minClues: Int,
+        inMemoryMovies: List<Movie>
+    ): Map<String, Int> {
+        val db = ensureDb() ?: return emptyMap()
+        val colliding = findCollidingIds(db, inMemoryMovies)
+        val (where, args) = buildFilterClause(
+            language = null,
+            releaseDecade = releaseDecade,
+            allowCharacters = allowCharacters,
+            minClues = minClues,
+            excludedIds = colliding
+        )
+        val byLang = mutableMapOf<String, Int>()
+        var total = 0
+        db.rawQuery(
+            "SELECT language, COUNT(*) FROM movies WHERE $where GROUP BY language",
+            args
+        ).use { c ->
+            while (c.moveToNext()) {
+                val lang = c.getString(0) ?: ""
+                val cnt = c.getInt(1)
+                byLang[lang] = cnt
+                total += cnt
+            }
+        }
+        byLang["all"] = total
+        return byLang
+    }
+
+    override fun countEligibleForPick(
+        language: String,
+        releaseDecade: Int,
+        allowCharacters: Boolean,
+        minClues: Int,
+        inMemoryMovies: List<Movie>,
+        recentIds: Set<Int>
+    ): Int {
+        val db = ensureDb() ?: return 0
+        val excluded = findCollidingIds(db, inMemoryMovies) + recentIds
+        val (where, args) = buildFilterClause(language, releaseDecade, allowCharacters, minClues, excluded)
+        return db.rawQuery("SELECT COUNT(*) FROM movies WHERE $where", args).use { c ->
+            if (c.moveToFirst()) c.getInt(0) else 0
+        }
+    }
+
+    override fun pickAtOffset(
+        language: String,
+        releaseDecade: Int,
+        allowCharacters: Boolean,
+        minClues: Int,
+        inMemoryMovies: List<Movie>,
+        recentIds: Set<Int>,
+        offset: Int
+    ): Movie? {
+        val db = ensureDb() ?: return null
+        val excluded = findCollidingIds(db, inMemoryMovies) + recentIds
+        val (where, args) = buildFilterClause(language, releaseDecade, allowCharacters, minClues, excluded)
+        val cols = "id, imdb_id, wikidata_qid, title, year, language, genres_json, directors_json, rating, votes, runtime_min, clues_json"
+        return db.rawQuery(
+            "SELECT $cols FROM movies WHERE $where ORDER BY votes DESC LIMIT 1 OFFSET ?",
+            args + offset.coerceAtLeast(0).toString()
+        ).use { c ->
+            if (c.moveToFirst()) parseRow(c) else null
+        }
+    }
+
+    override fun previewMatching(
+        language: String,
+        releaseDecade: Int,
+        allowCharacters: Boolean,
+        minClues: Int,
+        inMemoryMovies: List<Movie>,
+        limit: Int
+    ): List<Movie> {
+        val db = ensureDb() ?: return emptyList()
+        val colliding = findCollidingIds(db, inMemoryMovies)
+        val (where, args) = buildFilterClause(language, releaseDecade, allowCharacters, minClues, colliding)
+        val cols = "id, imdb_id, wikidata_qid, title, year, language, genres_json, directors_json, rating, votes, runtime_min, clues_json"
+        val out = mutableListOf<Movie>()
+        db.rawQuery(
+            "SELECT $cols FROM movies WHERE $where ORDER BY votes DESC LIMIT ?",
+            args + limit.coerceAtLeast(1).toString()
+        ).use { c ->
+            while (c.moveToNext()) {
+                out += parseRow(c)
+            }
+        }
+        return out
     }
 }
 
@@ -131,13 +508,67 @@ private val qidToLangCode = wikidataLangMap.entries.associate { (code, qid) -> q
 class MovieRepository(
     private val store: CacheStore,
     private val transport: WikidataTransport = HttpWikidataTransport(),
-    private val apiBase: String = WIKIDATA_API_URL
+    private val apiBase: String = WIKIDATA_API_URL,
+    private val bundledStore: BundledMovieStore = EmptyBundledMovieStore
 ) {
     constructor(context: Context) : this(
         AtomicFileCacheStore(context),
         HttpWikidataTransport(),
-        WIKIDATA_API_URL
+        WIKIDATA_API_URL,
+        SqliteBundledMovieStore(context)
     )
+
+    suspend fun isBundledDatabaseAvailable(): Boolean = withContext(Dispatchers.IO) {
+        bundledStore.hasDatabase()
+    }
+
+    suspend fun bundledTotalCount(inMemoryMovies: List<Movie>): Int = withContext(Dispatchers.IO) {
+        bundledStore.totalDistinctCount(inMemoryMovies)
+    }
+
+    suspend fun bundledCountsByLanguage(
+        languages: Collection<String>,
+        releaseDecade: Int,
+        allowCharacters: Boolean,
+        minClues: Int,
+        inMemoryMovies: List<Movie>
+    ): Map<String, Int> = withContext(Dispatchers.IO) {
+        bundledStore.countMatchingByLanguage(languages, releaseDecade, allowCharacters, minClues, inMemoryMovies)
+    }
+
+    suspend fun bundledPlayableCountForPick(
+        language: String,
+        releaseDecade: Int,
+        allowCharacters: Boolean,
+        minClues: Int,
+        inMemoryMovies: List<Movie>,
+        recentIds: Set<Int>
+    ): Int = withContext(Dispatchers.IO) {
+        bundledStore.countEligibleForPick(language, releaseDecade, allowCharacters, minClues, inMemoryMovies, recentIds)
+    }
+
+    suspend fun pickBundledAtOffset(
+        language: String,
+        releaseDecade: Int,
+        allowCharacters: Boolean,
+        minClues: Int,
+        inMemoryMovies: List<Movie>,
+        recentIds: Set<Int>,
+        offset: Int
+    ): Movie? = withContext(Dispatchers.IO) {
+        bundledStore.pickAtOffset(language, releaseDecade, allowCharacters, minClues, inMemoryMovies, recentIds, offset)
+    }
+
+    suspend fun previewBundled(
+        language: String,
+        releaseDecade: Int,
+        allowCharacters: Boolean,
+        minClues: Int,
+        inMemoryMovies: List<Movie>,
+        limit: Int = 20
+    ): List<Movie> = withContext(Dispatchers.IO) {
+        bundledStore.previewMatching(language, releaseDecade, allowCharacters, minClues, inMemoryMovies, limit)
+    }
 
     suspend fun load(): List<Movie> = withContext(Dispatchers.IO) {
         val raw = store.readText() ?: return@withContext emptyList()

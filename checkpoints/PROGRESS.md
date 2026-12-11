@@ -1,8 +1,8 @@
 # Fake Frame — Offline Malayalam Database Progress
 
-- **Updated (UTC):** 2026-12-11T07:48:40Z
+- **Updated (UTC):** 2026-12-11T08:22:46Z
 - **Paused:** `False`
-- **Git:** branch=`main`, commit=`2fc6b25`, dirty=`True`
+- **Git:** branch=`main`, commit=`ee53744`, dirty=`True`
 
 ## Checkpoints
 
@@ -42,7 +42,7 @@
   - name.basics.tsv.gz (314,263,489 bytes)
   - title.principals.tsv.gz (794,739,514 bytes)
 - **Artifacts:**
-  - `C:\Users\aayus\.gemini\antigravity\scratch\FakeFrame_imdb_work\raw`
+  - `../FakeFrame_imdb_work\raw`
 - **Validation:**
   - All 6 .tsv.gz files matched Content-Length and passed streaming gzip decompression; total raw size = 1,961,897,058 bytes (1961.90 MB)
 - **Next action:** Run CP03 extraction of 2000-2026 >=500-vote IMDb movie candidates + Malayalam AKA hints
@@ -53,8 +53,8 @@
   - Scanned 13,058,755 IMDb title rows -> 47,628 movies (2000-2026, >= 500 votes)
   - Captured IMDb AKA signals: 240 with Malayalam script/AKA lang, 38,085 with region=IN (kept only as candidate signals, not proof)
 - **Artifacts:**
-  - `C:\Users\aayus\.gemini\antigravity\scratch\FakeFrame_imdb_work\stage\imdb_candidates.json`
-  - `C:\Users\aayus\.gemini\antigravity\scratch\FakeFrame_imdb_work\stage\imdb_extract_summary.json`
+  - `../FakeFrame_imdb_work\stage\imdb_candidates.json`
+  - `../FakeFrame_imdb_work\stage\imdb_extract_summary.json`
 - **Validation:**
   - Extracted 47,628 candidate pool with directors, top-5 cast, character names, ratings, votes, runtime
 - **Next action:** Run CP04 Wikidata original-language verification and theme/character/actor enrichment
@@ -66,8 +66,8 @@
   - Separated 29 uncertain candidates into uncertain_malayalam_report.json (never promoted from translated AKA titles)
   - Excluded 98 dubbed/non-Malayalam films that carried a Malayalam AKA/mlwiki link
 - **Artifacts:**
-  - `C:\Users\aayus\.gemini\antigravity\scratch\FakeFrame_imdb_work\stage\classified_records.json`
-  - `C:\Users\aayus\.gemini\antigravity\scratch\FakeFrame_imdb_work\stage\uncertain_malayalam_report.json`
+  - `../FakeFrame_imdb_work\stage\classified_records.json`
+  - `../FakeFrame_imdb_work\stage\uncertain_malayalam_report.json`
 - **Validation:**
   - Confirmed=671, Uncertain=29, Dubbed/Non-ML-Excluded=98
 - **Next action:** Run CP05 clean, validate, spoiler-filter clues, and deduplicate records
@@ -78,7 +78,7 @@
   - Cleaned and deduplicated confirmed Malayalam movies -> 671 playable records
   - Removed 0 duplicates and skipped 0 records lacking safe eligible clues
 - **Artifacts:**
-  - `C:\Users\aayus\.gemini\antigravity\scratch\FakeFrame_imdb_work\stage\clean_malayalam_records.json`
+  - `../FakeFrame_imdb_work\stage\clean_malayalam_records.json`
 - **Validation:**
   - Playable count = 671 (with characters disabled: 671)
   - Zero genre/synopsis clues and zero title-spoiler clues verified
@@ -95,15 +95,48 @@
   - PRAGMA integrity_check = ok; row count = 671; SQLite size = 634,880 bytes (620.0 KB); sha256=c5c2d61dbdec9cfd...
 - **Next action:** Execute CP07 to integrate async indexed SqliteBundledMovieStore into MovieRepository and GameState
 
-### CP07 — Integrate database into the Android app `[PENDING]` (pending)
+### CP07 — Integrate database into the Android app `[DONE]` (completed)
+- **Last update:** 2026-12-11T07:52:42Z
+- **Completed:**
+  - Extended Movie dataclass in Movies.kt with optional IMDb/Wikidata/director/rating/votes/runtime fields while keeping legacy JSON compatibility
+  - Implemented BundledMovieStore and async indexed SqliteBundledMovieStore unpacking assets/movies.db off main thread
+  - Updated MovieRepository and GameState to unify cached + bundled SQLite + starter libraries asynchronously with uniform random selection, deduplication, and cache-clear preservation
+  - Updated Home, Setup, and Library screens in Screens.kt plus unit/UI tests
 
-### CP08 — Verify gameplay and clue-generation compatibility `[PENDING]` (pending)
+### CP08 — Verify gameplay and clue-generation compatibility `[DONE]` (completed)
+- **Last update:** 2026-12-11T07:56:42Z
+- **Completed:**
+  - Verified 17/17 JVM unit tests including offline SQLite/cache-clear/clue compatibility checks
+- **Validation:**
+  - GameStateTest (11), MovieRepositoryTest (4), PartyModeTest (2): 17/17 passed, 0 failed, 0 skipped
+- **Next action:** Finalize CP09 build verification and start CP10 device regression tests
 
-### CP09 — Compile APK and resolve build errors `[PENDING]` (pending)
+### CP09 — Compile APK and resolve build errors `[DONE]` (completed)
+- **Last update:** 2026-12-11T07:56:43Z
+- **Completed:**
+  - Fixed PackageInfo.longVersionCode minSdk 23 lint error cleanly
+  - Built debug APK (13,403,052 bytes), androidTest APK, and unsigned release APK (9,721,794 bytes)
+- **Validation:**
+  - lintDebug: 0 errors / 31 warnings
+  - lintVitalRelease & assembleRelease passed cleanly
+- **Next action:** Run CP10 12-test instrumentation suite + upgrade-preserving-preferences + offline tests on Phone, SmallPhone, and Tablet
 
-### CP10 — Perform regression and performance testing `[PENDING]` (pending)
+### CP10 — Perform regression and performance testing `[DONE]` (completed)
+- **Last update:** 2026-12-11T08:22:46Z
+- **Completed:**
+  - Verified APK upgrade in-place preserving players.xml, appearance.xml, and wikidata-genres.json while unpacking bundled-movies.db offline with Wi-Fi + Data disabled
+  - Executed 12/12 instrumented regression tests on FakeFrames_Phone (1080x2400 @ 420dpi)
+  - Executed 12/12 instrumented regression tests on FakeFrames_SmallPhone (720x1280 @ 320dpi)
+  - Executed 12/12 instrumented regression tests on FakeFrames_Tablet (2560x1600 @ 320dpi)
+  - Fixed LibraryScreen badge contrast pill colors and visually verified Phone, SmallPhone, Tablet, and Library screenshots
+- **Validation:**
+  - 36/36 connectedDebugAndroidTest executions passed across Phone (12/12), SmallPhone (12/12), Tablet (12/12)
+  - Live upgrade test verified Premam Wikidata deduplication (668 bundled + 1 synced + 12 starter = 681 playable) and offline bundled-movies.db preservation
+- **Next action:** Run Phone upgrade-preservation + offline check and 12 UI regression tests on FakeFrames_Phone, FakeFrames_SmallPhone, and FakeFrames_Tablet
 
-### CP11 — Generate final APK and completion report `[PENDING]` (pending)
+### CP11 — Generate final APK and completion report `[IN PROGRESS]` (in progress)
+- **Last update:** 2026-12-11T08:22:46Z
+- **Next action:** Run final clean Gradle build/unit tests/lint, verify apksigner, and generate FakeFrame-Android-Source.zip
 
 ## Metrics
 
@@ -122,3 +155,6 @@
 - **sqlite_bytes:** `634880`
 - **sqlite_kb:** `620.0`
 - **sqlite_sha256:** `c5c2d61dbdec9cfd398746b9393bb55eec79b5d00458088bf9a06888ee102ff0`
+- **previous_debug_apk_bytes:** `12984910`
+- **updated_debug_apk_bytes:** `13403052`
+- **updated_release_apk_bytes:** `9721794`
