@@ -77,16 +77,22 @@ data class Movie(
     }
 }
 
+enum class ForeheadDeckType(val label: String) {
+    MOVIES("Movies"),
+    ACTORS("Actors"),
+    CHARACTERS("Characters")
+}
+
 interface BundledMovieStore {
-    fun hasDatabase(): Boolean
-    fun totalDistinctCount(inMemoryMovies: List<Movie>): Int
+    fun hasDatabase(): Boolean = false
+    fun totalDistinctCount(inMemoryMovies: List<Movie>): Int = 0
     fun countMatchingByLanguage(
         languages: Collection<String>,
         releaseDecade: Int,
         allowCharacters: Boolean,
         minClues: Int,
         inMemoryMovies: List<Movie>
-    ): Map<String, Int>
+    ): Map<String, Int> = emptyMap()
     fun countEligibleForPick(
         language: String,
         releaseDecade: Int,
@@ -94,7 +100,7 @@ interface BundledMovieStore {
         minClues: Int,
         inMemoryMovies: List<Movie>,
         recentIds: Set<Int>
-    ): Int
+    ): Int = 0
     fun pickAtOffset(
         language: String,
         releaseDecade: Int,
@@ -103,7 +109,7 @@ interface BundledMovieStore {
         inMemoryMovies: List<Movie>,
         recentIds: Set<Int>,
         offset: Int
-    ): Movie?
+    ): Movie? = null
     fun previewMatching(
         language: String,
         releaseDecade: Int,
@@ -111,7 +117,22 @@ interface BundledMovieStore {
         minClues: Int,
         inMemoryMovies: List<Movie>,
         limit: Int
-    ): List<Movie>
+    ): List<Movie> = emptyList()
+    fun queryFilteredTitles(
+        language: String,
+        releaseDecade: Int,
+        inMemoryMovies: List<Movie>
+    ): List<String> = emptyList()
+    fun queryDistinctActors(
+        language: String,
+        releaseDecade: Int,
+        inMemoryMovies: List<Movie>
+    ): List<String> = emptyList()
+    fun queryDistinctCharacters(
+        language: String,
+        releaseDecade: Int,
+        inMemoryMovies: List<Movie>
+    ): List<String> = emptyList()
 }
 
 object EmptyBundledMovieStore : BundledMovieStore {
@@ -430,6 +451,145 @@ class SqliteBundledMovieStore(
         }
         return out
     }
+
+    private fun buildDeckWhereClause(
+        language: String,
+        releaseDecade: Int,
+        extraClauses: List<String>,
+        excludedIds: Set<Int>
+    ): Pair<String, Array<String>> {
+        val clauses = mutableListOf<String>()
+        val args = mutableListOf<String>()
+        if (language.isNotBlank() && language != "all") {
+            clauses += "language = ?"
+            args += language
+        }
+        when (releaseDecade) {
+            0 -> Unit
+            -1 -> clauses += "decade = -1"
+            else -> {
+                clauses += "decade = ?"
+                args += releaseDecade.toString()
+            }
+        }
+        clauses += extraClauses
+        val sqlExcluded = excludedIds.take(800)
+        if (sqlExcluded.isNotEmpty()) {
+            clauses += "id NOT IN (${sqlExcluded.joinToString(",")})"
+        }
+        val where = if (clauses.isEmpty()) "1=1" else clauses.joinToString(" AND ")
+        return where to args.toTypedArray()
+    }
+
+    override fun queryFilteredTitles(
+        language: String,
+        releaseDecade: Int,
+        inMemoryMovies: List<Movie>
+    ): List<String> {
+        val db = ensureDb() ?: return emptyList()
+        val colliding = findCollidingIds(db, inMemoryMovies)
+        val (where, args) = buildDeckWhereClause(language, releaseDecade, emptyList(), colliding)
+        val out = linkedMapOf<String, String>()
+        db.rawQuery(
+            "SELECT title FROM movies WHERE $where ORDER BY votes DESC",
+            args
+        ).use { c ->
+            while (c.moveToNext()) {
+                sanitizePromptName(c.getString(0))?.let { clean ->
+                    out.putIfAbsent(clean.lowercase(Locale.ROOT), clean)
+                }
+            }
+        }
+        return out.values.toList()
+    }
+
+    override fun queryDistinctActors(
+        language: String,
+        releaseDecade: Int,
+        inMemoryMovies: List<Movie>
+    ): List<String> = queryCluePrefixValues(language, releaseDecade, "Actor: ", inMemoryMovies)
+
+    override fun queryDistinctCharacters(
+        language: String,
+        releaseDecade: Int,
+        inMemoryMovies: List<Movie>
+    ): List<String> = queryCluePrefixValues(language, releaseDecade, "Character: ", inMemoryMovies)
+
+    private fun queryCluePrefixValues(
+        language: String,
+        releaseDecade: Int,
+        prefix: String,
+        inMemoryMovies: List<Movie>
+    ): List<String> {
+        val db = ensureDb() ?: return emptyList()
+        val colliding = findCollidingIds(db, inMemoryMovies)
+        val (where, args) = buildDeckWhereClause(
+            language = language,
+            releaseDecade = releaseDecade,
+            extraClauses = listOf("clues_json LIKE '%\"$prefix%'"),
+            excludedIds = colliding
+        )
+        val out = linkedMapOf<String, String>()
+        db.rawQuery(
+            "SELECT clues_json FROM movies WHERE $where ORDER BY votes DESC",
+            args
+        ).use { c ->
+            while (c.moveToNext()) {
+                parseJsonStringList(c.getString(0))
+                    .asSequence()
+                    .filter { it.startsWith(prefix) }
+                    .forEach { raw ->
+                        sanitizePromptName(raw.removePrefix(prefix))?.let { clean ->
+                            out.putIfAbsent(clean.lowercase(Locale.ROOT), clean)
+                        }
+                    }
+            }
+        }
+        return out.values.toList()
+    }
+}
+
+fun sanitizePromptName(raw: String?): String? {
+    val clean = raw?.trim()?.replace(Regex("\\s+"), " ") ?: return null
+    if (clean.length !in 2..90) return null
+    if (clean.matches(Regex("Q\\d+"))) return null
+    return clean
+}
+
+fun extractInMemoryDeckPrompts(
+    movies: List<Movie>,
+    deckType: ForeheadDeckType,
+    language: String,
+    releaseDecade: Int
+): List<String> {
+    val matching = movies.filter { matchesMovieFilters(it, language, releaseDecade) }
+    val unique = linkedMapOf<String, String>()
+    fun addClean(raw: String?) {
+        sanitizePromptName(raw)?.let { clean ->
+            unique.putIfAbsent(clean.lowercase(Locale.ROOT), clean)
+        }
+    }
+    when (deckType) {
+        ForeheadDeckType.MOVIES -> matching.forEach { addClean(it.title) }
+        ForeheadDeckType.ACTORS -> matching.forEach { m ->
+            m.clues.filter { it.startsWith("Actor: ") }.forEach { addClean(it.removePrefix("Actor: ")) }
+        }
+        ForeheadDeckType.CHARACTERS -> matching.forEach { m ->
+            m.clues.filter { it.startsWith("Character: ") }.forEach { addClean(it.removePrefix("Character: ")) }
+        }
+    }
+    return unique.values.toList()
+}
+
+fun matchesMovieFilters(movie: Movie, language: String, releaseDecade: Int): Boolean {
+    val langOk = language == "all" || movie.language == language
+    val yearNum = movie.year.toIntOrNull()
+    val yearOk = when (releaseDecade) {
+        0 -> true
+        -1 -> yearNum != null && yearNum < 1980
+        else -> yearNum != null && yearNum in releaseDecade..(releaseDecade + 9)
+    }
+    return langOk && yearOk
 }
 
 fun formatMovieTitleYear(movie: Movie): String =
@@ -625,6 +785,28 @@ class MovieRepository(
         limit: Int = 20
     ): List<Movie> = withContext(Dispatchers.IO) {
         bundledStore.previewMatching(language, releaseDecade, allowCharacters, minClues, inMemoryMovies, limit)
+    }
+
+    suspend fun loadDeckPrompts(
+        deckType: ForeheadDeckType,
+        language: String,
+        releaseDecade: Int,
+        inMemoryMovies: List<Movie>
+    ): List<String> = withContext(Dispatchers.IO) {
+        val collected = linkedMapOf<String, String>()
+        fun addClean(raw: String?) {
+            sanitizePromptName(raw)?.let { clean ->
+                collected.putIfAbsent(clean.lowercase(Locale.ROOT), clean)
+            }
+        }
+        extractInMemoryDeckPrompts(inMemoryMovies, deckType, language, releaseDecade).forEach(::addClean)
+        val bundled = when (deckType) {
+            ForeheadDeckType.MOVIES -> bundledStore.queryFilteredTitles(language, releaseDecade, inMemoryMovies)
+            ForeheadDeckType.ACTORS -> bundledStore.queryDistinctActors(language, releaseDecade, inMemoryMovies)
+            ForeheadDeckType.CHARACTERS -> bundledStore.queryDistinctCharacters(language, releaseDecade, inMemoryMovies)
+        }
+        bundled.forEach(::addClean)
+        collected.values.toList()
     }
 
     suspend fun load(): List<Movie> = withContext(Dispatchers.IO) {

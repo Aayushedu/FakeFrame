@@ -22,6 +22,12 @@ CP_ORDER = [
     ("CP09", "Compile APK and resolve build errors"),
     ("CP10", "Perform regression and performance testing"),
     ("CP11", "Generate final APK and completion report"),
+    ("CP12", "Plan design spec and implementation tasks for five new party games"),
+    ("CP13", "Build shared Party Pack engine, lifecycle timer, 2+ player support, and offline decks"),
+    ("CP14", "Implement Movie Charades and Forehead Guess screens and repository deck queries"),
+    ("CP15", "Implement Forbidden Words offline deck, rules, and gameplay screen"),
+    ("CP16", "Implement Most Likely To and Categories Countdown screens and scoring"),
+    ("CP17", "Verify unit tests, lint, 3-AVD instrumented tests, and final APK/source delivery"),
 ]
 
 
@@ -93,7 +99,23 @@ def default_state(project_root: Path) -> dict[str, Any]:
 def load_state(project_root: Path) -> dict[str, Any]:
     state_path = project_root / "checkpoints" / "state.json"
     if state_path.exists():
-        return json.loads(state_path.read_text(encoding="utf-8"))
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+        cps = state.setdefault("checkpoints", {})
+        for cp_id, title in CP_ORDER:
+            if cp_id not in cps:
+                cps[cp_id] = {
+                    "id": cp_id,
+                    "title": title,
+                    "status": "pending",
+                    "updated_at": None,
+                    "completed_work": [],
+                    "remaining_work": [],
+                    "artifacts": [],
+                    "validation": [],
+                    "errors": [],
+                    "next_action": "",
+                }
+        return state
     return default_state(project_root)
 
 

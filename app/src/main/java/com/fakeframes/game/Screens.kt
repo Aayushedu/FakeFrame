@@ -506,11 +506,11 @@ fun SquadEditorSection(s: GameState, animationsOn: Boolean) {
                                     feedback?.trigger(HapticEvent.TAP)
                                     s.removePlayerAt(i)
                                 },
-                                enabled = s.playerSlots.size > 3,
+                                enabled = s.playerSlots.size > 2,
                                 contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
                                 modifier = Modifier.heightIn(min = 36.dp)
                             ) {
-                                Text("Remove", color = if (s.playerSlots.size > 3) p.pink else p.textMuted.copy(alpha = 0.45f))
+                                Text("Remove", color = if (s.playerSlots.size > 2) p.pink else p.textMuted.copy(alpha = 0.45f))
                             }
                         }
                     }
@@ -571,7 +571,7 @@ fun PlayersScreen(s: GameState, animationsOn: Boolean) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Squad roster", style = MaterialTheme.typography.displaySmall, color = p.text)
             Text(
-                "Customize 3–20 players. Saved locally for all game modes.",
+                "Customize 2–20 players (3+ for Impostor modes). Saved locally.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = p.textMuted
             )
@@ -589,7 +589,8 @@ fun SetupScreen(
 ) {
     val p = LocalFakeFramePalette.current
     val feedback = LocalFeedback.current
-    val validPlayers = s.hasValidPlayers()
+    val minRequired = if (s.gameMode == "movie" || s.gameMode == "word") 3 else 2
+    val validPlayers = s.hasValidPlayers(minRequired)
     val matchingCount = s.availableMatchCount
 
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -618,6 +619,14 @@ fun SetupScreen(
         )
 
         SquadEditorSection(s, animationsOn)
+
+        if (s.playerSlots.size < minRequired) {
+            Text(
+                "Add at least $minRequired players to play this mode.",
+                color = p.pink,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
 
         if (s.gameMode == "party") {
             ExpressivePrimaryButton(

@@ -161,6 +161,20 @@ class GameState(
     var roundsPlayed by mutableIntStateOf(0)
     var lastWinnerIndices by mutableStateOf(setOf<Int>())
 
+    val charadesSession = CharadesSession()
+    val foreheadSession = ForeheadSession()
+    val forbiddenSession = ForbiddenSession()
+    val mostLikelySession = MostLikelySession()
+    val categoriesSession = CategoriesSession()
+
+    var arcadeDeckLoading by mutableStateOf(false)
+    var arcadeDeckItems by mutableStateOf<List<String>>(emptyList())
+    var arcadeDeckMessage by mutableStateOf("")
+    val charadesDeck = NonRepeatingDeck<String>(emptyList()) { it }
+    val foreheadDeck = NonRepeatingDeck<String>(emptyList()) { it }
+    val forbiddenDeck = NonRepeatingDeck(forbiddenWordsStarterDeck) { it.id }
+    val mostLikelyDeck = NonRepeatingDeck(mostLikelyToStarterDeck) { it }
+
     // Preserved in-memory session state (optional field retained for test compatibility)
     var token by mutableStateOf("")
     var libraryPage by mutableIntStateOf(1)
@@ -273,7 +287,7 @@ class GameState(
     }
 
     fun removePlayerAt(i: Int) {
-        if (playerSlots.size <= 3 || i !in playerSlots.indices) return
+        if (playerSlots.size <= 2 || i !in playerSlots.indices) return
         playerSlots.removeAt(i)
         savePlayers()
         impostorCount = impostorCount.coerceIn(1, ((playerSlots.size - 1) / 2).coerceAtLeast(1))
@@ -302,8 +316,8 @@ class GameState(
         }
     }
 
-    fun hasValidPlayers(): Boolean {
-        if (playerSlots.size < 3) return false
+    fun hasValidPlayers(minPlayers: Int = 2): Boolean {
+        if (playerSlots.size < minPlayers) return false
         val trimmed = playerSlots.map { it.name.trim() }
         return trimmed.all { it.isNotEmpty() } &&
             trimmed.map { it.lowercase() }.distinct().size == trimmed.size
@@ -324,6 +338,14 @@ class GameState(
 
     fun navigateTo(target: String) {
         reveal = false
+        charadesSession.timer.pause(fromLifecycle = false)
+        foreheadSession.timer.pause(fromLifecycle = false)
+        forbiddenSession.timer.pause(fromLifecycle = false)
+        categoriesSession.timer.pause(fromLifecycle = false)
+        if (screen == "charades" && target != "charades") charadesSession.resetToSetup()
+        if (screen == "forehead" && target != "forehead") foreheadSession.resetToSetup()
+        if (screen == "forbidden" && target != "forbidden") forbiddenSession.resetToSetup()
+        if (screen == "categories" && target != "categories") categoriesSession.resetToSetup()
         message = ""
         screen = target
         when (target) {
@@ -342,14 +364,7 @@ class GameState(
 
     fun availableMovies(lang: String = language, minClues: Int = 2): List<Movie> =
         combinedLibrary().filter { m ->
-            val langOk = lang == "all" || m.language == lang
-            val yearNum = m.year.toIntOrNull()
-            val yearOk = when (releaseDecade) {
-                0 -> true
-                -1 -> yearNum != null && yearNum < 1980
-                else -> yearNum != null && yearNum in releaseDecade..(releaseDecade + 9)
-            }
-            langOk && yearOk && eligibleClues(m).size >= minClues.coerceAtLeast(2)
+            matchesMovieFilters(m, lang, releaseDecade) && eligibleClues(m).size >= minClues.coerceAtLeast(2)
         }
 
     fun totalKnownLibraryCount(): Int = combinedLibrary().size + bundledTotalCount
@@ -432,12 +447,72 @@ class GameState(
         screen = "reveal"
     }
 
-    fun isActiveRound(): Boolean = screen in setOf("reveal", "discussion", "vote")
+    fun isActiveRound(): Boolean = screen in setOf("reveal", "discussion", "vote") ||
+        (screen == "charades" && charadesSession.phase in setOf(CharadesPhase.HANDOFF, CharadesPhase.PLAYING)) ||
+        (screen == "forehead" && foreheadSession.phase in setOf(ForeheadPhase.HOLD_READY, ForeheadPhase.PLAYING)) ||
+        (screen == "forbidden" && forbiddenSession.phase in setOf(ForbiddenPhase.HANDOFF, ForbiddenPhase.PLAYING)) ||
+        (screen == "likely" && mostLikelySession.phase == MostLikelyPhase.VOTE_HANDOFF) ||
+        (screen == "categories" && categoriesSession.phase == CategoriesPhase.PLAYING)
+
+    fun refreshArcadeDeck(
+        deckType: ForeheadDeckType,
+        languageFilter: String,
+        decadeFilter: Int,
+        forCharades: Boolean
+    ) {
+        val repository = repo
+        val allInMemory = combinedLibrary()
+        if (repository == null) {
+            val loaded = extractInMemoryDeckPrompts(allInMemory, deckType, languageFilter, decadeFilter)
+            applyLoadedArcadeDeck(loaded, forCharades)
+            return
+        }
+        arcadeDeckLoading = true
+        arcadeDeckMessage = ""
+        viewModelScope.launch {
+            try {
+                val loaded = repository.loadDeckPrompts(deckType, languageFilter, decadeFilter, allInMemory)
+                applyLoadedArcadeDeck(loaded, forCharades)
+            } catch (e: Exception) {
+                arcadeDeckLoading = false
+                arcadeDeckItems = emptyList()
+                arcadeDeckMessage = e.message?.takeIf { it.isNotBlank() } ?: "Could not load offline movie deck."
+            }
+        }
+    }
+
+    private fun applyLoadedArcadeDeck(loaded: List<String>, forCharades: Boolean) {
+        arcadeDeckLoading = false
+        arcadeDeckItems = loaded
+        if (forCharades) {
+            charadesDeck.reset(loaded)
+        } else {
+            foreheadDeck.reset(loaded)
+        }
+        arcadeDeckMessage = if (loaded.isEmpty()) {
+            "No prompts match these filters. Try 'Any year', another language, or another deck."
+        } else {
+            ""
+        }
+    }
+
+    fun awardPoints(playerIds: Collection<Int>, points: Int = 1) {
+        if (playerIds.isEmpty() || points <= 0) return
+        val unique = playerIds.distinct()
+        scores = scores.toMutableMap().also { totals ->
+            unique.forEach { id -> totals[id] = (totals[id] ?: 0) + points }
+        }
+        lastWinnerIndices = playerSlots.indices.filter { playerSlots[it].id in unique }.toSet()
+    }
 
     fun start() {
         if (isStartingRound) return
-        if (!hasValidPlayers()) {
-            message = "Player names must be non-empty and unique."
+        if (!hasValidPlayers(minPlayers = 3)) {
+            message = if (playerSlots.size < 3) {
+                "Add at least 3 unique players for Impostor mode."
+            } else {
+                "Player names must be non-empty and unique."
+            }
             return
         }
         for (i in playerSlots.indices) {

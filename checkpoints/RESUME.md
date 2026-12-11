@@ -1,8 +1,11 @@
 # Fake Frame — Resume Instructions
 
-- **Status:** All checkpoints (`CP00`–`CP11`) are `completed` and verified.
-- **Last verified (UTC):** 2026-12-11T08:59:58Z
-- **Git:** branch=`main`, commit=`2a8072e`, dirty=`True`
+- **Resume point:** `CP14` — Implement Movie Charades and Forehead Guess screens and repository deck queries (status: `pending`)
+- **Updated (UTC):** 2026-12-11T09:17:44Z
+- **Git:** branch=`main`, commit=`79c1001`, dirty=`True`
 
-1. Inspect `checkpoints/state.json`, `checkpoints/PROGRESS.md`, `app/src/main/assets/movies.db`, and release/debug APKs.
-2. No pending work remains unless additional manual checks or changes are requested.
+## Steps on RESUME
+
+1. Read `checkpoints/state.json`, `checkpoints/PROGRESS.md`, and `checkpoints/ERRORS.md`.
+2. Verify prior completed artifacts on disk without re-running valid steps.
+3. Execute exact next action for `CP14`: Continue stage cleanly.

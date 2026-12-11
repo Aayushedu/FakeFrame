@@ -1,8 +1,8 @@
 # Fake Frame — Offline Malayalam Database Progress
 
-- **Updated (UTC):** 2026-12-11T08:59:58Z
+- **Updated (UTC):** 2026-12-11T09:17:44Z
 - **Paused:** `False`
-- **Git:** branch=`main`, commit=`2a8072e`, dirty=`True`
+- **Git:** branch=`main`, commit=`79c1001`, dirty=`True`
 
 ## Checkpoints
 
@@ -151,6 +151,43 @@
 - **Validation:**
   - 17/17 unit tests, 36/36 connected UI tests across 3 AVDs, 0 lint errors, apksigner v1+v2 verified
 - **Next action:** Delivered and verified; ready for further requests.
+
+### CP12 — Plan design spec and implementation tasks for five new party games `[DONE]` (completed)
+- **Last update:** 2026-12-11T09:10:19Z
+- **Completed:**
+  - Verified ANTIGRAVITY_PROMPT.md/CHECKPOINT_RESUME.md absent; extended tools/checkpoint_manager.py with CP12-CP17 while preserving CP00-CP11
+  - Verified 671 SQLite films have 671 Actor sets (1,335 unique actors) and 653 Character sets (2,404 unique characters)
+  - Created Git tag pre-five-party-games at 79c1001 and recoverable archive ../FakeFrame_backup_pre_5games.zip
+  - Authored design spec and implementation plan under docs/superpowers/
+- **Artifacts:**
+  - `docs/superpowers/specs/2026-12-11-five-new-party-games-design.md`
+  - `docs/superpowers/plans/2026-12-11-five-new-party-games.md`
+  - `../FakeFrame_backup_pre_5games.zip`
+- **Validation:**
+  - Spec and plan self-reviewed against all 5 new game requirements, privacy, lifecycle pause, accessibility, and database integration rules
+- **Next action:** Execute Task 1 (CP13): Add repository deck queries and flexible 2+ player support cleanly via TDD
+
+### CP13 — Build shared Party Pack engine, lifecycle timer, 2+ player support, and offline decks `[DONE]` (completed)
+- **Last update:** 2026-12-11T09:17:44Z
+- **Completed:**
+  - Added ForeheadDeckType & repository movie/actor/character queries in Movies.kt without duplicating bundled movies.db
+  - Added flexible 2-20 player floor while enforcing 3+ players for Impostor modes in GameState.kt & Screens.kt
+  - Implemented PartyPackEngine.kt (PartyRoundTimer with lifecycle pause, NonRepeatingDeck, starter decks, and 5 pure game state machines)
+  - Verified all JVM unit tests via TDD Red-Green
+- **Artifacts:**
+  - `app/src/main/java/com/fakeframes/game/PartyPackEngine.kt`
+  - `app/src/test/java/com/fakeframes/game/PartyPackEngineTest.kt`
+- **Validation:**
+  - 26/26 unit tests passed ([('GameStateTest', 11, 0), ('MovieRepositoryTest', 4, 0), ('PartyModeTest', 2, 0), ('PartyPackEngineTest', 9, 0)])
+- **Next action:** Execute Task 3 & 4 (CP14-CP15): Build Party Pack Hub, Charades, Forehead Guess, and Forbidden Words UI + UI tests
+
+### CP14 — Implement Movie Charades and Forehead Guess screens and repository deck queries `[PENDING]` (pending)
+
+### CP15 — Implement Forbidden Words offline deck, rules, and gameplay screen `[PENDING]` (pending)
+
+### CP16 — Implement Most Likely To and Categories Countdown screens and scoring `[PENDING]` (pending)
+
+### CP17 — Verify unit tests, lint, 3-AVD instrumented tests, and final APK/source delivery `[PENDING]` (pending)
 
 ## Metrics
 
