@@ -51,7 +51,7 @@ class ThemeUiTest {
         // Verify theme & switches survive Activity recreate
         rule.activityRule.scenario.recreate()
         rule.waitForIdle()
-        rule.onNodeWithText("Look and feel").assertIsDisplayed()
+        rule.onNodeWithText("Look and feel").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("AMOLED Black").performScrollTo().assertIsDisplayed()
     }
 }

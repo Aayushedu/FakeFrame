@@ -8,11 +8,11 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -168,34 +168,36 @@ fun Game(
                         .widthIn(max = 480.dp)
                         .fillMaxSize()
                 ) {
-                    val scrollState = rememberScrollState()
-                    LaunchedEffect(s.screen) { scrollState.scrollTo(0) }
-
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
-                            .verticalScroll(scrollState)
-                            .padding(horizontal = horizontalPad, vertical = 14.dp)
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            AnimatedContent(
-                                targetState = s.screen,
-                                transitionSpec = {
-                                    if (!animationsOn) {
-                                        EnterTransition.None togetherWith ExitTransition.None
-                                    } else {
-                                        val isBack = targetState == "home" ||
-                                            (initialState in listOf("reveal", "discussion", "vote", "result") && targetState == "setup")
-                                        val shift = if (isBack) -12 else 12
-                                        (fadeIn(tween(MotionTokens.DURATION_BASE, easing = MotionTokens.easeStandard)) +
-                                            slideInVertically(tween(MotionTokens.DURATION_BASE, easing = MotionTokens.easeStandard)) { shift }) togetherWith
-                                            (fadeOut(tween(MotionTokens.DURATION_FAST, easing = MotionTokens.easeStandard)) +
-                                                slideOutVertically(tween(MotionTokens.DURATION_FAST)) { -shift / 2 })
-                                    }
-                                },
-                                label = "screenStage"
-                            ) { targetScreen ->
+                        AnimatedContent(
+                            targetState = s.screen,
+                            transitionSpec = {
+                                val transform = if (!animationsOn) {
+                                    EnterTransition.None togetherWith ExitTransition.None
+                                } else {
+                                    val isBack = targetState == "home" ||
+                                        (initialState in listOf("reveal", "discussion", "vote", "result") && targetState == "setup")
+                                    val shift = if (isBack) -16 else 16
+                                    (fadeIn(tween(200, easing = MotionTokens.easeStandard)) +
+                                        slideInVertically(tween(200, easing = MotionTokens.easeStandard)) { shift }) togetherWith
+                                        fadeOut(tween(110, easing = MotionTokens.easeStandard))
+                                }
+                                transform using SizeTransform(clip = false)
+                            },
+                            label = "screenStage"
+                        ) { targetScreen ->
+                            val screenScroll = rememberScrollState()
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(screenScroll)
+                                    .padding(horizontal = horizontalPad, vertical = 14.dp),
+                                verticalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
                                 when (targetScreen) {
                                     "home" -> HomeScreen(
                                         s = s,
@@ -246,14 +248,14 @@ fun Game(
                                     )
                                     "result" -> ResultScreen(s = s, animationsOn = animationsOn)
                                 }
-                            }
 
-                            if (s.message.isNotBlank()) {
-                                Text(
-                                    text = s.message,
-                                    color = p.lemon,
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
+                                if (s.message.isNotBlank()) {
+                                    Text(
+                                        text = s.message,
+                                        color = p.lemon,
+                                        style = MaterialTheme.typography.bodyMedium
+                                    )
+                                }
                             }
                         }
                     }
@@ -312,7 +314,7 @@ fun Game(
         val mode = helpMode!!
         val (title, body) = when (mode) {
             "movie" -> "How to play · Movie Impostor" to
-                "Choose 3–20 players and movie filters. Everyone passes the phone and checks their private card: crew members see the movie title; impostors only see filtered clues (themes, optional characters, actors—never genres or synopses). Discuss without naming the film, then vote privately. Winning team players earn +1 point each; ties earn 0 points."
+                "Choose 3–20 players and movie filters. Everyone passes the phone and checks their private card: crew players see the movie title, release year, cast, director, and genres; impostors see only the movie's genre and main actor. Discuss without naming the film, then vote privately. Winning team players earn +1 point each; ties earn 0 points."
             "word" -> "How to play · Word Impostor" to
                 "Completely offline bluffing! Most players see the secret word while impostors get either the broad word category or no hint at all. Take turns giving clues without saying the word, then vote privately."
             else -> "How to play · Spotlight Shuffle" to

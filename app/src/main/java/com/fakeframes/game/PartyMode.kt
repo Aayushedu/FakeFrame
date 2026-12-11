@@ -297,13 +297,18 @@ fun PartyMode(
         )
         val density = LocalDensity.current.density
 
-        val inf = rememberInfiniteTransition(label = "timerPulse")
-        val timerScale by inf.animateFloat(
-            initialValue = 1f,
-            targetValue = if (optionalTimerEnabled && secondsRemaining in 1..10 && animationsOn) 1.06f else 1f,
-            animationSpec = infiniteRepeatable(tween(450), RepeatMode.Reverse),
-            label = "timerScale"
-        )
+        val timerScale = if (optionalTimerEnabled && secondsRemaining in 1..10 && animationsOn) {
+            val inf = rememberInfiniteTransition(label = "timerPulse")
+            val scale by inf.animateFloat(
+                initialValue = 1f,
+                targetValue = 1.06f,
+                animationSpec = infiniteRepeatable(tween(450), RepeatMode.Reverse),
+                label = "timerScale"
+            )
+            scale
+        } else {
+            1f
+        }
 
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Row(
@@ -523,53 +528,60 @@ fun PartyMode(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
+                val density = LocalDensity.current.density
+                val wheelPaint = remember(density) {
+                    android.graphics.Paint().apply {
+                        textSize = 12f * density
+                        isFakeBoldText = true
+                        isAntiAlias = true
+                        textAlign = android.graphics.Paint.Align.CENTER
+                    }
+                }
                 Box(contentAlignment = Alignment.Center) {
-                    Canvas(Modifier.size(230.dp)) {
+                    Canvas(
+                        Modifier
+                            .size(230.dp)
+                            .graphicsLayer { rotationZ = wheelAngle.value }
+                    ) {
                         val count = s.playerSlots.size.coerceAtLeast(1)
                         val sweep = 360f / count
-                        rotate(wheelAngle.value) {
-                            s.playerSlots.forEachIndexed { i, slot ->
-                                val spec = wheelPalette[slot.colorIndex.mod(wheelPalette.size)]
-                                drawArc(
-                                    color = spec.fill,
-                                    startAngle = -90f + i * sweep,
-                                    sweepAngle = sweep,
-                                    useCenter = true
+                        s.playerSlots.forEachIndexed { i, slot ->
+                            val spec = wheelPalette[slot.colorIndex.mod(wheelPalette.size)]
+                            drawArc(
+                                color = spec.fill,
+                                startAngle = -90f + i * sweep,
+                                sweepAngle = sweep,
+                                useCenter = true
+                            )
+                            drawArc(
+                                color = p.bg,
+                                startAngle = -90f + i * sweep,
+                                sweepAngle = sweep,
+                                useCenter = true,
+                                style = Stroke(width = 2.5.dp.toPx())
+                            )
+                            val midDeg = -90f + (i + 0.5f) * sweep
+                            val rad = Math.toRadians(midDeg.toDouble())
+                            val x = center.x + cos(rad).toFloat() * size.width * 0.31f
+                            val y = center.y + sin(rad).toFloat() * size.height * 0.31f
+                            drawIntoCanvas { canvas ->
+                                val ink = spec.onFill
+                                wheelPaint.color = android.graphics.Color.argb(
+                                    255,
+                                    (ink.red * 255).toInt(),
+                                    (ink.green * 255).toInt(),
+                                    (ink.blue * 255).toInt()
                                 )
-                                drawArc(
-                                    color = p.bg,
-                                    startAngle = -90f + i * sweep,
-                                    sweepAngle = sweep,
-                                    useCenter = true,
-                                    style = Stroke(width = 2.5.dp.toPx())
+                                canvas.nativeCanvas.drawText(
+                                    slot.name.take(8),
+                                    x,
+                                    y + 4.dp.toPx(),
+                                    wheelPaint
                                 )
-                                val midDeg = -90f + (i + 0.5f) * sweep
-                                val rad = Math.toRadians(midDeg.toDouble())
-                                val x = center.x + cos(rad).toFloat() * size.width * 0.31f
-                                val y = center.y + sin(rad).toFloat() * size.height * 0.31f
-                                drawIntoCanvas { canvas ->
-                                    val ink = spec.onFill
-                                    val paint = android.graphics.Paint().apply {
-                                        color = android.graphics.Color.argb(
-                                            255,
-                                            (ink.red * 255).toInt(),
-                                            (ink.green * 255).toInt(),
-                                            (ink.blue * 255).toInt()
-                                        )
-                                        textSize = 12.dp.toPx()
-                                        isFakeBoldText = true
-                                        isAntiAlias = true
-                                        textAlign = android.graphics.Paint.Align.CENTER
-                                    }
-                                    canvas.nativeCanvas.drawText(
-                                        slot.name.take(8),
-                                        x,
-                                        y + 4.dp.toPx(),
-                                        paint
-                                    )
-                                }
                             }
                         }
+                    }
+                    Canvas(Modifier.size(48.dp)) {
                         drawCircle(color = p.surface, radius = 22.dp.toPx(), center = center)
                         drawCircle(color = p.outline, radius = 22.dp.toPx(), center = center, style = Stroke(width = 2.dp.toPx()))
                     }

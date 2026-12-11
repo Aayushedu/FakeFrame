@@ -338,11 +338,9 @@ class GameState(
             cached.none { it.title.equals(d.title, ignoreCase = true) && it.year == d.year }
         }
 
-    fun eligibleClues(movie: Movie): List<String> = movie.clues.filter {
-        it.startsWith("Theme: ") || it.startsWith("Actor: ") || (allowCharacters && it.startsWith("Character: "))
-    }
+    fun eligibleClues(movie: Movie): List<String> = impostorCluesFor(movie)
 
-    fun availableMovies(lang: String = language, minClues: Int = clueCount): List<Movie> =
+    fun availableMovies(lang: String = language, minClues: Int = 2): List<Movie> =
         combinedLibrary().filter { m ->
             val langOk = lang == "all" || m.language == lang
             val yearNum = m.year.toIntOrNull()
@@ -351,7 +349,7 @@ class GameState(
                 -1 -> yearNum != null && yearNum < 1980
                 else -> yearNum != null && yearNum in releaseDecade..(releaseDecade + 9)
             }
-            langOk && yearOk && eligibleClues(m).size >= minClues
+            langOk && yearOk && eligibleClues(m).size >= minClues.coerceAtLeast(2)
         }
 
     fun totalKnownLibraryCount(): Int = combinedLibrary().size + bundledTotalCount
@@ -391,8 +389,8 @@ class GameState(
         val bundledByLang = repository.bundledCountsByLanguage(
             languages = supportedLanguages.keys,
             releaseDecade = releaseDecade,
-            allowCharacters = allowCharacters,
-            minClues = clueCount,
+            allowCharacters = false,
+            minClues = 1,
             inMemoryMovies = allInMemory
         )
         val mergedCounts = supportedLanguages.keys.associateWith { code ->
@@ -402,8 +400,8 @@ class GameState(
         val bundledPreview = repository.previewBundled(
             language = language,
             releaseDecade = releaseDecade,
-            allowCharacters = allowCharacters,
-            minClues = clueCount,
+            allowCharacters = false,
+            minClues = 1,
             inMemoryMovies = allInMemory,
             limit = needBundledPreview
         )
@@ -416,10 +414,7 @@ class GameState(
     private fun buildHintsForMovie(selected: Movie): List<String> = if (gameMode == "word") {
         if (wordHint) selected.clues else emptyList()
     } else {
-        val clues = eligibleClues(selected)
-        val other = clues.filterNot { it.startsWith("Actor: ") }.shuffled(rng).take(clueCount)
-        val actors = clues.filter { it.startsWith("Actor: ") }.shuffled(rng).take(1)
-        (other + actors).ifEmpty { clues.shuffled(rng).take(1) }
+        impostorCluesFor(selected)
     }
 
     private fun launchReadyRound(selected: Movie, poolSize: Int) {
@@ -480,8 +475,6 @@ class GameState(
         message = ""
         val snapshotLang = language
         val snapshotDecade = releaseDecade
-        val snapshotAllowChars = allowCharacters
-        val snapshotClueCount = clueCount
         val snapshotInMemoryAll = combinedLibrary()
         val snapshotInMemoryPool = availableMovies()
         val snapshotRecent = recent.toSet()
@@ -493,8 +486,8 @@ class GameState(
                 var bundledEligible = repository.bundledPlayableCountForPick(
                     language = snapshotLang,
                     releaseDecade = snapshotDecade,
-                    allowCharacters = snapshotAllowChars,
-                    minClues = snapshotClueCount,
+                    allowCharacters = false,
+                    minClues = 1,
                     inMemoryMovies = snapshotInMemoryAll,
                     recentIds = effectiveRecent
                 )
@@ -504,8 +497,8 @@ class GameState(
                     bundledEligible = repository.bundledPlayableCountForPick(
                         language = snapshotLang,
                         releaseDecade = snapshotDecade,
-                        allowCharacters = snapshotAllowChars,
-                        minClues = snapshotClueCount,
+                        allowCharacters = false,
+                        minClues = 1,
                         inMemoryMovies = snapshotInMemoryAll,
                         recentIds = emptySet()
                     )
@@ -523,8 +516,8 @@ class GameState(
                     repository.pickBundledAtOffset(
                         language = snapshotLang,
                         releaseDecade = snapshotDecade,
-                        allowCharacters = snapshotAllowChars,
-                        minClues = snapshotClueCount,
+                        allowCharacters = false,
+                        minClues = 1,
                         inMemoryMovies = snapshotInMemoryAll,
                         recentIds = effectiveRecent,
                         offset = choice - activeInMemory.size

@@ -1,8 +1,8 @@
 # Fake Frame — Offline Malayalam Database Progress
 
-- **Updated (UTC):** 2026-12-11T08:25:22Z
+- **Updated (UTC):** 2026-12-11T08:59:58Z
 - **Paused:** `False`
-- **Git:** branch=`main`, commit=`d22ae8d`, dirty=`False`
+- **Git:** branch=`main`, commit=`2a8072e`, dirty=`True`
 
 ## Checkpoints
 
@@ -104,41 +104,41 @@
   - Updated Home, Setup, and Library screens in Screens.kt plus unit/UI tests
 
 ### CP08 — Verify gameplay and clue-generation compatibility `[DONE]` (completed)
-- **Last update:** 2026-12-11T07:56:42Z
+- **Last update:** 2026-12-11T08:59:58Z
 - **Completed:**
-  - Verified 17/17 JVM unit tests including offline SQLite/cache-clear/clue compatibility checks
+  - Restricted Movie Impostor clues strictly to Genre + Main actor only and added Crew-only Director metadata (P57 + 12 starter films + 671 bundled Malayalam DB films)
+  - Eliminated Compose layout-thrashing and per-frame allocations across animations and Spotlight Shuffle wheel spin
+  - Verified 17/17 JVM unit tests cleanly against the updated clue and director rules
 - **Validation:**
   - GameStateTest (11), MovieRepositoryTest (4), PartyModeTest (2): 17/17 passed, 0 failed, 0 skipped
 - **Next action:** Finalize CP09 build verification and start CP10 device regression tests
 
 ### CP09 — Compile APK and resolve build errors `[DONE]` (completed)
-- **Last update:** 2026-12-11T07:56:43Z
+- **Last update:** 2026-12-11T08:59:58Z
 - **Completed:**
-  - Fixed PackageInfo.longVersionCode minSdk 23 lint error cleanly
-  - Built debug APK (13,403,052 bytes), androidTest APK, and unsigned release APK (9,721,794 bytes)
+  - Built debug APK (13,201,271 bytes), androidTest APK, and unsigned release APK (9,721,794 bytes) cleanly
 - **Validation:**
   - lintDebug: 0 errors / 31 warnings
   - lintVitalRelease & assembleRelease passed cleanly
 - **Next action:** Run CP10 12-test instrumentation suite + upgrade-preserving-preferences + offline tests on Phone, SmallPhone, and Tablet
 
 ### CP10 — Perform regression and performance testing `[DONE]` (completed)
-- **Last update:** 2026-12-11T08:22:46Z
+- **Last update:** 2026-12-11T08:59:58Z
 - **Completed:**
-  - Verified APK upgrade in-place preserving players.xml, appearance.xml, and wikidata-genres.json while unpacking bundled-movies.db offline with Wi-Fi + Data disabled
-  - Executed 12/12 instrumented regression tests on FakeFrames_Phone (1080x2400 @ 420dpi)
   - Executed 12/12 instrumented regression tests on FakeFrames_SmallPhone (720x1280 @ 320dpi)
   - Executed 12/12 instrumented regression tests on FakeFrames_Tablet (2560x1600 @ 320dpi)
-  - Fixed LibraryScreen badge contrast pill colors and visually verified Phone, SmallPhone, Tablet, and Library screenshots
+  - Executed 12/12 instrumented regression tests on FakeFrames_Phone (1080x2400 @ 420dpi)
+  - Verified Crew DIRECTOR display, Impostor Genre+Main actor-only reveal, ThemeUiTest scroll restoration, and Phone/SmallPhone/Tablet home screenshots
 - **Validation:**
-  - 36/36 connectedDebugAndroidTest executions passed across Phone (12/12), SmallPhone (12/12), Tablet (12/12)
-  - Live upgrade test verified Premam Wikidata deduplication (668 bundled + 1 synced + 12 starter = 681 playable) and offline bundled-movies.db preservation
+  - 36/36 connectedDebugAndroidTest executions passed across SmallPhone (12/12), Tablet (12/12), Phone (12/12)
 - **Next action:** Run Phone upgrade-preservation + offline check and 12 UI regression tests on FakeFrames_Phone, FakeFrames_SmallPhone, and FakeFrames_Tablet
 
 ### CP11 — Generate final APK and completion report `[DONE]` (completed)
-- **Last update:** 2026-12-11T08:25:22Z
+- **Last update:** 2026-12-11T08:59:58Z
 - **Completed:**
   - Final clean build passed (:app:testDebugUnitTest 17/17, :app:lintDebug 0 errors, :app:assembleDebug, :app:assembleRelease)
-  - Copied debug APK to ../FakeFrame-debug.apk and packaged portable source archive ../FakeFrame-Android-Source.zip (no raw IMDb datasets, no build outputs, no secrets or local machine paths)
+  - All 3 AVD suites re-verified cleanly after final Kotlin/UI/test edits (36/36 passed)
+  - Packaged ../FakeFrame-debug.apk and portable ../FakeFrame-Android-Source.zip
 - **Artifacts:**
   - `../FakeFrame-debug.apk`
   - `app/build/outputs/apk/debug/app-debug.apk`
@@ -170,5 +170,5 @@
 - **sqlite_kb:** `620.0`
 - **sqlite_sha256:** `c5c2d61dbdec9cfd398746b9393bb55eec79b5d00458088bf9a06888ee102ff0`
 - **previous_debug_apk_bytes:** `12984910`
-- **updated_debug_apk_bytes:** `13403052`
+- **updated_debug_apk_bytes:** `13201271`
 - **updated_release_apk_bytes:** `9721794`

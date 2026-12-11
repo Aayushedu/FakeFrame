@@ -25,3 +25,13 @@
   - `CHECKPOINTS.md`
   - `.gitignore`
 - **2026-12-11T08:25:22Z** [CP11]: CP11 completed final clean verification build, APK signing check, and source ZIP packaging
+- **2026-12-11T08:59:58Z** [CP11]: Checkpoint 8: Impostor clues restricted to Genre + Main actor only, Crew Director reveal added, Compose/Canvas animations smoothed, 17/17 unit tests and 36/36 AVD UI tests re-verified
+  - `app/src/main/java/com/fakeframes/game/Movies.kt`
+  - `app/src/main/java/com/fakeframes/game/GameState.kt`
+  - `app/src/main/java/com/fakeframes/game/DesignSystem.kt`
+  - `app/src/main/java/com/fakeframes/game/MainActivity.kt`
+  - `app/src/main/java/com/fakeframes/game/Components.kt`
+  - `app/src/main/java/com/fakeframes/game/PartyMode.kt`
+  - `app/src/main/java/com/fakeframes/game/Screens.kt`
+  - `README.md`
+  - `CHECKPOINTS.md`

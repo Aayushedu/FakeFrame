@@ -32,7 +32,7 @@ apksigner sign --ks path/to/release.jks --out app-release-signed.apk app/build/o
 
 ## Gameplay & Features
 
-- **Movie Impostor (3–20 players):** Private pass-and-play reveals (`1..N` impostors), secret discussion, private ballot with self-vote block, multi-impostor ties, and session scoreboard (`+1 pt` per winning player, `0 pt` on ties). Combines **671 offline verified Malayalam films (2000–2026)** bundled in `app/src/main/assets/movies.db` (indexed, `VACUUM`ed SQLite queried asynchronously on `Dispatchers.IO`), 12 curated starter movies offline, and key-free **Wikidata Action API** downloads/refresh (`CC0 1.0`). Clues come only from themes, optional characters, and actors (never genres or synopses).
+- **Movie Impostor (3–20 players):** Private pass-and-play reveals (`1..N` impostors), secret discussion, private ballot with self-vote block, multi-impostor ties, and session scoreboard (`+1 pt` per winning player, `0 pt` on ties). Combines **671 offline verified Malayalam films (2000–2026)** bundled in `app/src/main/assets/movies.db` (indexed, `VACUUM`ed SQLite queried asynchronously on `Dispatchers.IO`), 12 curated starter movies offline, and key-free **Wikidata Action API** downloads/refresh (`CC0 1.0`). Impostors receive strictly the film's **genre and main actor only**, while Crew participants see the movie title, release year, cast, **director**, and genres.
 - **Malayalam Database Pipeline:** Raw IMDb non-commercial datasets (`datasets.imdbws.com`) are kept strictly outside `FakeFrame/` and Git (`tools/malayalam_db_builder.py` + `tools/build_malayalam_movies_2000_2026.py`), verified via Wikidata `P364=Q36236` original language (translated Malayalam AKAs without original-language proof are separated/excluded), and persisted via `checkpoints/` (`CP00`–`CP11`). Use IMDb data strictly within personal, non-commercial terms.
 - **Word Impostor:** Completely offline categories (`Random`, `Animals`, `Objects`, `Jobs`, `Food`, `Nature`, `Places`) with toggleable category hint and non-repeating round picks.
 - **Truth or Dare (Spotlight Shuffle):** Powered solely by participant-supplied prompts entered in-app or imported from `.txt` (`Truth: ...` / `Dare: ...`, max 256 KB; see [`sample_truth_or_dare.txt`](sample_truth_or_dare.txt)). Includes animated wheel spin, optional 60s card timer, flip animations, and pass/decline at zero penalty.
@@ -40,6 +40,6 @@ apksigner sign --ks path/to/release.jks --out app-release-signed.apk app/build/o
 
 ## Current Scope & Limitations
 
-- Movie records depend on crowd-curated Wikidata statements; missing years, cast, characters, or themes are reported honestly, and movies with zero eligible clues under active filters are skipped.
+- Movie records depend on crowd-curated Wikidata and IMDb statements; missing years, cast, directors, or genres are reported honestly, and movies lacking either a safe genre or main actor clue are skipped.
 - Does not ship the hypothetical 90+ rewritten movie list mentioned in early mockups; all starter movies and downloaded Wikidata metadata contain only verified facts.
 - Local pass-and-play only (no online multiplayer); active round state and scores are session-scoped.

@@ -57,15 +57,29 @@ class GameStateTest {
     }
 
     @Test
-    fun genreOnlyCachedMoviesAreExcludedAndCharacterToggleIsRespected() {
+    fun impostorClues_containOnlyGenreAndMainActorAndExcludeIncompleteMovies() {
         val state = GameState()
-        val old = Movie(123, "Old cached movie", "", "en", listOf("Drama", "Comedy"))
-        val mixed = Movie(124, "Mixed movie", "", "en", listOf("Drama", "Theme: Friendship", "Character: Alex"))
-        state.cached = listOf(old, mixed)
-        assertFalse(state.availableMovies().contains(old))
-        assertEquals(listOf("Theme: Friendship", "Character: Alex"), state.eligibleClues(mixed))
-        state.allowCharacters = false
-        assertEquals(listOf("Theme: Friendship"), state.eligibleClues(mixed))
+        val actorOnly = Movie(123, "Old cached movie", "2010", "en", listOf("Actor: Lead Actor"))
+        val genreOnly = Movie(124, "Genre only movie", "2010", "en", emptyList(), genres = listOf("Drama"))
+        val complete = Movie(
+            id = 125,
+            title = "Complete movie",
+            year = "2012",
+            language = "en",
+            clues = listOf("Theme: Friendship", "Character: Alex", "Actor: Lead Actor", "Actor: Support Actor"),
+            genres = listOf("Drama", "Thriller"),
+            directors = listOf("Director Name")
+        )
+        state.cached = listOf(actorOnly, genreOnly, complete)
+        val available = state.availableMovies()
+        assertFalse(available.contains(actorOnly))
+        assertFalse(available.contains(genreOnly))
+        assertTrue(available.contains(complete))
+        val hints = state.eligibleClues(complete)
+        assertEquals(listOf("Genre: Drama", "Actor: Lead Actor"), hints)
+        assertFalse(hints.any { it.startsWith("Theme:") || it.startsWith("Character:") })
+        assertFalse(hints.any { it.contains("Support Actor") || it.contains("Director Name") })
+        assertTrue(demoMovies.all { it.directors.isNotEmpty() && impostorCluesFor(it).size == 2 })
     }
 
     @Test
@@ -98,8 +112,10 @@ class GameStateTest {
         state.start()
         assertEquals("reveal", state.screen)
         assertEquals("ml", state.movie!!.language)
-        assertTrue(state.hints.size in 3..4)
+        assertEquals(2, state.hints.size)
+        assertTrue(state.hints.any { it.startsWith("Genre: ") })
         assertTrue(state.hints.any { it.startsWith("Actor: ") })
+        assertFalse(state.hints.any { it.startsWith("Theme: ") || it.startsWith("Character: ") })
 
         state.navigateTo("setup")
         state.language = "ta"
@@ -121,7 +137,7 @@ class GameStateTest {
         assertEquals(listOf("Alice", "Bob", "Cara", "Dan", "Eve"), state.playerNames())
         assertEquals(2, state.impostors.size)
         assertTrue(state.impostors.all { it in 0..4 })
-        assertTrue(state.hints.size in 2..3)
+        assertEquals(2, state.hints.size)
         assertNotNull(state.movie)
     }
 

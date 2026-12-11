@@ -130,11 +130,10 @@ class BundledDatabaseTest {
         }
         composeRule.onNodeWithText("Set the stage").performScrollTo().assertIsDisplayed()
 
-        // Filter specifically to Malayalam 2020s without characters
+        // Filter specifically to Malayalam 2020s (impostor gets genre + main actor only; crew gets director too)
         composeRule.onNodeWithText("All languages (681)").performScrollTo().performClick()
         composeRule.onNodeWithText("Malayalam (671)").performScrollTo().performClick()
         composeRule.onNodeWithText("2020s").performScrollTo().performClick()
-        composeRule.onNodeWithText("Character clues").performScrollTo().performClick()
         composeRule.waitUntil(8_000) {
             composeRule.onAllNodesWithText("284 movies match", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
@@ -144,13 +143,30 @@ class BundledDatabaseTest {
             composeRule.onAllNodesWithText("Player 1 of 4").fetchSemanticsNodes().isNotEmpty()
         }
 
+        var sawImpostor = false
+        var sawDirectorForCrew = false
         for (p in 1..4) {
             composeRule.onNodeWithText("Player $p of 4").assertIsDisplayed()
             composeRule.onNodeWithText("Reveal my card").performScrollTo().performClick()
             val sawCharacter = composeRule.onAllNodesWithText("Character: ", substring = true).fetchSemanticsNodes().isNotEmpty()
-            assertFalse("Character clue should not appear when toggle is off", sawCharacter)
+            val sawTheme = composeRule.onAllNodesWithText("Theme: ", substring = true).fetchSemanticsNodes().isNotEmpty()
+            assertFalse("Character clue should not appear", sawCharacter)
+            assertFalse("Theme clue should not appear", sawTheme)
+            val isImpostorCard = composeRule.onAllNodesWithText("YOUR CLUES").fetchSemanticsNodes().isNotEmpty()
+            val hasDirector = composeRule.onAllNodesWithText("DIRECTOR").fetchSemanticsNodes().isNotEmpty()
+            if (isImpostorCard) {
+                sawImpostor = true
+                assertFalse("Director must not appear on impostor card", hasDirector)
+                assertTrue(composeRule.onAllNodesWithText("Genre: ", substring = true).fetchSemanticsNodes().isNotEmpty())
+                assertTrue(composeRule.onAllNodesWithText("Actor: ", substring = true).fetchSemanticsNodes().isNotEmpty())
+            } else {
+                assertTrue("Director should appear for crew participant", hasDirector)
+                sawDirectorForCrew = true
+            }
             composeRule.onNodeWithText("Hide & pass").performScrollTo().performClick()
         }
+        assertTrue(sawImpostor)
+        assertTrue(sawDirectorForCrew)
 
         composeRule.onNodeWithText("Start secret voting").performScrollTo().performClick()
         listOf("Player 2", "Player 1", "Player 1", "Player 1").forEachIndexed { idx, target ->

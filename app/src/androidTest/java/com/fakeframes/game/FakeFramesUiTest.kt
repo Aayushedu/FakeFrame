@@ -288,8 +288,10 @@ class FakeFramesControlledSyncOfflineTest {
                           "claims": {
                             "P577": [{"mainsnak":{"datavalue":{"value":{"time":"+1997-12-19T00:00:00Z"}}}}],
                             "P364": [{"mainsnak":{"datavalue":{"value":{"id":"Q1860"}}}}],
+                            "P136": [{"mainsnak":{"datavalue":{"value":{"id":"Q203"}}}}],
                             "P921": [{"mainsnak":{"datavalue":{"value":{"id":"Q201"}}}}],
-                            "P161": [{"mainsnak":{"datavalue":{"value":{"id":"Q202"}}}}]
+                            "P161": [{"mainsnak":{"datavalue":{"value":{"id":"Q202"}}}}],
+                            "P57": [{"mainsnak":{"datavalue":{"value":{"id":"Q204"}}}}]
                           }
                         }
                       }
@@ -301,7 +303,9 @@ class FakeFramesControlledSyncOfflineTest {
                     {
                       "entities": {
                         "Q201": {"labels": {"en": {"value": "Ocean liner disaster"}}},
-                        "Q202": {"labels": {"en": {"value": "Kate Winslet"}}}
+                        "Q202": {"labels": {"en": {"value": "Kate Winslet"}}},
+                        "Q203": {"labels": {"en": {"value": "Romance film"}}},
+                        "Q204": {"labels": {"en": {"value": "James Cameron"}}}
                       }
                     }
                     """.trimIndent()

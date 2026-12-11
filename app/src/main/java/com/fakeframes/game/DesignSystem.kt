@@ -582,13 +582,15 @@ fun FakeFrameTheme(
         )
     }
 
-    val shapes = Shapes(
-        extraSmall = RoundedCornerShape(12.dp),
-        small = RoundedCornerShape(16.dp),
-        medium = RoundedCornerShape(24.dp),
-        large = RoundedCornerShape(32.dp),
-        extraLarge = RoundedCornerShape(40.dp)
-    )
+    val shapes = androidx.compose.runtime.remember {
+        Shapes(
+            extraSmall = RoundedCornerShape(12.dp),
+            small = RoundedCornerShape(16.dp),
+            medium = RoundedCornerShape(24.dp),
+            large = RoundedCornerShape(32.dp),
+            extraLarge = RoundedCornerShape(40.dp)
+        )
+    }
 
     val view = LocalView.current
     if (!view.isInEditMode) {

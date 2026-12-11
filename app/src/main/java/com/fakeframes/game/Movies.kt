@@ -277,9 +277,11 @@ class SqliteBundledMovieStore(
                 args += releaseDecade.toString()
             }
         }
+        clauses += "genres_json != '[]'"
+        clauses += "clues_json LIKE '%\"Actor: %'"
         val clueCol = if (allowCharacters) "clue_count_all" else "clue_count_no_char"
         clauses += "$clueCol >= ?"
-        args += minClues.toString()
+        args += minClues.coerceAtLeast(1).toString()
 
         val sqlExcluded = excludedIds.take(800)
         if (sqlExcluded.isNotEmpty()) {
@@ -432,6 +434,61 @@ class SqliteBundledMovieStore(
 
 fun formatMovieTitleYear(movie: Movie): String =
     if (movie.year.isNotBlank()) "${movie.title} (${movie.year})" else movie.title
+
+fun safeGenreForClue(movie: Movie): String? {
+    val titleWords = movie.title.lowercase(Locale.ROOT)
+        .split(Regex("[^\\p{L}\\p{N}]+"))
+        .filter { it.length >= 3 }
+        .toSet()
+    return movie.genres
+        .asSequence()
+        .map { it.trim() }
+        .map { g ->
+            if (g.endsWith(" film", ignoreCase = true) && g.length > 6) {
+                g.dropLast(5).trim().replaceFirstChar { ch ->
+                    if (ch.isLowerCase()) ch.titlecase(Locale.ROOT) else ch.toString()
+                }
+            } else {
+                g
+            }
+        }
+        .firstOrNull { g ->
+            g.length in 2..60 &&
+                !g.equals("film", ignoreCase = true) &&
+                !g.equals("feature film", ignoreCase = true) &&
+                !g.equals("movie", ignoreCase = true) &&
+                g.lowercase(Locale.ROOT)
+                    .split(Regex("[^\\p{L}\\p{N}]+"))
+                    .filter { it.length >= 3 }
+                    .none { it in titleWords }
+        }
+}
+
+fun safeMainActorForClue(movie: Movie): String? {
+    val titleWords = movie.title.lowercase(Locale.ROOT)
+        .split(Regex("[^\\p{L}\\p{N}]+"))
+        .filter { it.length >= 3 }
+        .toSet()
+    return movie.clues
+        .asSequence()
+        .filter { it.startsWith("Actor: ") }
+        .map { it.removePrefix("Actor: ").trim() }
+        .firstOrNull { actor ->
+            actor.length in 2..60 &&
+                !actor.matches(Regex("Q\\d+")) &&
+                !actor.contains("spoiler", ignoreCase = true) &&
+                actor.lowercase(Locale.ROOT)
+                    .split(Regex("[^\\p{L}\\p{N}]+"))
+                    .filter { it.length >= 3 }
+                    .none { it in titleWords }
+        }
+}
+
+fun impostorCluesFor(movie: Movie): List<String> {
+    val genre = safeGenreForClue(movie) ?: return emptyList()
+    val mainActor = safeMainActorForClue(movie) ?: return emptyList()
+    return listOf("Genre: $genre", "Actor: $mainActor")
+}
 
 interface CacheStore {
     fun readText(): String?
@@ -619,7 +676,8 @@ class MovieRepository(
                     year = movie.year.ifBlank { old.year },
                     language = old.language.ifBlank { movie.language },
                     clues = (old.clues + movie.clues).distinct(),
-                    genres = (old.genres + movie.genres).distinct()
+                    genres = (old.genres + movie.genres).distinct(),
+                    directors = (old.directors + movie.directors).distinct()
                 )
             }
         }
@@ -645,7 +703,8 @@ class MovieRepository(
                     year = fresh.year.ifBlank { old.year },
                     language = old.language.ifBlank { fresh.language },
                     clues = (old.clues + fresh.clues).distinct(),
-                    genres = (old.genres + fresh.genres).distinct()
+                    genres = (old.genres + fresh.genres).distinct(),
+                    directors = (old.directors + fresh.directors).distinct()
                 )
                 if (combined != old) updatedCount++
                 combined
@@ -671,7 +730,8 @@ class MovieRepository(
             val genreQids: List<String>,
             val themeQids: List<String>,
             val characterQids: List<String>,
-            val actorQids: List<String>
+            val actorQids: List<String>,
+            val directorQids: List<String>
         )
 
         val rawList = mutableListOf<RawFilm>()
@@ -691,17 +751,20 @@ class MovieRepository(
             val themeQids = extractClaimQids(claims.optJSONArray("P921"), limit = 8)
             val charQids = extractClaimQids(claims.optJSONArray("P674"), limit = 6)
             val actorQids = extractClaimQids(claims.optJSONArray("P161"), limit = 5)
+            val directorQids = extractClaimQids(claims.optJSONArray("P57"), limit = 3)
 
             labelQids.addAll(genreQids)
             labelQids.addAll(themeQids)
             labelQids.addAll(charQids)
             labelQids.addAll(actorQids)
-            rawList += RawFilm(numericId, title, year, langCode, genreQids, themeQids, charQids, actorQids)
+            labelQids.addAll(directorQids)
+            rawList += RawFilm(numericId, title, year, langCode, genreQids, themeQids, charQids, actorQids, directorQids)
         }
 
         val resolvedLabels = resolveLabels(labelQids.toList())
         return rawList.map { rf ->
             val genres = rf.genreQids.mapNotNull { resolvedLabels[it] }.distinct()
+            val directors = rf.directorQids.mapNotNull { resolvedLabels[it] }.distinct()
             val forbiddenWords = rf.title.lowercase(Locale.ROOT)
                 .split(Regex("[^\\p{L}\\p{N}]+"))
                 .filter { it.length >= 3 }
@@ -734,7 +797,9 @@ class MovieRepository(
                 year = rf.year,
                 language = rf.lang,
                 clues = taggedClues,
-                genres = genres
+                genres = genres,
+                wikidataQid = "Q${rf.id}",
+                directors = directors
             )
         }
     }
@@ -799,7 +864,8 @@ val demoMovies = listOf(
         year = "2014",
         language = "en",
         clues = listOf("Theme: Family", "Theme: Survival", "Theme: Spaceflight", "Character: Cooper", "Actor: Matthew McConaughey", "Actor: Anne Hathaway"),
-        genres = listOf("Sci-Fi", "Drama")
+        genres = listOf("Sci-Fi", "Drama"),
+        directors = listOf("Christopher Nolan")
     ),
     Movie(
         id = -2,
@@ -807,7 +873,8 @@ val demoMovies = listOf(
         year = "2010",
         language = "en",
         clues = listOf("Theme: Dreams", "Theme: Reality", "Theme: Subconscious", "Character: Cobb", "Actor: Leonardo DiCaprio", "Actor: Joseph Gordon-Levitt"),
-        genres = listOf("Sci-Fi", "Thriller")
+        genres = listOf("Sci-Fi", "Thriller"),
+        directors = listOf("Christopher Nolan")
     ),
     Movie(
         id = -3,
@@ -815,7 +882,8 @@ val demoMovies = listOf(
         year = "2008",
         language = "en",
         clues = listOf("Theme: Justice", "Theme: Chaos", "Theme: Vigilantism", "Character: Bruce Wayne", "Actor: Christian Bale", "Actor: Heath Ledger"),
-        genres = listOf("Action", "Crime")
+        genres = listOf("Action", "Crime"),
+        directors = listOf("Christopher Nolan")
     ),
     Movie(
         id = -4,
@@ -823,7 +891,8 @@ val demoMovies = listOf(
         year = "2013",
         language = "ml",
         clues = listOf("Theme: Family", "Theme: Secrets", "Theme: Alibi", "Character: Georgekutty", "Actor: Mohanlal", "Actor: Meena"),
-        genres = listOf("Crime", "Thriller")
+        genres = listOf("Crime", "Thriller"),
+        directors = listOf("Jeethu Joseph")
     ),
     Movie(
         id = -5,
@@ -831,7 +900,8 @@ val demoMovies = listOf(
         year = "2024",
         language = "ml",
         clues = listOf("Theme: Friendship", "Theme: Survival", "Theme: Rescue", "Actor: Soubin Shahir", "Actor: Sreenath Bhasi"),
-        genres = listOf("Adventure", "Drama")
+        genres = listOf("Adventure", "Drama"),
+        directors = listOf("Chidambaram")
     ),
     Movie(
         id = -6,
@@ -839,7 +909,8 @@ val demoMovies = listOf(
         year = "1993",
         language = "en",
         clues = listOf("Theme: Genetic engineering", "Theme: Survival", "Theme: Dinosaurs", "Character: Alan Grant", "Actor: Sam Neill", "Actor: Jeff Goldblum"),
-        genres = listOf("Sci-Fi", "Adventure")
+        genres = listOf("Sci-Fi", "Adventure"),
+        directors = listOf("Steven Spielberg")
     ),
     Movie(
         id = -7,
@@ -847,7 +918,8 @@ val demoMovies = listOf(
         year = "2009",
         language = "hi",
         clues = listOf("Theme: Friendship", "Theme: Education", "Theme: Pressure", "Character: Rancho", "Actor: Aamir Khan", "Actor: R. Madhavan"),
-        genres = listOf("Comedy", "Drama")
+        genres = listOf("Comedy", "Drama"),
+        directors = listOf("Rajkumar Hirani")
     ),
     Movie(
         id = -8,
@@ -855,7 +927,8 @@ val demoMovies = listOf(
         year = "1998",
         language = "en",
         clues = listOf("Theme: Media manipulation", "Theme: Artificial town", "Theme: Surveillance", "Character: Meryl Burbank", "Actor: Jim Carrey", "Actor: Laura Linney"),
-        genres = listOf("Drama", "Satire")
+        genres = listOf("Drama", "Satire"),
+        directors = listOf("Peter Weir")
     ),
     Movie(
         id = -9,
@@ -863,7 +936,8 @@ val demoMovies = listOf(
         year = "1985",
         language = "en",
         clues = listOf("Theme: Time paradox", "Theme: Small town diner", "Theme: Lightning clocktower", "Character: Marty McFly", "Actor: Michael J. Fox", "Actor: Christopher Lloyd"),
-        genres = listOf("Adventure", "Comedy")
+        genres = listOf("Adventure", "Comedy"),
+        directors = listOf("Robert Zemeckis")
     ),
     Movie(
         id = -10,
@@ -871,7 +945,8 @@ val demoMovies = listOf(
         year = "1957",
         language = "en",
         clues = listOf("Theme: Reasonable doubt", "Theme: Jury deliberation", "Theme: Heatwave courtroom", "Character: Juror 8", "Actor: Henry Fonda", "Actor: Lee J. Cobb"),
-        genres = listOf("Drama")
+        genres = listOf("Drama"),
+        directors = listOf("Sidney Lumet")
     ),
     Movie(
         id = -11,
@@ -879,7 +954,8 @@ val demoMovies = listOf(
         year = "2019",
         language = "ko",
         clues = listOf("Theme: Wealth inequality", "Theme: Basement secret", "Theme: Tutoring", "Character: Kim Ki-woo", "Actor: Song Kang-ho", "Actor: Cho Yeo-jeong"),
-        genres = listOf("Thriller", "Drama")
+        genres = listOf("Thriller", "Drama"),
+        directors = listOf("Bong Joon Ho")
     ),
     Movie(
         id = -12,
@@ -887,6 +963,7 @@ val demoMovies = listOf(
         year = "2001",
         language = "ja",
         clues = listOf("Theme: Spirit bathhouse", "Theme: Forgotten names", "Theme: Coming of age", "Character: Chihiro", "Character: Haku", "Actor: Rumi Hiiragi"),
-        genres = listOf("Animation", "Fantasy")
+        genres = listOf("Animation", "Fantasy"),
+        directors = listOf("Hayao Miyazaki")
     )
 )

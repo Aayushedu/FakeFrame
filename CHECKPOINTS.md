@@ -111,3 +111,20 @@ No credentials, tokens, signing keystores, or private user data are recorded her
   - Built indexed, `VACUUM`ed `app/src/main/assets/movies.db` (`634,880` bytes, `PRAGMA integrity_check = ok`).
   - Integrated async off-main-thread `SqliteBundledMovieStore` into `MovieRepository`, `GameState`, and UI screens, preserving starter movies, Wikidata sync/cache clearing, and all clue/filter/Word/Spotlight gameplay.
   - Resolved light-theme pill contrast on `LibraryScreen` badges and ran live offline upgrade preservation test + `12/12` instrumented UI tests across `FakeFrames_Phone`, `FakeFrames_SmallPhone`, and `FakeFrames_Tablet`.
+
+---
+
+## Checkpoint 8 — Genre + Main Actor Clues, Crew Director Info & Smooth Animations
+- **Date:** 2026-12-11
+- **Status:** COMPLETED (VERIFIED)
+- **Completed work:**
+  - Restricted Movie Impostor clues strictly to **genre + main actor only** (`safeGenreForClue`, `safeMainActorForClue`, `impostorCluesFor` in `Movies.kt` & `GameState.kt`, plus SQLite pre-filtering for non-empty genres + `Actor: %` and replacement of obsolete clue-count / character toggles in `SetupScreen`).
+  - Added movie `DIRECTOR` tags (`directors` / Wikidata `P57` / populated across all 12 starter films & 671 bundled Malayalam DB films) strictly to the non-impostor Crew reveal card alongside title, release year, cast, and genres (`Screens.kt`), keeping directors hidden from Impostors.
+  - Eliminated Compose animation stutter (`DesignSystem.kt`, `MainActivity.kt`, `Components.kt`, `PartyMode.kt`, `Screens.kt`): replaced layout-thrashing `AnimatedVisibility` inside scroll columns with `Animatable` + GPU `graphicsLayer`, removed RGB overshoot on `animateColorAsState`, guarded active `rememberInfiniteTransition` tickers, eliminated per-frame `Path` / `Paint` / `Color.copy` allocations on wheel spin, confetti, and winner hero, and moved scroll state inside `AnimatedContent`.
+  - Updated `GameStateTest.kt`, `MovieRepositoryTest.kt`, `BundledDatabaseTest.kt`, `FakeFramesUiTest.kt`, `ThemeUiTest.kt`, and `README.md`.
+- **Commands & test results:**
+  - Clean build + JVM unit tests + Lint (`.\gradlew.bat --no-daemon clean :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease`): PASS (`17/17` unit tests [`GameStateTest` 11, `MovieRepositoryTest` 4, `PartyModeTest` 2], `0` lint errors / `31` warnings).
+  - `FakeFrames_SmallPhone` `:app:connectedDebugAndroidTest`: PASS (`12/12` passed, `0` failed, `0` skipped).
+  - `FakeFrames_Tablet` `:app:connectedDebugAndroidTest`: PASS (`12/12` passed, `0` failed, `0` skipped).
+  - `FakeFrames_Phone` `:app:connectedDebugAndroidTest`: PASS (`12/12` passed, `0` failed, `0` skipped).
+  - Debug APK `app-debug.apk`: `13,201,271` bytes; unsigned release APK `app-release-unsigned.apk`: `9,721,794` bytes.

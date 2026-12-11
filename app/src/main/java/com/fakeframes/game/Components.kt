@@ -55,6 +55,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -328,17 +330,19 @@ fun StaggeredEntry(
         Box(modifier) { content() }
         return
     }
-    var shown by remember { mutableStateOf(false) }
+    val anim = remember { Animatable(0f) }
     val delayMs = (index.coerceIn(0, MotionTokens.MAX_STAGGER_ITEMS) * MotionTokens.STAGGER_STEP_MS)
     LaunchedEffect(Unit) {
-        delay(delayMs.toLong())
-        shown = true
+        if (delayMs > 0) delay(delayMs.toLong())
+        anim.animateTo(1f, tween(MotionTokens.DURATION_BASE, easing = MotionTokens.easeStandard))
     }
-    AnimatedVisibility(
-        visible = shown,
-        modifier = modifier,
-        enter = fadeIn(tween(MotionTokens.DURATION_SLOW, easing = MotionTokens.easeStandard)) +
-            slideInVertically(tween(MotionTokens.DURATION_SLOW, easing = MotionTokens.easeStandard)) { it / 8 }
+    val offsetPx = with(LocalDensity.current) { 12.dp.toPx() }
+    Box(
+        modifier = modifier.graphicsLayer {
+            val p = anim.value
+            alpha = p
+            translationY = (1f - p) * offsetPx
+        }
     ) {
         content()
     }
@@ -444,12 +448,12 @@ fun ExpressiveChip(
     val feedback = LocalFeedback.current
     val bg by animateColorAsState(
         targetValue = if (selected) selectedColor else p.surface,
-        animationSpec = if (animationsOn) MotionTokens.bouncySpring() else tween(0),
+        animationSpec = if (animationsOn) tween(MotionTokens.DURATION_FAST, easing = MotionTokens.easeStandard) else tween(0),
         label = "chipBg"
     )
     val fg by animateColorAsState(
         targetValue = if (selected) selectedContentColor else p.text,
-        animationSpec = if (animationsOn) MotionTokens.bouncySpring() else tween(0),
+        animationSpec = if (animationsOn) tween(MotionTokens.DURATION_FAST, easing = MotionTokens.easeStandard) else tween(0),
         label = "chipFg"
     )
     Surface(
@@ -503,13 +507,17 @@ fun ExpressiveHeroCard(
                 }
             )
     ) {
-        Box(modifier = Modifier.clip(shape)) {
-            Canvas(Modifier.matchParentSize()) {
+        Box(
+            modifier = Modifier.drawWithCache {
                 val r = size.minDimension * 0.62f
                 val cx = if (cornerIndex % 2 == 0) size.width * 0.92f else size.width * 0.10f
                 val cy = if (cornerIndex % 2 == 0) size.height * 0.25f else size.height * 0.84f
-                drawCircle(color = blobColor.copy(alpha = 0.38f), radius = r, center = Offset(cx, cy))
+                val tint = blobColor.copy(alpha = 0.38f)
+                onDrawBehind {
+                    drawCircle(color = tint, radius = r, center = Offset(cx, cy))
+                }
             }
+        ) {
             content()
         }
     }
@@ -605,7 +613,7 @@ fun ExpressiveSwitchRow(
     val feedback = LocalFeedback.current
     val trackColor by animateColorAsState(
         targetValue = if (checked) p.mint else p.toggleOffTrack,
-        animationSpec = if (animationsOn) MotionTokens.bouncySpring() else tween(0),
+        animationSpec = if (animationsOn) tween(MotionTokens.DURATION_FAST, easing = MotionTokens.easeStandard) else tween(0),
         label = "toggleTrack"
     )
     val thumbOffset by animateDpAsState(
@@ -677,7 +685,7 @@ fun ThemePreviewCard(
     val feedback = LocalFeedback.current
     val borderColor by animateColorAsState(
         targetValue = if (selected) active.lemon else active.outline.copy(alpha = 0.25f),
-        animationSpec = if (animationsOn) MotionTokens.bouncySpring() else tween(0),
+        animationSpec = if (animationsOn) tween(MotionTokens.DURATION_FAST, easing = MotionTokens.easeStandard) else tween(0),
         label = "themeCardBorder"
     )
     val borderWidth by animateDpAsState(
@@ -749,13 +757,18 @@ fun CountdownRing(
         secondsLeft <= 10 -> p.lemon
         else -> p.mint
     }
-    val inf = rememberInfiniteTransition(label = "ringPulse")
-    val pulseScale by inf.animateFloat(
-        initialValue = 1f,
-        targetValue = if (secondsLeft in 1..5 && animationsOn) 1.09f else 1f,
-        animationSpec = infiniteRepeatable(tween(450), RepeatMode.Reverse),
-        label = "ringPulseVal"
-    )
+    val pulseScale = if (secondsLeft in 1..5 && animationsOn) {
+        val inf = rememberInfiniteTransition(label = "ringPulse")
+        val value by inf.animateFloat(
+            initialValue = 1f,
+            targetValue = 1.09f,
+            animationSpec = infiniteRepeatable(tween(450), RepeatMode.Reverse),
+            label = "ringPulseVal"
+        )
+        value
+    } else {
+        1f
+    }
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
@@ -810,7 +823,7 @@ fun ConfettiOverlay(
     val p = LocalFakeFramePalette.current
     val palette = remember(p) { listOf(p.coral, p.lemon, p.mint, p.sky, p.pink) }
     val pieces = remember {
-        List(60) { i ->
+        List(40) { i ->
             ConfettiPiece(
                 xFrac = ((i * 37 + 13) % 97) / 97f,
                 yStart = -((i * 19) % 40) / 100f,
@@ -830,13 +843,21 @@ fun ConfettiOverlay(
     }
     if (!visible) return
 
-    Canvas(modifier.fillMaxSize()) {
+    Canvas(
+        modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                val t = progress.value
+                alpha = (1f - ((t - 0.7f).coerceAtLeast(0f) / 0.3f)).coerceIn(0f, 1f)
+            }
+    ) {
         val t = progress.value
-        val alpha = (1f - ((t - 0.7f).coerceAtLeast(0f) / 0.3f)).coerceIn(0f, 1f)
+        val wobbleAmp = 14.dp.toPx()
+        val rectCorner = CornerRadius(2.dp.toPx(), 2.dp.toPx())
         pieces.forEach { piece ->
-            val x = piece.xFrac * size.width + sin(t * 2f * PI + piece.xFrac * 10f).toFloat() * 14.dp.toPx()
+            val x = piece.xFrac * size.width + sin(t * 2f * PI + piece.xFrac * 10f).toFloat() * wobbleAmp
             val y = (piece.yStart + t * piece.speed * 1.25f) * size.height
-            val color = palette[piece.colorIdx].copy(alpha = alpha)
+            val color = palette[piece.colorIdx]
             val s = piece.sizeDp.dp.toPx()
             if (piece.isCircle) {
                 drawCircle(color = color, radius = s * 0.55f, center = Offset(x, y))
@@ -846,7 +867,7 @@ fun ConfettiOverlay(
                         color = color,
                         topLeft = Offset(x - s * 0.5f, y - s * 0.3f),
                         size = Size(s, s * 0.6f),
-                        cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
+                        cornerRadius = rectCorner
                     )
                 }
             }
@@ -875,13 +896,20 @@ fun WinnerBlobHero(
         animationSpec = MotionTokens.bouncySpring(),
         label = "blobPop"
     )
-    val inf = rememberInfiniteTransition(label = "ringRot")
-    val ringRot by inf.animateFloat(
-        initialValue = 0f,
-        targetValue = if (animationsOn) 360f else 0f,
-        animationSpec = infiniteRepeatable(tween(14000, easing = LinearEasing)),
-        label = "ringAngle"
-    )
+    val ringRot = if (animationsOn) {
+        val inf = rememberInfiniteTransition(label = "ringRot")
+        val angle by inf.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(tween(14000, easing = LinearEasing)),
+            label = "ringAngle"
+        )
+        angle
+    } else {
+        0f
+    }
+    val dashEffect = remember { PathEffect.dashPathEffect(floatArrayOf(14f, 12f), 0f) }
+    val ringTint = remember(accentColor) { accentColor.copy(alpha = 0.85f) }
     val ink = bestInkFor(accentColor)
     Box(
         contentAlignment = Alignment.Center,
@@ -892,30 +920,38 @@ fun WinnerBlobHero(
                 scaleY = scale
             }
     ) {
-        Canvas(Modifier.size(204.dp)) {
-            rotate(ringRot) {
-                drawCircle(
-                    color = accentColor.copy(alpha = 0.85f),
-                    radius = size.minDimension * 0.45f,
-                    style = Stroke(
-                        width = 3.dp.toPx(),
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 12f), 0f),
-                        cap = StrokeCap.Round
-                    )
+        Canvas(
+            Modifier
+                .size(204.dp)
+                .graphicsLayer { rotationZ = ringRot }
+        ) {
+            drawCircle(
+                color = ringTint,
+                radius = size.minDimension * 0.45f,
+                style = Stroke(
+                    width = 3.dp.toPx(),
+                    pathEffect = dashEffect,
+                    cap = StrokeCap.Round
                 )
-            }
-            // Soft organic blob matching 04-winner.png
-            val w = size.width; val h = size.height
-            val blob = Path().apply {
-                moveTo(w * 0.50f, h * 0.14f)
-                cubicTo(w * 0.78f, h * 0.12f, w * 0.89f, h * 0.34f, w * 0.84f, h * 0.58f)
-                cubicTo(w * 0.80f, h * 0.81f, w * 0.58f, h * 0.89f, w * 0.36f, h * 0.84f)
-                cubicTo(w * 0.15f, h * 0.78f, w * 0.12f, h * 0.50f, w * 0.20f, h * 0.30f)
-                cubicTo(w * 0.27f, h * 0.15f, w * 0.36f, h * 0.15f, w * 0.50f, h * 0.14f)
-                close()
-            }
-            drawPath(blob, accentColor)
+            )
         }
+        Box(
+            Modifier
+                .size(204.dp)
+                .drawWithCache {
+                    // Soft organic blob matching 04-winner.png
+                    val w = size.width; val h = size.height
+                    val blob = Path().apply {
+                        moveTo(w * 0.50f, h * 0.14f)
+                        cubicTo(w * 0.78f, h * 0.12f, w * 0.89f, h * 0.34f, w * 0.84f, h * 0.58f)
+                        cubicTo(w * 0.80f, h * 0.81f, w * 0.58f, h * 0.89f, w * 0.36f, h * 0.84f)
+                        cubicTo(w * 0.15f, h * 0.78f, w * 0.12f, h * 0.50f, w * 0.20f, h * 0.30f)
+                        cubicTo(w * 0.27f, h * 0.15f, w * 0.36f, h * 0.15f, w * 0.50f, h * 0.14f)
+                        close()
+                    }
+                    onDrawBehind { drawPath(blob, accentColor) }
+                }
+        )
         Text(
             text = initial,
             color = ink,
@@ -1032,12 +1068,12 @@ fun FloatingPillBottomNav(
                 val selected = activeTab == id
                 val pillBg by animateColorAsState(
                     targetValue = if (selected) p.lemon else Color.Transparent,
-                    animationSpec = if (animationsOn) MotionTokens.bouncySpring() else tween(0),
+                    animationSpec = if (animationsOn) tween(MotionTokens.DURATION_FAST, easing = MotionTokens.easeStandard) else tween(0),
                     label = "navPillBg"
                 )
                 val pillFg by animateColorAsState(
                     targetValue = if (selected) p.onLemon else p.textMuted,
-                    animationSpec = if (animationsOn) MotionTokens.bouncySpring() else tween(0),
+                    animationSpec = if (animationsOn) tween(MotionTokens.DURATION_FAST, easing = MotionTokens.easeStandard) else tween(0),
                     label = "navPillFg"
                 )
                 Box(

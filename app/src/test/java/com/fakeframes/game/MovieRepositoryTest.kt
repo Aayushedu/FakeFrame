@@ -44,7 +44,8 @@ class MovieRepositoryTest {
                             "P136": [{"mainsnak":{"datavalue":{"value":{"id":"Q200"}}}}],
                             "P921": [{"mainsnak":{"datavalue":{"value":{"id":"Q201"}}}},{"mainsnak":{"datavalue":{"value":{"id":"Q202"}}}}],
                             "P674": [{"mainsnak":{"datavalue":{"value":{"id":"Q203"}}}}],
-                            "P161": [{"mainsnak":{"datavalue":{"value":{"id":"Q204"}}}}]
+                            "P161": [{"mainsnak":{"datavalue":{"value":{"id":"Q204"}}}}],
+                            "P57": [{"mainsnak":{"datavalue":{"value":{"id":"Q205"}}}}]
                           }
                         }
                       }
@@ -59,7 +60,8 @@ class MovieRepositoryTest {
                         "Q201": {"labels": {"en": {"value": "Iron armor"}}},
                         "Q202": {"labels": {"en": {"value": "Inventor"}}},
                         "Q203": {"labels": {"en": {"value": "Tony Stark"}}},
-                        "Q204": {"labels": {"en": {"value": "Robert Downey Jr."}}}
+                        "Q204": {"labels": {"en": {"value": "Robert Downey Jr."}}},
+                        "Q205": {"labels": {"en": {"value": "Jon Favreau"}}}
                       }
                     }
                     """.trimIndent()
@@ -79,12 +81,14 @@ class MovieRepositoryTest {
         assertEquals("2008", movie.year)
         assertEquals("en", movie.language)
         assertEquals(listOf("Superhero film"), movie.genres)
+        assertEquals(listOf("Jon Favreau"), movie.directors)
         // "Iron armor" leaks "Iron" from "Iron Man", and "Superhero film" is a genre
         assertFalse(movie.clues.any { it.contains("Iron", ignoreCase = true) })
         assertFalse(movie.clues.any { it.contains("Superhero", ignoreCase = true) })
         assertTrue(movie.clues.contains("Theme: Inventor"))
         assertTrue(movie.clues.contains("Character: Tony Stark"))
         assertTrue(movie.clues.contains("Actor: Robert Downey Jr."))
+        assertEquals(listOf("Genre: Superhero", "Actor: Robert Downey Jr."), impostorCluesFor(movie))
 
         // Fresh offline repository instance reads cached JSON cleanly (simulated app restart)
         val offlineRepo = MovieRepository(FileCacheStore(cacheFile), WikidataTransport { throw IOException("Offline") })

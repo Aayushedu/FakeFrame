@@ -721,33 +721,32 @@ fun SetupScreen(
                 countFor = { code -> s.languageCounts[code] ?: s.availableMovies(lang = code).size }
             ) { code -> s.selectLanguage(code) }
 
-            Text("IMPOSTOR CLUES PER ROUND", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(1, 2, 3).forEach { count ->
-                    ExpressiveChip(
-                        label = if (count == 1) "1 clue" else "$count clues",
-                        selected = s.clueCount == count,
-                        selectedColor = p.mint,
-                        selectedContentColor = p.onMint,
-                        animationsOn = animationsOn,
-                        onClick = {
-                            s.clueCount = count
-                            s.persistMovieFilters()
-                        }
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = p.bg.copy(alpha = 0.65f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        "CLUE & ROLE RULES",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = p.textMuted
+                    )
+                    Text(
+                        "Impostor receives the movie's genre and main actor only.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = p.text
+                    )
+                    Text(
+                        "Crew sees title, release year, cast, director, and genres.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = p.textMuted
                     )
                 }
             }
-
-            ExpressiveSwitchRow(
-                title = "Character clues",
-                subtitle = "Uses themes, actors & characters (genres/synopses never used)",
-                checked = s.allowCharacters,
-                animationsOn = animationsOn,
-                onCheckedChange = {
-                    s.allowCharacters = it
-                    s.persistMovieFilters()
-                }
-            )
 
             Text(
                 if (s.bundledTotalCount > 0) {
@@ -1091,18 +1090,23 @@ fun RevealScreen(
         } else {
             val isImpostor = s.index in s.impostors
             androidx.compose.runtime.key(s.index, isImpostor) {
+                val revealProgress = remember { Animatable(if (animationsOn) 0f else 1f) }
                 LaunchedEffect(s.index, isImpostor) {
                     feedback?.trigger(if (isImpostor) HapticEvent.BUZZ else HapticEvent.CONFIRM)
-                }
-                AnimatedVisibility(
-                    visible = s.reveal,
-                    enter = if (animationsOn) {
-                        fadeIn(tween(MotionTokens.DURATION_BASE)) + scaleIn(
-                            initialScale = 0.88f,
-                            animationSpec = MotionTokens.bouncySpring()
+                    if (animationsOn) {
+                        revealProgress.animateTo(
+                            1f,
+                            tween(MotionTokens.DURATION_BASE, easing = MotionTokens.easeEmphasized)
                         )
-                    } else {
-                        androidx.compose.animation.EnterTransition.None
+                    }
+                }
+                Box(
+                    modifier = Modifier.graphicsLayer {
+                        val animP = revealProgress.value
+                        alpha = animP
+                        val sc = 0.93f + 0.07f * animP
+                        scaleX = sc
+                        scaleY = sc
                     }
                 ) {
                     ExpressiveHeroCard(
@@ -1188,6 +1192,24 @@ fun RevealScreen(
                                                 Surface(shape = CircleShape, color = p.bg.copy(alpha = 0.72f)) {
                                                     Text(
                                                         text = actor,
+                                                        color = p.text,
+                                                        style = MaterialTheme.typography.labelLarge,
+                                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if (currentMovie.directors.isNotEmpty()) {
+                                        Text("DIRECTOR", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            currentMovie.directors.take(2).forEach { director ->
+                                                Surface(shape = CircleShape, color = p.bg.copy(alpha = 0.72f)) {
+                                                    Text(
+                                                        text = director,
                                                         color = p.text,
                                                         style = MaterialTheme.typography.labelLarge,
                                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
