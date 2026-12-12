@@ -1080,3 +1080,289 @@ fun ForeheadGuessScreen(
         }
     }
 }
+
+// ---------------------------- 3. Forbidden Words ("forbidden") ----------------------------
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ForbiddenWordsScreen(
+    s: GameState,
+    animationsOn: Boolean,
+    onRequestLeave: () -> Unit,
+    onShowHelp: () -> Unit
+) {
+    val p = LocalFakeFramePalette.current
+    val feedback = LocalFeedback.current
+    val session = s.forbiddenSession
+    val rng = remember { SecureRandom().asKotlinRandom() }
+
+    if (session.phase == ForbiddenPhase.PLAYING) {
+        LifecycleTimerTicker(timer = session.timer, feedback = feedback) {
+            session.finishRound(s.playerSlots.size) { playerIdx, pts ->
+                s.playerSlots.getOrNull(playerIdx)?.let { s.awardPoints(listOf(it.id), pts) }
+            }
+        }
+    }
+
+    val turnLabel = if (session.useTeams) {
+        session.activeTeamName()
+    } else {
+        s.playerSlots.getOrElse(session.activeTurnIndex % s.playerSlots.size.coerceAtLeast(1)) {
+            PlayerSlot(1, "Player 1")
+        }.name
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        ScreenHeader(
+            title = "Forbidden Words",
+            backDescription = "Back",
+            isClose = session.phase == ForbiddenPhase.PLAYING || session.phase == ForbiddenPhase.HANDOFF,
+            onBack = {
+                if (session.phase == ForbiddenPhase.PLAYING || session.phase == ForbiddenPhase.HANDOFF) {
+                    onRequestLeave()
+                } else {
+                    s.navigateTo("party_hub")
+                }
+            },
+            trailing = {
+                ModeHeaderActions(
+                    onShowHelp = onShowHelp,
+                    onHome = { if (s.isActiveRound()) onRequestLeave() else s.navigateTo("home") }
+                )
+            }
+        )
+
+        when (session.phase) {
+            ForbiddenPhase.SETUP -> {
+                ExpressiveHeroCard(cornerIndex = 2, containerColor = p.surfaceHigh, blobColor = p.lemon) {
+                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("HOW TO PLAY & SCORING", style = MaterialTheme.typography.labelMedium, color = p.lemon)
+                        Text(
+                            "Describe the target word to your team without speaking any of its forbidden words. Correct = +1 pt · Skip = 0 pts · Forbidden word used = 0 pts.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = p.text
+                        )
+                    }
+                }
+
+                ExpressiveSwitchRow(
+                    title = "Play in teams",
+                    subtitle = if (session.useTeams) "Alternating Team A & Team B" else "Rotate through saved players",
+                    checked = session.useTeams,
+                    animationsOn = animationsOn,
+                    onCheckedChange = { session.useTeams = it }
+                )
+
+                Text("ROUND TIMER", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+                ArcadeDurationChips(listOf(45, 60, 90), session.durationSeconds, animationsOn) {
+                    session.durationSeconds = it
+                }
+
+                Surface(shape = RoundedCornerShape(18.dp), color = p.surface) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            "${s.forbiddenDeck.totalCount()} curated cards offline (general & verified cinema)",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = p.lemon
+                        )
+                        Text(
+                            FORBIDDEN_CUSTOM_FORMAT_NOTE,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = p.textMuted
+                        )
+                    }
+                }
+
+                ExpressivePrimaryButton(
+                    label = "Start Forbidden Words",
+                    containerColor = p.lemon,
+                    contentColor = p.onLemon,
+                    enabled = s.forbiddenDeck.totalCount() > 0 && s.hasValidPlayers(2),
+                    animationsOn = animationsOn,
+                    onClick = { session.prepareTurn(s.forbiddenDeck, rng) }
+                )
+            }
+
+            ForbiddenPhase.HANDOFF -> {
+                HandoffPrivacyCard(
+                    badgeLabel = "DESCRIBER ONLY",
+                    recipientName = turnLabel,
+                    subtitle = "Make sure your team cannot peek at the target word or forbidden terms.",
+                    ctaLabel = "Reveal card & start",
+                    accentColor = p.lemon,
+                    onAccentColor = p.onLemon,
+                    animationsOn = animationsOn,
+                    onReveal = { session.revealAndStart() }
+                )
+            }
+
+            ForbiddenPhase.PLAYING -> {
+                val card = session.currentCard ?: return
+                RoundTimerBar(timer = session.timer, animationsOn = animationsOn, feedback = feedback)
+
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(shape = CircleShape, color = p.surfaceHigh) {
+                        Text(
+                            "$turnLabel · ${session.score} pts",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = p.text,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                    ActionFeedbackBanner(session.lastActionFeedback, animationsOn)
+                }
+
+                ExpressiveHeroCard(cornerIndex = 0, containerColor = p.surfaceHighest, blobColor = p.lemon) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(22.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Surface(shape = CircleShape, color = p.lemon) {
+                                Text(
+                                    card.category.uppercase(),
+                                    color = p.onLemon,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
+                            }
+                            BanSlashIcon(tint = p.pink, modifier = Modifier.size(22.dp))
+                        }
+
+                        Text(
+                            text = card.target,
+                            style = MaterialTheme.typography.displaySmall,
+                            color = p.text
+                        )
+
+                        Text("DO NOT SAY", style = MaterialTheme.typography.labelMedium, color = p.pink)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            card.forbidden.forEach { taboo ->
+                                Surface(
+                                    shape = CircleShape,
+                                    color = p.surface,
+                                    border = BorderStroke(1.dp, p.pink.copy(alpha = 0.7f))
+                                ) {
+                                    Text(
+                                        text = taboo,
+                                        color = p.text,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ExpressiveSecondaryButton(
+                        label = "Skip (0)",
+                        animationsOn = animationsOn,
+                        onClick = {
+                            feedback?.trigger(HapticEvent.TAP)
+                            session.markSkip(s.forbiddenDeck, rng)
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ExpressivePrimaryButton(
+                        label = "Correct (+1)",
+                        containerColor = p.mint,
+                        contentColor = p.onMint,
+                        animationsOn = animationsOn,
+                        onClick = {
+                            feedback?.trigger(HapticEvent.SUCCESS)
+                            session.markCorrect(s.forbiddenDeck, rng)
+                        },
+                        modifier = Modifier.weight(1.3f)
+                    )
+                }
+
+                ExpressiveSecondaryButton(
+                    label = "Forbidden word used (0)",
+                    containerColor = p.pink,
+                    contentColor = p.onPink,
+                    animationsOn = animationsOn,
+                    onClick = {
+                        feedback?.trigger(HapticEvent.ERROR)
+                        session.markViolation(s.forbiddenDeck, rng)
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedButton(
+                    onClick = {
+                        session.finishRound(s.playerSlots.size) { playerIdx, pts ->
+                            s.playerSlots.getOrNull(playerIdx)?.let { s.awardPoints(listOf(it.id), pts) }
+                        }
+                    },
+                    shape = CircleShape,
+                    border = BorderStroke(1.dp, p.outline),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) {
+                    Text("End round", color = p.text)
+                }
+            }
+
+            ForbiddenPhase.SUMMARY -> {
+                if (session.score > 0) ConfettiOverlay(animationsOn = animationsOn)
+                ExpressiveHeroCard(cornerIndex = 3, containerColor = p.surfaceHigh, blobColor = p.lemon) {
+                    Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("$turnLabel SUMMARY", style = MaterialTheme.typography.labelMedium, color = p.lemon)
+                        Text(
+                            "${session.correctCards.size} correct · ${session.skippedCards.size} skipped · ${session.violationCards.size} violations",
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = p.text
+                        )
+                        if (session.useTeams) {
+                            Text(
+                                "Team A: ${session.teamScores["Team A"] ?: 0} pts · Team B: ${session.teamScores["Team B"] ?: 0} pts",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = p.mint
+                            )
+                        }
+                        session.outcomes.forEach { outcome ->
+                            val tag = when {
+                                outcome.violation -> "[Forbidden]"
+                                outcome.guessedCorrectly -> "[+1]"
+                                else -> "[Skip]"
+                            }
+                            Text(
+                                text = "$tag ${outcome.prompt}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = when {
+                                    outcome.violation -> p.pink
+                                    outcome.guessedCorrectly -> p.mint
+                                    else -> p.textMuted
+                                }
+                            )
+                        }
+                    }
+                }
+
+                val nextIdx = (session.activeTurnIndex + 1) % (if (session.useTeams) 2 else s.playerSlots.size.coerceAtLeast(1))
+                val nextLabel = if (session.useTeams) {
+                    if (nextIdx % 2 == 0) "Team A" else "Team B"
+                } else {
+                    s.playerSlots.getOrElse(nextIdx) { PlayerSlot(1, "Player 1") }.name
+                }
+                ExpressivePrimaryButton(
+                    label = "Switch to $nextLabel · Play again",
+                    containerColor = p.lemon,
+                    contentColor = p.onLemon,
+                    animationsOn = animationsOn,
+                    onClick = {
+                        session.advanceNextTurn(s.playerSlots.size)
+                        session.prepareTurn(s.forbiddenDeck, rng)
+                    }
+                )
+                ExpressiveSecondaryButton(
+                    label = "Change setup",
+                    animationsOn = animationsOn,
+                    onClick = { session.resetToSetup() },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+    }
+}

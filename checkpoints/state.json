@@ -1,10 +1,10 @@
 {
   "project": "Fake Frame — Offline Malayalam Movie Database Upgrade",
-  "updated_at": "2026-12-12T11:40:43Z",
+  "updated_at": "2026-12-12T11:44:57Z",
   "paused": false,
   "git": {
     "branch": "main",
-    "commit": "ce29d6c",
+    "commit": "bc3486e",
     "dirty": true
   },
   "checkpoints": {
@@ -322,14 +322,22 @@
     "CP15": {
       "id": "CP15",
       "title": "Implement Forbidden Words offline deck, rules, and gameplay screen",
-      "status": "pending",
-      "updated_at": null,
-      "completed_work": [],
+      "status": "completed",
+      "updated_at": "2026-12-12T11:44:57Z",
+      "completed_work": [
+        "Implemented ForbiddenWordsScreen with upfront rules, private handoff, Correct (+1), Skip (0), Forbidden word used (0), team/player switching, and custom deck format documentation",
+        "Verified 0 lint errors and 4/4 PartyPackUiTest UI tests passing on FakeFrames_Phone"
+      ],
       "remaining_work": [],
-      "artifacts": [],
-      "validation": [],
+      "artifacts": [
+        "app/src/main/java/com/fakeframes/game/PartyPackScreens.kt",
+        "app/src/androidTest/java/com/fakeframes/game/PartyPackUiTest.kt"
+      ],
+      "validation": [
+        "testDebugUnitTest (26/26), lintDebug (0 errors), PartyPackUiTest (4/4) PASS on FakeFrames_Phone(AVD) - 16"
+      ],
       "errors": [],
-      "next_action": ""
+      "next_action": "Execute Task 5 (CP16): Implement MostLikelyToScreen and CategoriesCountdownScreen + UI tests"
     },
     "CP16": {
       "id": "CP16",

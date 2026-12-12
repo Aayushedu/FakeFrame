@@ -1,8 +1,8 @@
 # Fake Frame — Offline Malayalam Database Progress
 
-- **Updated (UTC):** 2026-12-12T11:40:43Z
+- **Updated (UTC):** 2026-12-12T11:44:57Z
 - **Paused:** `False`
-- **Git:** branch=`main`, commit=`ce29d6c`, dirty=`True`
+- **Git:** branch=`main`, commit=`bc3486e`, dirty=`True`
 
 ## Checkpoints
 
@@ -196,7 +196,17 @@
   - 3/3 PartyPackUiTest tests passed on FakeFrames_Phone(AVD) - 16
 - **Next action:** Execute Task 4 (CP15): Add ForbiddenWordsScreen and UI test
 
-### CP15 — Implement Forbidden Words offline deck, rules, and gameplay screen `[PENDING]` (pending)
+### CP15 — Implement Forbidden Words offline deck, rules, and gameplay screen `[DONE]` (completed)
+- **Last update:** 2026-12-12T11:44:57Z
+- **Completed:**
+  - Implemented ForbiddenWordsScreen with upfront rules, private handoff, Correct (+1), Skip (0), Forbidden word used (0), team/player switching, and custom deck format documentation
+  - Verified 0 lint errors and 4/4 PartyPackUiTest UI tests passing on FakeFrames_Phone
+- **Artifacts:**
+  - `app/src/main/java/com/fakeframes/game/PartyPackScreens.kt`
+  - `app/src/androidTest/java/com/fakeframes/game/PartyPackUiTest.kt`
+- **Validation:**
+  - testDebugUnitTest (26/26), lintDebug (0 errors), PartyPackUiTest (4/4) PASS on FakeFrames_Phone(AVD) - 16
+- **Next action:** Execute Task 5 (CP16): Implement MostLikelyToScreen and CategoriesCountdownScreen + UI tests
 
 ### CP16 — Implement Most Likely To and Categories Countdown screens and scoring `[PENDING]` (pending)
 

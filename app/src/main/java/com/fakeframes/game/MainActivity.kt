@@ -234,6 +234,12 @@ fun Game(
                                         onRequestLeave = { navigate("party_hub") },
                                         onShowHelp = { helpMode = "forehead" }
                                     )
+                                    "forbidden" -> ForbiddenWordsScreen(
+                                        s = s,
+                                        animationsOn = animationsOn,
+                                        onRequestLeave = { navigate("party_hub") },
+                                        onShowHelp = { helpMode = "forbidden" }
+                                    )
                                     "settings" -> ThemesAndSettingsScreen(
                                         s = s,
                                         themeMode = themeMode,

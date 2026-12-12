@@ -111,4 +111,27 @@ class PartyPackUiTest {
 
         rule.onNodeWithText("1 guessed", substring = true).performScrollTo().assertIsDisplayed()
     }
+
+    @Test
+    fun forbiddenWords_showsRulesHandoffScoringViolationAndSummary() {
+        rule.onNodeWithText("Party Pack").performScrollTo().performClick()
+        rule.onNodeWithText("Forbidden Words").performScrollTo().performClick()
+
+        rule.onNodeWithText("Correct = +1 pt", substring = true).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("curated cards offline", substring = true).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Start Forbidden Words").performScrollTo().performClick()
+
+        rule.onNodeWithText("Pass phone to Team A").performScrollTo().assertIsDisplayed()
+        assertFalse(rule.onAllNodesWithText("DO NOT SAY").fetchSemanticsNodes().isNotEmpty())
+
+        rule.onNodeWithText("Reveal card & start").performScrollTo().performClick()
+        rule.onNodeWithText("DO NOT SAY").performScrollTo().assertIsDisplayed()
+
+        rule.onNodeWithText("Correct (+1)").performScrollTo().performClick()
+        rule.onNodeWithText("Skip (0)").performScrollTo().performClick()
+        rule.onNodeWithText("Forbidden word used (0)").performScrollTo().performClick()
+        rule.onNodeWithText("End round").performScrollTo().performClick()
+
+        rule.onNodeWithText("1 correct · 1 skipped · 1 violations", substring = true).performScrollTo().assertIsDisplayed()
+    }
 }
