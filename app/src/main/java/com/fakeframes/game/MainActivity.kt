@@ -528,9 +528,9 @@ fun Game(
         val mode = helpMode!!
         val (title, body) = when (mode) {
             "movie" -> "How to play · Movie Impostor" to
-                "Choose 3–20 players and movie filters. Everyone passes the phone and checks their private card: crew players see the movie title, release year, cast, director, and genres; impostors see only the movie's genre and main actor. A non-impostor starts discussion, then vote privately. Winning team players earn +1 point each; ties earn 0 points."
+                "Choose 3–20 players and movie filters. Everyone passes the phone and checks their private card: crew players see the movie title, release year, cast, director, and genres; impostors see only the movie's genre and main actor. One player kicks off the discussion clockwise, then everyone votes privately. Winning team players earn +1 point each; ties earn 0 points."
             "word" -> "How to play · Word Impostor" to
-                "Completely offline bluffing! Most players see the secret word while impostors get either the broad word category or no hint at all. A non-impostor starts giving clues without saying the word, then vote privately."
+                "Completely offline bluffing! Most players see the secret word while impostors get either the broad word category or no hint at all. One player starts giving clues clockwise without saying the word, then vote privately."
             "charades" -> "How to play · Movie Charades" to
                 "One player secretly reveals a movie title without showing the screen, then acts it out silently while teammates guess. Tap Correct (+1 pt) or Skip to advance. Timers pause cleanly if you step away."
             "forehead" -> "How to play · Forehead Guess" to

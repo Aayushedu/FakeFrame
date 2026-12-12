@@ -5,13 +5,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -44,6 +45,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +56,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -286,7 +289,7 @@ fun PartyMode(
         flipSide = !flipSide
         noticeError = false
         notice = ""
-        feedback?.trigger(HapticEvent.CONFIRM)
+        feedback?.trigger(HapticEvent.CARD_FLIP)
     }
 
     // Active Dare / Truth Prompt Card (matches 06-dare-card.png styling)
@@ -320,7 +323,7 @@ fun PartyMode(
         val blobColor = if (isDare) p.softPink else p.surfaceHighest
         val flipAngle by animateFloatAsState(
             targetValue = if (flipSide) 360f else 0f,
-            animationSpec = if (animationsOn) tween(MotionTokens.DURATION_SLOW, easing = MotionTokens.easeEmphasized) else tween(0),
+            animationSpec = if (animationsOn) tween(MotionTokens.DURATION_FLIP, easing = MotionTokens.easeFlip) else tween(0),
             label = "cardFlip"
         )
         val density = LocalDensity.current.density
@@ -555,6 +558,9 @@ fun PartyMode(
 
         // Wheel & Spin Card
         val wheelPalette = remember(p) { playerColorPalette(p) }
+        val pointerFlick = remember { Animatable(0f) }
+        var spinStartAngle by remember { mutableFloatStateOf(0f) }
+        var spinTargetAngle by remember { mutableFloatStateOf(0f) }
         LaunchedEffect(spinning, s.playerSlots.size, animationsOn) {
             if (!spinning || !animationsOn) return@LaunchedEffect
             val count = s.playerSlots.size.coerceAtLeast(1)
@@ -564,7 +570,17 @@ fun PartyMode(
                 val norm = (((-angle % 360f) + 360f) % 360f)
                 val seg = (norm / sweep).toInt().coerceIn(0, count - 1)
                 if (lastSegment != -1 && seg != lastSegment) {
-                    feedback?.tickSegment()
+                    val span = (spinTargetAngle - spinStartAngle).coerceAtLeast(1f)
+                    val remainingFrac = ((spinTargetAngle - angle) / span).coerceIn(0f, 1f)
+                    val speedRate = 0.85f + 0.30f * remainingFrac
+                    feedback?.tickSegment(speedRate)
+                    launch {
+                        pointerFlick.snapTo(-26f)
+                        pointerFlick.animateTo(
+                            0f,
+                            spring(dampingRatio = 0.45f, stiffness = 900f)
+                        )
+                    }
                 }
                 lastSegment = seg
             }
@@ -594,16 +610,32 @@ fun PartyMode(
                 Box(contentAlignment = Alignment.Center) {
                     Box(
                         Modifier
-                            .size(230.dp)
+                            .size(246.dp)
                             .graphicsLayer { rotationZ = wheelAngle.value }
                             .drawWithCache {
                                 val count = wheelPlayers.size.coerceAtLeast(1)
                                 val sweep = 360f / count
+                                val rimWidth = 8.dp.toPx()
+                                val arcInset = rimWidth * 0.55f
+                                val arcSize = Size(size.width - arcInset * 2f, size.height - arcInset * 2f)
+                                val arcTopLeft = Offset(arcInset, arcInset)
                                 val borderStroke = Stroke(width = 2.5.dp.toPx())
+                                val rimStroke = Stroke(width = rimWidth)
+                                val outerStroke = Stroke(width = 1.5.dp.toPx())
                                 val textYOffset = 4.dp.toPx()
-                                val textRadius = size.width * 0.31f
+                                val textRadius = arcSize.width * 0.31f
+                                val pegRadius = size.minDimension * 0.5f - rimWidth * 0.5f
+                                val pegDotRadius = 3.2.dp.toPx()
+                                val pegHaloRadius = 4.6.dp.toPx()
                                 val cX = size.width / 2f
                                 val cY = size.height / 2f
+                                val cachedPegs = List(count) { i ->
+                                    val rad = Math.toRadians((-90f + i * sweep).toDouble())
+                                    Offset(
+                                        cX + cos(rad).toFloat() * pegRadius,
+                                        cY + sin(rad).toFloat() * pegRadius
+                                    )
+                                }
                                 val cachedSlices = wheelPlayers.mapIndexed { i, slot ->
                                     val spec = wheelPalette[slot.colorIndex.mod(wheelPalette.size)]
                                     val ink = spec.onFill
@@ -632,13 +664,17 @@ fun PartyMode(
                                             color = fill,
                                             startAngle = startAngle,
                                             sweepAngle = sweep,
-                                            useCenter = true
+                                            useCenter = true,
+                                            topLeft = arcTopLeft,
+                                            size = arcSize
                                         )
                                         drawArc(
                                             color = p.bg,
                                             startAngle = startAngle,
                                             sweepAngle = sweep,
                                             useCenter = true,
+                                            topLeft = arcTopLeft,
+                                            size = arcSize,
                                             style = borderStroke
                                         )
                                         drawIntoCanvas { canvas ->
@@ -651,27 +687,57 @@ fun PartyMode(
                                             )
                                         }
                                     }
+                                    drawCircle(
+                                        color = p.surfaceHighest,
+                                        radius = pegRadius,
+                                        center = Offset(cX, cY),
+                                        style = rimStroke
+                                    )
+                                    drawCircle(
+                                        color = p.outline.copy(alpha = 0.65f),
+                                        radius = size.minDimension * 0.5f - outerStroke.width * 0.5f,
+                                        center = Offset(cX, cY),
+                                        style = outerStroke
+                                    )
+                                    cachedPegs.forEach { peg ->
+                                        drawCircle(color = p.bg, radius = pegHaloRadius, center = peg)
+                                        drawCircle(color = p.lemon, radius = pegDotRadius, center = peg)
+                                    }
                                 }
                             }
                     )
-                    Canvas(Modifier.size(48.dp)) {
-                        drawCircle(color = p.surface, radius = 22.dp.toPx(), center = center)
-                        drawCircle(color = p.outline, radius = 22.dp.toPx(), center = center, style = Stroke(width = 2.dp.toPx()))
+                    Canvas(Modifier.size(54.dp)) {
+                        drawCircle(color = p.surfaceHighest, radius = 25.dp.toPx(), center = center)
+                        drawCircle(color = p.surface, radius = 20.dp.toPx(), center = center)
+                        drawCircle(color = p.outline.copy(alpha = 0.8f), radius = 25.dp.toPx(), center = center, style = Stroke(width = 1.5.dp.toPx()))
+                        drawCircle(color = p.coral, radius = 6.dp.toPx(), center = center)
                     }
 
-                    // Pointer triangle at 12 o'clock
+                    // Pointer flapper at 12 o'clock (pivots mechanically on every peg crossing)
                     Canvas(
                         Modifier
                             .align(Alignment.TopCenter)
-                            .size(width = 26.dp, height = 18.dp)
+                            .size(width = 30.dp, height = 26.dp)
+                            .graphicsLayer {
+                                rotationZ = pointerFlick.value
+                                transformOrigin = TransformOrigin(0.5f, 0.16f)
+                            }
                     ) {
-                        val tri = Path().apply {
-                            moveTo(0f, 0f)
-                            lineTo(size.width, 0f)
-                            lineTo(size.width / 2f, size.height)
+                        val flapper = Path().apply {
+                            moveTo(size.width * 0.20f, size.height * 0.08f)
+                            lineTo(size.width * 0.80f, size.height * 0.08f)
+                            quadraticTo(size.width * 0.86f, size.height * 0.30f, size.width * 0.53f, size.height * 0.94f)
+                            quadraticTo(size.width * 0.50f, size.height * 1.00f, size.width * 0.47f, size.height * 0.94f)
+                            quadraticTo(size.width * 0.14f, size.height * 0.30f, size.width * 0.20f, size.height * 0.08f)
                             close()
                         }
-                        drawPath(tri, p.lemon)
+                        drawPath(flapper, p.lemon)
+                        drawPath(flapper, p.bg, style = Stroke(width = 2.dp.toPx()))
+                        drawCircle(
+                            color = p.surfaceHighest,
+                            radius = 3.2.dp.toPx(),
+                            center = Offset(size.width * 0.5f, size.height * 0.24f)
+                        )
                     }
                 }
 
@@ -696,17 +762,23 @@ fun PartyMode(
                             activePrompt = null
                             player = -1
                             notice = ""
+                            spinStartAngle = wheelAngle.value
+                            spinTargetAngle = target
                             if (animationsOn) {
                                 wheelAngle.animateTo(
                                     targetValue = target,
-                                    animationSpec = tween(durationMillis = 3200, easing = FastOutSlowInEasing)
+                                    animationSpec = tween(
+                                        durationMillis = MotionTokens.DURATION_WHEEL_SPIN,
+                                        easing = MotionTokens.easeWheelDecel
+                                    )
                                 )
+                                pointerFlick.animateTo(0f, spring(dampingRatio = 0.55f, stiffness = 700f))
                             } else {
                                 wheelAngle.snapTo(target)
                             }
                             player = chosenIndex
                             spinning = false
-                            feedback?.trigger(HapticEvent.CONFIRM)
+                            feedback?.trigger(HapticEvent.WHEEL_LAND)
                         }
                     }
                 )

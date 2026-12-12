@@ -1,8 +1,8 @@
 # Fake Frame — Offline Malayalam Database Progress
 
-- **Updated (UTC):** 2026-12-12T13:17:15Z
+- **Updated (UTC):** 2026-12-12T13:45:38Z
 - **Paused:** `False`
-- **Git:** branch=`main`, commit=`d8ffb2c`, dirty=`True`
+- **Git:** branch=`main`, commit=`de2995a`, dirty=`True`
 
 ## Checkpoints
 
@@ -350,6 +350,26 @@
   - apksigner verified on both debug and release APKs
   - ZIP integrity testzip() passed with zero leaks
 - **Next action:** All checkpoints CP00-CP24 completed cleanly.
+
+### CP25 — Hide starter rule text, add SoundPool wheel/card SFX, 3D card-flip, and wheel flapper physics `[DONE]` (completed)
+- **Last update:** 2026-12-12T13:45:38Z
+- **Completed:**
+  - Removed player-facing "Non-impostor" wording from DiscussionScreen and Help dialogs
+  - Generated 5 offline PCM WAV SFX assets in app/src/main/res/raw/ and integrated IO-thread SoundPool playback in FeedbackServices.kt
+  - Added 3D rotateY card-flip reveal with depth scale, mid-flip gating, card-tap trigger, devil bounce, pulsing live timer dot, Vote ballot reveal, and bouncy pressScale
+  - Upgraded Spotlight Shuffle prize wheel with outer bezel, metallic pegs, center hub, springy 12-o-clock flapper needle, quartic deceleration, and pitch-tapering peg ticks
+- **Artifacts:**
+  - `tools/generate_sfx_assets.py`
+  - `app/src/main/res/raw/sfx_wheel_tick.wav`
+  - `app/src/main/res/raw/sfx_soft_tap.wav`
+  - `app/src/main/res/raw/sfx_card_flip.wav`
+  - `app/src/main/res/raw/sfx_wheel_land.wav`
+  - `app/src/main/res/raw/sfx_win_fanfare.wav`
+- **Validation:**
+  - testDebugUnitTest: 32/32 passed
+  - lintDebug: 0 errors; lintVitalRelease: PASS
+  - FakeFrames_Test (emulator-5554) connectedDebugAndroidTest: 22/22 passed; StrictMode FakeFrame violations: 0
+  - Signed release APK interactive walkthrough (card-tap 3D flip, neutral starter screen, wheel spin): PASS
 
 ## Metrics
 

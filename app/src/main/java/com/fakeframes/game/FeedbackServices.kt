@@ -1,16 +1,20 @@
 package com.fakeframes.game
 
 import android.content.Context
+import android.media.AudioAttributes
 import android.media.AudioManager
+import android.media.SoundPool
 import android.media.ToneGenerator
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
-import android.view.View
 import android.view.SoundEffectConstants
+import android.view.View
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.hapticfeedback.HapticFeedback
@@ -18,6 +22,10 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
 
 enum class HapticEvent {
     TAP,
@@ -28,7 +36,9 @@ enum class HapticEvent {
     ERROR,
     TICK,
     SPIN,
-    WIN
+    WIN,
+    CARD_FLIP,
+    WHEEL_LAND
 }
 
 @Immutable
@@ -43,13 +53,69 @@ class AppFeedbackService(
     private var lastHapticAtMs = 0L
     private var lastSegmentTickMs = 0L
 
-    fun tickSegment() {
-        if (!hapticsEnabled || reducedMotion) return
+    @Volatile
+    private var soundPool: SoundPool? = null
+    private val sampleIds = ConcurrentHashMap<Int, Int>()
+    private val loadedIds: MutableSet<Int> = Collections.newSetFromMap(ConcurrentHashMap())
+
+    suspend fun preloadSoundsOffMainThread() {
+        if (soundPool != null) return
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val attrs = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_GAME)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+                val pool = SoundPool.Builder()
+                    .setMaxStreams(6)
+                    .setAudioAttributes(attrs)
+                    .build()
+                pool.setOnLoadCompleteListener { _, sampleId, status ->
+                    if (status == 0) loadedIds.add(sampleId)
+                }
+                val raws = listOf(
+                    R.raw.sfx_wheel_tick,
+                    R.raw.sfx_soft_tap,
+                    R.raw.sfx_card_flip,
+                    R.raw.sfx_wheel_land,
+                    R.raw.sfx_win_fanfare
+                )
+                raws.forEach { resId ->
+                    sampleIds[resId] = pool.load(context, resId, 1)
+                }
+                soundPool = pool
+            }
+        }
+    }
+
+    fun release() {
+        runCatching { soundPool?.release() }
+        soundPool = null
+        sampleIds.clear()
+        loadedIds.clear()
+    }
+
+    private fun playSample(resId: Int, volume: Float = 0.72f, rate: Float = 1f): Boolean {
+        if (!soundEnabled) return false
+        val pool = soundPool ?: return false
+        val id = sampleIds[resId] ?: return false
+        if (id !in loadedIds) return false
+        return runCatching {
+            pool.play(id, volume, volume, 1, 0, rate.coerceIn(0.6f, 1.5f)) != 0
+        }.getOrDefault(false)
+    }
+
+    fun tickSegment(speedRate: Float = 1.0f) {
         val now = android.os.SystemClock.uptimeMillis()
-        if (now - lastSegmentTickMs < 40L) return
+        if (now - lastSegmentTickMs < 38L) return
         lastSegmentTickMs = now
-        runCatching {
-            composeHaptics?.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        if (soundEnabled) {
+            playSample(R.raw.sfx_wheel_tick, volume = 0.58f, rate = speedRate)
+        }
+        if (hapticsEnabled && !reducedMotion) {
+            runCatching {
+                composeHaptics?.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
         }
     }
 
@@ -74,6 +140,8 @@ class AppFeedbackService(
             "tick" -> HapticEvent.TICK
             "spin" -> HapticEvent.SPIN
             "win" -> HapticEvent.WIN
+            "card_flip" -> HapticEvent.CARD_FLIP
+            "wheel_land" -> HapticEvent.WHEEL_LAND
             else -> HapticEvent.TAP
         }
         haptic(parsed)
@@ -90,17 +158,17 @@ class AppFeedbackService(
             val hasMotor = vibrator?.hasVibrator() == true
             if (hasMotor && Build.VERSION.SDK_INT >= 26) {
                 val effect: VibrationEffect = when (event) {
-                    HapticEvent.TAP -> if (Build.VERSION.SDK_INT >= 29) {
+                    HapticEvent.TAP, HapticEvent.CARD_FLIP -> if (Build.VERSION.SDK_INT >= 29) {
                         VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)
                     } else {
-                        VibrationEffect.createOneShot(10L, VibrationEffect.DEFAULT_AMPLITUDE)
+                        VibrationEffect.createOneShot(12L, VibrationEffect.DEFAULT_AMPLITUDE)
                     }
                     HapticEvent.SELECT -> if (Build.VERSION.SDK_INT >= 29) {
                         VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK)
                     } else {
                         VibrationEffect.createOneShot(15L, VibrationEffect.DEFAULT_AMPLITUDE)
                     }
-                    HapticEvent.CONFIRM -> VibrationEffect.createOneShot(25L, 175)
+                    HapticEvent.CONFIRM, HapticEvent.WHEEL_LAND -> VibrationEffect.createOneShot(25L, 175)
                     HapticEvent.BUZZ -> if (Build.VERSION.SDK_INT >= 29) {
                         VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK)
                     } else {
@@ -117,9 +185,9 @@ class AppFeedbackService(
                 @Suppress("DEPRECATION")
                 vibrator?.vibrate(
                     when (event) {
-                        HapticEvent.TAP, HapticEvent.TICK -> 10L
+                        HapticEvent.TAP, HapticEvent.TICK, HapticEvent.CARD_FLIP -> 10L
                         HapticEvent.SELECT -> 15L
-                        HapticEvent.CONFIRM -> 25L
+                        HapticEvent.CONFIRM, HapticEvent.WHEEL_LAND -> 25L
                         HapticEvent.BUZZ, HapticEvent.ERROR, HapticEvent.WIN -> 40L
                         HapticEvent.SUCCESS, HapticEvent.SPIN -> 20L
                     }
@@ -139,28 +207,46 @@ class AppFeedbackService(
         if (!soundEnabled) return
         runCatching {
             when (event) {
-                HapticEvent.TAP, HapticEvent.SELECT -> view?.playSoundEffect(SoundEffectConstants.CLICK)
-                HapticEvent.CONFIRM, HapticEvent.SUCCESS, HapticEvent.WIN -> {
-                    val toneType = when (event) {
-                        HapticEvent.WIN -> ToneGenerator.TONE_PROP_ACK
-                        HapticEvent.SUCCESS -> ToneGenerator.TONE_PROP_BEEP2
-                        else -> ToneGenerator.TONE_PROP_BEEP
+                HapticEvent.TAP, HapticEvent.SELECT -> {
+                    if (!playSample(R.raw.sfx_soft_tap, volume = 0.50f)) {
+                        view?.playSoundEffect(SoundEffectConstants.CLICK)
                     }
-                    val tg = ToneGenerator(AudioManager.STREAM_MUSIC, 38)
-                    tg.startTone(toneType, 90)
-                    view?.postDelayed({ runCatching { tg.release() } }, 180L) ?: tg.release()
                 }
-                HapticEvent.ERROR -> {
-                    val tg = ToneGenerator(AudioManager.STREAM_MUSIC, 38)
-                    tg.startTone(ToneGenerator.TONE_PROP_NACK, 120)
-                    view?.postDelayed({ runCatching { tg.release() } }, 200L) ?: tg.release()
+                HapticEvent.CARD_FLIP -> {
+                    if (!playSample(R.raw.sfx_card_flip, volume = 0.72f)) {
+                        view?.playSoundEffect(SoundEffectConstants.CLICK)
+                    }
+                }
+                HapticEvent.WHEEL_LAND -> {
+                    if (!playSample(R.raw.sfx_wheel_land, volume = 0.78f)) {
+                        view?.playSoundEffect(SoundEffectConstants.CLICK)
+                    }
+                }
+                HapticEvent.CONFIRM, HapticEvent.SUCCESS -> {
+                    if (!playSample(R.raw.sfx_soft_tap, volume = 0.65f, rate = 1.15f)) {
+                        view?.playSoundEffect(SoundEffectConstants.CLICK)
+                    }
+                }
+                HapticEvent.WIN -> {
+                    if (!playSample(R.raw.sfx_win_fanfare, volume = 0.80f)) {
+                        val tg = ToneGenerator(AudioManager.STREAM_MUSIC, 34)
+                        tg.startTone(ToneGenerator.TONE_PROP_ACK, 90)
+                        view?.postDelayed({ runCatching { tg.release() } }, 180L) ?: tg.release()
+                    }
                 }
                 HapticEvent.TICK -> {
-                    val tg = ToneGenerator(AudioManager.STREAM_MUSIC, 24)
-                    tg.startTone(ToneGenerator.TONE_PROP_BEEP, 40)
-                    view?.postDelayed({ runCatching { tg.release() } }, 120L) ?: tg.release()
+                    if (!playSample(R.raw.sfx_wheel_tick, volume = 0.45f, rate = 0.95f)) {
+                        view?.playSoundEffect(SoundEffectConstants.CLICK)
+                    }
                 }
-                else -> view?.playSoundEffect(SoundEffectConstants.CLICK)
+                HapticEvent.SPIN -> {
+                    playSample(R.raw.sfx_wheel_tick, volume = 0.60f, rate = 1.15f)
+                }
+                HapticEvent.ERROR, HapticEvent.BUZZ -> {
+                    val tg = ToneGenerator(AudioManager.STREAM_MUSIC, 34)
+                    tg.startTone(ToneGenerator.TONE_PROP_NACK, 110)
+                    view?.postDelayed({ runCatching { tg.release() } }, 180L) ?: tg.release()
+                }
             }
         }
     }
@@ -182,7 +268,7 @@ fun rememberFeedbackService(
     val context = LocalContext.current.applicationContext
     val view = LocalView.current
     val composeHaptics = LocalHapticFeedback.current
-    return remember(context, view, composeHaptics) {
+    val service = remember(context, view, composeHaptics) {
         AppFeedbackService(
             context = context,
             view = view,
@@ -196,4 +282,11 @@ fun rememberFeedbackService(
         this.soundEnabled = soundEnabled
         this.reducedMotion = reducedMotion
     }
+    LaunchedEffect(service) {
+        service.preloadSoundsOffMainThread()
+    }
+    DisposableEffect(service) {
+        onDispose { service.release() }
+    }
+    return service
 }

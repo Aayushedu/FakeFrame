@@ -2,9 +2,22 @@ package com.fakeframes.game
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalDensity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlin.math.PI
+import kotlin.math.sin
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -1104,68 +1117,123 @@ fun RevealScreen(
             }
         }
 
-        if (!s.reveal) {
-            ExpressiveHeroCard(
-                cornerIndex = s.index,
-                containerColor = p.surfaceHigh,
-                blobColor = p.surfaceHighest
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(26.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Surface(shape = CircleShape, color = p.lemon) {
-                        Text(
-                            text = "Pass phone cleanly",
-                            color = p.onLemon,
-                            style = MaterialTheme.typography.labelMedium,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
+        val isImpostor = s.index in s.impostors
+        val density = LocalDensity.current.density
+        androidx.compose.runtime.key(s.index, isImpostor) {
+            val flipRotation = remember { Animatable(if (s.reveal) 180f else 0f) }
+            val entryProgress = remember { Animatable(if (animationsOn && !s.reveal) 0.94f else 1f) }
+            LaunchedEffect(s.index) {
+                if (animationsOn && !s.reveal) {
+                    entryProgress.animateTo(1f, MotionTokens.bouncySpring())
+                }
+            }
+            LaunchedEffect(s.reveal) {
+                if (s.reveal) {
+                    if (flipRotation.value < 180f) {
+                        feedback?.trigger(HapticEvent.CARD_FLIP)
+                        if (animationsOn) {
+                            flipRotation.animateTo(
+                                targetValue = 180f,
+                                animationSpec = tween(
+                                    durationMillis = MotionTokens.DURATION_FLIP,
+                                    easing = MotionTokens.easeFlip
+                                )
+                            )
+                        } else {
+                            flipRotation.snapTo(180f)
+                        }
+                        feedback?.trigger(if (isImpostor) HapticEvent.BUZZ else HapticEvent.CONFIRM)
                     }
-                    Text(
-                        text = "Make sure only ${activePlayer.name} can see this screen.",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = p.text
-                    )
-                    Text(
-                        text = "Tap Reveal when you're ready. Do not let others peek.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = p.textMuted
-                    )
+                } else if (flipRotation.value != 0f) {
+                    flipRotation.snapTo(0f)
                 }
             }
 
-            ExpressivePrimaryButton(
-                label = "Reveal my card",
-                containerColor = p.coral,
-                contentColor = p.onCoral,
-                animationsOn = animationsOn,
-                onClick = { s.reveal = true }
-            )
-        } else {
-            val isImpostor = s.index in s.impostors
-            androidx.compose.runtime.key(s.index, isImpostor) {
-                val revealProgress = remember { Animatable(if (animationsOn) 0f else 1f) }
-                LaunchedEffect(s.index, isImpostor) {
-                    feedback?.trigger(if (isImpostor) HapticEvent.BUZZ else HapticEvent.CONFIRM)
-                    if (animationsOn) {
-                        revealProgress.animateTo(
-                            1f,
-                            tween(MotionTokens.DURATION_BASE, easing = MotionTokens.easeEmphasized)
-                        )
-                    }
+            val showBackFace = flipRotation.value >= 90f
+            val lifecycleOwner = LocalLifecycleOwner.current
+            var lifecycleStarted by remember(lifecycleOwner) {
+                mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+            }
+            DisposableEffect(lifecycleOwner) {
+                val observer = LifecycleEventObserver { _, _ ->
+                    lifecycleStarted = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
                 }
-                Box(
-                    modifier = Modifier.graphicsLayer {
-                        val animP = revealProgress.value
-                        alpha = animP
-                        val sc = 0.93f + 0.07f * animP
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+            }
+            val badgePulse = if (!showBackFace && animationsOn && lifecycleStarted) {
+                val inf = rememberInfiniteTransition(label = "revealPromptPulse")
+                val v by inf.animateFloat(
+                    initialValue = 1f,
+                    targetValue = 1.05f,
+                    animationSpec = infiniteRepeatable(tween(950), RepeatMode.Reverse),
+                    label = "revealPromptScale"
+                )
+                v
+            } else {
+                1f
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        val angle = flipRotation.value
+                        val flipped = angle >= 90f
+                        rotationY = if (flipped) angle - 180f else angle
+                        cameraDistance = 14f * density
+                        val lift = sin((angle / 180f) * PI).toFloat()
+                        val sc = entryProgress.value * (1f + lift * 0.045f)
                         scaleX = sc
                         scaleY = sc
                     }
-                ) {
+            ) {
+                if (!showBackFace) {
+                    ExpressiveHeroCard(
+                        cornerIndex = s.index,
+                        containerColor = p.surfaceHigh,
+                        blobColor = p.surfaceHighest,
+                        animationsOn = animationsOn,
+                        onClick = if (!s.reveal) {
+                            { s.reveal = true }
+                        } else {
+                            null
+                        }
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(26.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = p.lemon,
+                                modifier = Modifier.graphicsLayer {
+                                    scaleX = badgePulse
+                                    scaleY = badgePulse
+                                }
+                            ) {
+                                Text(
+                                    text = "Pass phone cleanly",
+                                    color = p.onLemon,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
+                            Text(
+                                text = "Make sure only ${activePlayer.name} can see this screen.",
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = p.text
+                            )
+                            Text(
+                                text = "Tap the card or Reveal below to flip it over. Do not let others peek.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = p.textMuted
+                            )
+                        }
+                    }
+                } else {
                     ExpressiveHeroCard(
                         cornerIndex = if (isImpostor) 3 else 0,
                         containerColor = if (isImpostor) p.surfaceHighest else p.surfaceHigh,
@@ -1178,7 +1246,23 @@ fun RevealScreen(
                             verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
                             if (isImpostor) {
-                                DevilMascotMark(accent = p.pink, ink = p.onPink)
+                                val devilBounce = remember(s.index) { Animatable(if (animationsOn) 0f else 1f) }
+                                LaunchedEffect(showBackFace) {
+                                    if (showBackFace && animationsOn) {
+                                        devilBounce.animateTo(1f, MotionTokens.bouncySpring())
+                                    }
+                                }
+                                Box(
+                                    modifier = Modifier.graphicsLayer {
+                                        val b = devilBounce.value
+                                        val sc = 0.82f + 0.18f * b
+                                        scaleX = sc
+                                        scaleY = sc
+                                        rotationZ = (1f - b) * -10f
+                                    }
+                                ) {
+                                    DevilMascotMark(accent = p.pink, ink = p.onPink)
+                                }
                                 Surface(shape = CircleShape, color = p.pink) {
                                     Text(
                                         text = "IMPOSTOR",
@@ -1321,13 +1405,23 @@ fun RevealScreen(
                 }
             }
 
-            ExpressivePrimaryButton(
-                label = "Hide & pass",
-                containerColor = p.coral,
-                contentColor = p.onCoral,
-                animationsOn = animationsOn,
-                onClick = { s.next() }
-            )
+            if (!showBackFace) {
+                ExpressivePrimaryButton(
+                    label = "Reveal my card",
+                    containerColor = p.coral,
+                    contentColor = p.onCoral,
+                    animationsOn = animationsOn,
+                    onClick = { s.reveal = true }
+                )
+            } else {
+                ExpressivePrimaryButton(
+                    label = "Hide & pass",
+                    containerColor = p.coral,
+                    contentColor = p.onCoral,
+                    animationsOn = animationsOn,
+                    onClick = { s.next() }
+                )
+            }
         }
     }
 }
@@ -1360,12 +1454,47 @@ fun DiscussionScreen(
             isClose = true,
             onBack = onRequestLeave,
             trailing = {
-                Box(
-                    modifier = Modifier.clickable {
-                        timerRunning = !timerRunning
-                        feedback?.trigger(HapticEvent.TAP)
+                val lifecycleOwner = LocalLifecycleOwner.current
+                var lifecycleStarted by remember(lifecycleOwner) {
+                    mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+                }
+                DisposableEffect(lifecycleOwner) {
+                    val observer = LifecycleEventObserver { _, _ ->
+                        lifecycleStarted = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
                     }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                }
+                val livePulseAlpha = if (timerRunning && secondsLeft > 0 && animationsOn && lifecycleStarted) {
+                    val inf = rememberInfiniteTransition(label = "timerLiveDot")
+                    val a by inf.animateFloat(
+                        initialValue = 1f,
+                        targetValue = 0.25f,
+                        animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse),
+                        label = "timerLiveDotAlpha"
+                    )
+                    a
+                } else {
+                    1f
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable {
+                            timerRunning = !timerRunning
+                            feedback?.trigger(HapticEvent.TAP)
+                        }
+                        .padding(start = 6.dp)
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .graphicsLayer { alpha = livePulseAlpha }
+                            .background(if (timerRunning && secondsLeft > 0) p.mint else p.textMuted)
+                    )
                     CountdownRing(secondsLeft = secondsLeft, totalSeconds = 60, animationsOn = animationsOn)
                 }
             }
@@ -1393,11 +1522,27 @@ fun DiscussionScreen(
 
         val starterPlayer = s.playerSlots.getOrNull(s.startingPlayerIndex)
         if (starterPlayer != null) {
+            val starterEntrance = remember(s.startingPlayerIndex) {
+                Animatable(if (animationsOn) 0f else 1f)
+            }
+            LaunchedEffect(s.startingPlayerIndex) {
+                if (animationsOn) {
+                    starterEntrance.animateTo(1f, MotionTokens.bouncySpring())
+                }
+            }
             Surface(
                 shape = RoundedCornerShape(22.dp),
                 color = p.surface,
                 border = BorderStroke(1.5.dp, p.mint.copy(alpha = 0.55f)),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        val t = starterEntrance.value
+                        alpha = t
+                        val sc = 0.94f + 0.06f * t
+                        scaleX = sc
+                        scaleY = sc
+                    }
             ) {
                 Row(
                     modifier = Modifier
@@ -1423,7 +1568,7 @@ fun DiscussionScreen(
                             fontWeight = FontWeight.ExtraBold
                         )
                         Text(
-                            text = "Non-impostor starter · Take turns clockwise.",
+                            text = "Start the discussion, then go clockwise.",
                             style = MaterialTheme.typography.bodySmall,
                             color = p.textMuted
                         )
@@ -1557,9 +1702,28 @@ fun VoteScreen(
                 containerColor = p.lemon,
                 contentColor = p.onLemon,
                 animationsOn = animationsOn,
-                onClick = { s.reveal = true }
+                onClick = {
+                    feedback?.trigger(HapticEvent.CARD_FLIP)
+                    s.reveal = true
+                }
             )
         } else {
+            val ballotReveal = remember(s.index) { Animatable(if (animationsOn) 0f else 1f) }
+            LaunchedEffect(s.index, s.reveal) {
+                if (animationsOn) {
+                    ballotReveal.animateTo(1f, tween(MotionTokens.DURATION_BASE, easing = MotionTokens.easeEmphasized))
+                }
+            }
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.graphicsLayer {
+                    val v = ballotReveal.value
+                    alpha = v
+                    val sc = 0.96f + 0.04f * v
+                    scaleX = sc
+                    scaleY = sc
+                }
+            ) {
             Text("WHO DO YOU SUSPECT?", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
 
             // 2-column colored player suspect buttons matching 03-clue-round.png buzz grid
@@ -1574,16 +1738,19 @@ fun VoteScreen(
                     ) {
                         pair.forEach { (idx, suspect) ->
                             val spec = palette[suspect.colorIndex.mod(palette.size)]
+                            val interactionSource = remember { MutableInteractionSource() }
                             Surface(
                                 onClick = {
                                     feedback?.trigger(HapticEvent.BUZZ)
                                     s.vote(idx)
                                 },
+                                interactionSource = interactionSource,
                                 shape = expressiveCardShape(idx),
                                 color = spec.fill,
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = 66.dp)
+                                    .pressScale(interactionSource, animationsOn)
                             ) {
                                 Row(
                                     modifier = Modifier
@@ -1621,6 +1788,7 @@ fun VoteScreen(
                         if (pair.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
+            }
             }
         }
     }

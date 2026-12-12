@@ -465,7 +465,7 @@ fun PauseBarsIcon(tint: Color, modifier: Modifier = Modifier) {
 // ---------------------------- Reusable Expressive Primitives ----------------------------
 
 @Composable
-private fun Modifier.pressScale(
+internal fun Modifier.pressScale(
     interactionSource: MutableInteractionSource,
     animationsOn: Boolean
 ): Modifier {
@@ -618,15 +618,19 @@ fun ExpressiveChip(
         animationSpec = if (animationsOn) tween(MotionTokens.DURATION_FAST, easing = MotionTokens.easeStandard) else tween(0),
         label = "chipFg"
     )
+    val interactionSource = remember { MutableInteractionSource() }
     Surface(
         onClick = {
             feedback?.trigger(HapticEvent.SELECT)
             onClick()
         },
+        interactionSource = interactionSource,
         shape = CircleShape,
         color = bg,
         border = if (!selected) BorderStroke(1.dp, p.outline.copy(alpha = 0.35f)) else null,
-        modifier = modifier.heightIn(min = 48.dp)
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .pressScale(interactionSource, animationsOn)
     ) {
         Box(
             contentAlignment = Alignment.Center,
@@ -647,28 +651,15 @@ fun ExpressiveHeroCard(
     cornerIndex: Int,
     containerColor: Color,
     blobColor: Color,
+    animationsOn: Boolean = true,
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit
 ) {
     val shape = expressiveCardShape(cornerIndex)
     val feedback = LocalFeedback.current
-    Surface(
-        shape = shape,
-        color = containerColor,
-        modifier = modifier
-            .fillMaxWidth()
-            .then(
-                if (onClick != null) {
-                    Modifier.clickable(role = Role.Button) {
-                        feedback?.trigger(HapticEvent.TAP)
-                        onClick()
-                    }
-                } else {
-                    Modifier
-                }
-            )
-    ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val inner: @Composable () -> Unit = {
         Box(
             modifier = Modifier.drawWithCache {
                 val r = size.minDimension * 0.62f
@@ -681,6 +672,30 @@ fun ExpressiveHeroCard(
             }
         ) {
             content()
+        }
+    }
+    if (onClick != null) {
+        Surface(
+            onClick = {
+                feedback?.trigger(HapticEvent.TAP)
+                onClick()
+            },
+            interactionSource = interactionSource,
+            shape = shape,
+            color = containerColor,
+            modifier = modifier
+                .fillMaxWidth()
+                .pressScale(interactionSource, animationsOn)
+        ) {
+            inner()
+        }
+    } else {
+        Surface(
+            shape = shape,
+            color = containerColor,
+            modifier = modifier.fillMaxWidth()
+        ) {
+            inner()
         }
     }
 }

@@ -59,3 +59,13 @@
 - **2026-12-12T12:48:04Z** [CP22]: CP22 Compose, wheel, lifecycle, and IO performance optimizations verified
 - **2026-12-12T13:17:15Z** [CP23]: CP23 32/32 unit tests, 22/22 UI tests, 0 StrictMode violations, and release APK verified
 - **2026-12-12T13:17:15Z** [CP24]: CP24 signed APKs and clean source ZIP packaged
+- **2026-12-12T13:45:38Z** [CP25]: Hide inside starter rule text, add offline SoundPool SFX assets, 3D card-flip reveal, and upgraded wheel physics
+  - `tools/generate_sfx_assets.py`
+  - `app/src/main/java/com/fakeframes/game/FeedbackServices.kt`
+  - `app/src/main/java/com/fakeframes/game/DesignSystem.kt`
+  - `app/src/main/java/com/fakeframes/game/Components.kt`
+  - `app/src/main/java/com/fakeframes/game/MainActivity.kt`
+  - `app/src/main/java/com/fakeframes/game/Screens.kt`
+  - `app/src/main/java/com/fakeframes/game/PartyMode.kt`
+  - `app/src/androidTest/java/com/fakeframes/game/FakeFramesUiTest.kt`
+  - `app/src/androidTest/java/com/fakeframes/game/UpdateAndStarterUiTest.kt`

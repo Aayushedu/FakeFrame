@@ -43,11 +43,15 @@ object MotionTokens {
     const val DURATION_FAST = 120
     const val DURATION_BASE = 250
     const val DURATION_SLOW = 400
+    const val DURATION_FLIP = 440
+    const val DURATION_WHEEL_SPIN = 3400
     const val STAGGER_STEP_MS = 40
     const val MAX_STAGGER_ITEMS = 8
 
     val easeStandard = CubicBezierEasing(0.2f, 0f, 0f, 1f)
     val easeEmphasized = CubicBezierEasing(0.3f, 0f, 0f, 1f)
+    val easeFlip = CubicBezierEasing(0.22f, 0.85f, 0.30f, 1.0f)
+    val easeWheelDecel = CubicBezierEasing(0.08f, 0.92f, 0.16f, 1.0f)
 
     fun <T> bouncySpring() = spring<T>(
         dampingRatio = 0.68f,

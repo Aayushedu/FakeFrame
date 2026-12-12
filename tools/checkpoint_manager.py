@@ -35,6 +35,7 @@ CP_ORDER = [
     ("CP22", "Optimize Compose theme switching, Spin wheel, lazy keys, startup IO, and StrictMode"),
     ("CP23", "Verify unit tests, release/debug builds, StrictMode, and 3-AVD UI regression suite"),
     ("CP24", "Package signed release/debug APKs, clean source ZIP, and final verification report"),
+    ("CP25", "Hide starter rule text, add SoundPool wheel/card SFX, 3D card-flip, and wheel flapper physics"),
 ]
 
 

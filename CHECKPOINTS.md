@@ -161,3 +161,18 @@ No credentials, tokens, signing keystores, or private user data are recorded her
   - Clean build + JVM unit tests + Lint (`.\gradlew.bat --no-daemon clean :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest`): PASS (`32/32` unit tests [`AppUpdaterTest` 5, `GameStateTest` 12, `MovieRepositoryTest` 4, `PartyModeTest` 2, `PartyPackEngineTest` 9], `0` lint errors, `lintVitalRelease` PASS).
   - `FakeFrames_Test` (`emulator-5554`, Android 16) `:app:connectedDebugAndroidTest`: PASS (`22/22` passed, `0` failed, `0` skipped); StrictMode logcat check reported `0` `com.fakeframes.game` violations.
   - Signed R8 release APK (`app-release.apk`, `2,292,232` bytes): cold launch + offline Airplane Mode E2E + `FIRST TO SPEAK` starter + Settings theme/update check + temporary Phone/SmallPhone/Tablet layout verification passed on `emulator-5554`; `apksigner verify` confirmed `v1=true, v2=true` on both debug and release APKs.
+
+---
+
+## Checkpoint 11 — Silent Starter Rule, SoundPool SFX Assets, 3D Card-Flip & Prize Wheel Polish (`CP25`)
+- **Date:** 2026-12-12
+- **Status:** COMPLETED (VERIFIED — SEE `checkpoints/PROGRESS.md` & `checkpoints/state.json`)
+- **Completed work:**
+  - Hid `"Non-impostor"` rule copy from `DiscussionScreen` (`Screens.kt`) and `"movie"`/`"word"` Help dialogs (`MainActivity.kt`), replacing `"Non-impostor starter · Take turns clockwise."` with `"Start the discussion, then go clockwise."` while preserving silent non-impostor starter selection (`selectStartingPlayerIndex`).
+  - Added bespoke offline 22,050 Hz PCM `.wav` SFX assets in `app/src/main/res/raw/` generated via `tools/generate_sfx_assets.py` (`sfx_wheel_tick.wav`, `sfx_soft_tap.wav`, `sfx_card_flip.wav`, `sfx_wheel_land.wav`, `sfx_win_fanfare.wav`) and rewrote `FeedbackServices.kt` to load and play them via `SoundPool` on `Dispatchers.IO`.
+  - Added smooth 3D `rotateY` card-flip reveal (`RevealScreen` in `Screens.kt`) supporting card tap or button tap, depth scale lift, mid-flip secret composition gate, activity recreation state retention (`180f`), and playful devil-mascot entrance bounce, plus `VoteScreen` flip SFX/ballot reveal, pulsing timer dot, and bouncy `pressScale` (`Components.kt`) on interactive cards and chips.
+  - Upgraded Spotlight Shuffle wheel (`PartyMode.kt`) with an outer dark bezel rim, metallic lemon pegs at slice boundaries, multi-ring center spinner hub, tapered 12-o'clock spring flapper pivoting on peg crossings (`pointerFlick` + pitch-tapering `tickSegment(speedRate)`), and quartic deceleration (`3400ms`) + landing chime (`WHEEL_LAND`).
+- **Commands & test results:**
+  - Clean build + JVM unit tests + Lint (`.\gradlew.bat --offline --no-daemon clean :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest`): PASS (`32/32` unit tests, `0` Lint errors, `lintVitalRelease` + `minifyReleaseWithR8` PASS).
+  - `FakeFrames_Test` (`emulator-5554`, Android 16) `:app:connectedDebugAndroidTest`: PASS (`22/22` passed, `0` failed, `0` skipped); StrictMode check: `0` `com.fakeframes.game` violations.
+  - Signed R8 release walkthrough (`app-release.apk`) verified card-tap flip reveal, neutral starter discussion screen (no `"Non-impostor"` string), and Spotlight Shuffle wheel spin cleanly on `emulator-5554` (`0` StrictMode violations).

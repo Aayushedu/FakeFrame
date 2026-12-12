@@ -77,6 +77,7 @@ class FakeFramesUiTest {
         // How to play dialog
         composeRule.onNodeWithContentDescription("How to play Movie Impostor").performScrollTo().performClick()
         composeRule.onNodeWithText("How to play · Movie Impostor").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Non-impostor", substring = true, ignoreCase = true).assertCountEquals(0)
         composeRule.onNodeWithText("Got it").performClick()
 
         // Enter active round and verify leave-round guard on back
@@ -104,9 +105,14 @@ class FakeFramesUiTest {
         composeRule.onNodeWithText("Roll the reel").performScrollTo().performClick()
 
         // Reveal for all 5 players, testing activity recreation mid-reveal on Player 1
+        // and direct card-tap 3D flip on Player 2
         for (p in 1..5) {
             composeRule.onNodeWithText("Player $p of 5").assertIsDisplayed()
-            composeRule.onNodeWithText("Reveal my card").performScrollTo().performClick()
+            if (p == 2) {
+                composeRule.onNodeWithText("Pass phone cleanly").performScrollTo().performClick()
+            } else {
+                composeRule.onNodeWithText("Reveal my card").performScrollTo().performClick()
+            }
             if (p == 1) {
                 composeRule.activityRule.scenario.recreate()
                 composeRule.waitForIdle()
@@ -116,9 +122,10 @@ class FakeFramesUiTest {
             composeRule.onNodeWithText("Hide & pass").performScrollTo().performClick()
         }
 
-        // Discussion -> verify guaranteed non-impostor starter card, then Secret voting
+        // Discussion -> verify neutral starter card (no "non-impostor" leak), then Secret voting
         composeRule.onNodeWithText("FIRST TO SPEAK").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("starts first", substring = true).performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithText("Non-impostor", substring = true, ignoreCase = true).assertCountEquals(0)
         composeRule.onNodeWithText("Let the bluff begin.").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Start secret voting").performScrollTo().performClick()
 

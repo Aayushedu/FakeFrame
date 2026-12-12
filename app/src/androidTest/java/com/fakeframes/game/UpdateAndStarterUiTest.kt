@@ -161,5 +161,7 @@ class UpdateAndStarterUiTest {
         assertFalse("Displayed starter must not be impostor", starterIndex in state.impostors)
         val starterName = state.playerSlots[starterIndex].name
         composeRule.onNodeWithText("$starterName starts first").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Start the discussion, then go clockwise.").performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithText("Non-impostor", substring = true, ignoreCase = true).assertCountEquals(0)
     }
 }
