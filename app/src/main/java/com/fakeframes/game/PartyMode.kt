@@ -41,6 +41,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -51,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -67,8 +69,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
@@ -78,8 +87,10 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.asKotlinRandom
 
+@Immutable
 data class PartyPrompt(val dare: Boolean, val text: String)
 
+@Immutable
 data class PartyImportResult(
     val addedPrompts: List<PartyPrompt>,
     val addedCount: Int,
@@ -173,9 +184,13 @@ fun PartyMode(
     val feedback = LocalFeedback.current
     val partyRng = remember { SecureRandom().asKotlinRandom() }
 
-    val prefs = remember { context.getSharedPreferences("party_prompts", Context.MODE_PRIVATE) }
-    var prompts by remember {
-        mutableStateOf(
+    val appContext = remember(context) { context.applicationContext }
+    var prompts by remember { mutableStateOf<List<PartyPrompt>>(emptyList()) }
+    var promptsDirtyByUser by remember { mutableStateOf(false) }
+
+    LaunchedEffect(appContext) {
+        val loaded = withContext(Dispatchers.IO) {
+            val prefs = appContext.getSharedPreferences("party_prompts", Context.MODE_PRIVATE)
             runCatching {
                 val a = JSONArray(prefs.getString("items", "[]"))
                 (0 until a.length()).mapNotNull { i ->
@@ -186,15 +201,24 @@ fun PartyMode(
                     }
                 }.distinctBy { it.dare to it.text.lowercase() }
             }.getOrDefault(emptyList())
-        )
+        }
+        if (!promptsDirtyByUser) {
+            prompts = loaded
+        }
     }
 
+    val scope = rememberCoroutineScope()
+
     fun savePrompts(items: List<PartyPrompt>) {
+        promptsDirtyByUser = true
         val deduped = items.distinctBy { it.dare to it.text.lowercase() }
         prompts = deduped
-        val json = JSONArray()
-        deduped.forEach { json.put(JSONObject().put("dare", it.dare).put("text", it.text)) }
-        prefs.edit().putString("items", json.toString()).apply()
+        scope.launch(Dispatchers.IO) {
+            val prefs = appContext.getSharedPreferences("party_prompts", Context.MODE_PRIVATE)
+            val json = JSONArray()
+            deduped.forEach { json.put(JSONObject().put("dare", it.dare).put("text", it.text)) }
+            prefs.edit().putString("items", json.toString()).apply()
+        }
     }
 
     var notice by remember { mutableStateOf("") }
@@ -202,22 +226,27 @@ fun PartyMode(
 
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        runCatching {
-            val stream = context.contentResolver.openInputStream(uri)
-                ?: throw IOException("Could not open this file.")
-            val text = stream.use { readPartyTextSafely(it) }
-            val result = parsePartyImport(text, prompts)
-            if (result.addedCount == 0 && result.duplicateCount == 0) {
-                throw IllegalArgumentException("No prompts found. Use lines starting with 'Truth:' or 'Dare:'.")
+        scope.launch {
+            runCatching {
+                val existingSnapshot = prompts
+                val text = withContext(Dispatchers.IO) {
+                    val stream = appContext.contentResolver.openInputStream(uri)
+                        ?: throw IOException("Could not open this file.")
+                    stream.use { readPartyTextSafely(it) }
+                }
+                val result = parsePartyImport(text, existingSnapshot)
+                if (result.addedCount == 0 && result.duplicateCount == 0) {
+                    throw IllegalArgumentException("No prompts found. Use lines starting with 'Truth:' or 'Dare:'.")
+                }
+                savePrompts(existingSnapshot + result.addedPrompts)
+                noticeError = false
+                notice = "Imported ${result.addedCount} prompt(s) (${result.duplicateCount} duplicate, ${result.invalidCount} invalid skipped)."
+                feedback?.trigger(HapticEvent.SUCCESS)
+            }.onFailure { err ->
+                noticeError = true
+                notice = err.message ?: "Could not import the selected file."
+                feedback?.trigger(HapticEvent.ERROR)
             }
-            savePrompts(prompts + result.addedPrompts)
-            noticeError = false
-            notice = "Imported ${result.addedCount} prompt(s) (${result.duplicateCount} duplicate, ${result.invalidCount} invalid skipped)."
-            feedback?.trigger(HapticEvent.SUCCESS)
-        }.onFailure { err ->
-            noticeError = true
-            notice = err.message ?: "Could not import the selected file."
-            feedback?.trigger(HapticEvent.ERROR)
         }
     }
 
@@ -236,7 +265,6 @@ fun PartyMode(
     var flipSide by remember { mutableStateOf(false) }
 
     val wheelAngle = remember { Animatable(0f) }
-    val scope = rememberCoroutineScope()
 
     val unusedTruths = prompts.count { !it.dare && it !in used }
     val unusedDares = prompts.count { it.dare && it !in used }
@@ -297,7 +325,18 @@ fun PartyMode(
         )
         val density = LocalDensity.current.density
 
-        val timerScale = if (optionalTimerEnabled && secondsRemaining in 1..10 && animationsOn) {
+        val lifecycleOwner = LocalLifecycleOwner.current
+        var lifecycleStarted by remember(lifecycleOwner) {
+            mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+        }
+        DisposableEffect(lifecycleOwner) {
+            val observer = LifecycleEventObserver { _, _ ->
+                lifecycleStarted = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        }
+        val timerScale = if (optionalTimerEnabled && secondsRemaining in 1..10 && animationsOn && lifecycleStarted) {
             val inf = rememberInfiniteTransition(label = "timerPulse")
             val scale by inf.animateFloat(
                 initialValue = 1f,
@@ -515,7 +554,21 @@ fun PartyMode(
         )
 
         // Wheel & Spin Card
-        val wheelPalette = playerColorPalette(p)
+        val wheelPalette = remember(p) { playerColorPalette(p) }
+        LaunchedEffect(spinning, s.playerSlots.size, animationsOn) {
+            if (!spinning || !animationsOn) return@LaunchedEffect
+            val count = s.playerSlots.size.coerceAtLeast(1)
+            val sweep = 360f / count
+            var lastSegment = -1
+            snapshotFlow { wheelAngle.value }.collect { angle ->
+                val norm = (((-angle % 360f) + 360f) % 360f)
+                val seg = (norm / sweep).toInt().coerceIn(0, count - 1)
+                if (lastSegment != -1 && seg != lastSegment) {
+                    feedback?.tickSegment()
+                }
+                lastSegment = seg
+            }
+        }
         Surface(
             shape = expressiveCardShape(2),
             color = p.surface,
@@ -537,50 +590,70 @@ fun PartyMode(
                         textAlign = android.graphics.Paint.Align.CENTER
                     }
                 }
+                val wheelPlayers = s.playerSlots.toList()
                 Box(contentAlignment = Alignment.Center) {
-                    Canvas(
+                    Box(
                         Modifier
                             .size(230.dp)
                             .graphicsLayer { rotationZ = wheelAngle.value }
-                    ) {
-                        val count = s.playerSlots.size.coerceAtLeast(1)
-                        val sweep = 360f / count
-                        s.playerSlots.forEachIndexed { i, slot ->
-                            val spec = wheelPalette[slot.colorIndex.mod(wheelPalette.size)]
-                            drawArc(
-                                color = spec.fill,
-                                startAngle = -90f + i * sweep,
-                                sweepAngle = sweep,
-                                useCenter = true
-                            )
-                            drawArc(
-                                color = p.bg,
-                                startAngle = -90f + i * sweep,
-                                sweepAngle = sweep,
-                                useCenter = true,
-                                style = Stroke(width = 2.5.dp.toPx())
-                            )
-                            val midDeg = -90f + (i + 0.5f) * sweep
-                            val rad = Math.toRadians(midDeg.toDouble())
-                            val x = center.x + cos(rad).toFloat() * size.width * 0.31f
-                            val y = center.y + sin(rad).toFloat() * size.height * 0.31f
-                            drawIntoCanvas { canvas ->
-                                val ink = spec.onFill
-                                wheelPaint.color = android.graphics.Color.argb(
-                                    255,
-                                    (ink.red * 255).toInt(),
-                                    (ink.green * 255).toInt(),
-                                    (ink.blue * 255).toInt()
-                                )
-                                canvas.nativeCanvas.drawText(
-                                    slot.name.take(8),
-                                    x,
-                                    y + 4.dp.toPx(),
-                                    wheelPaint
-                                )
+                            .drawWithCache {
+                                val count = wheelPlayers.size.coerceAtLeast(1)
+                                val sweep = 360f / count
+                                val borderStroke = Stroke(width = 2.5.dp.toPx())
+                                val textYOffset = 4.dp.toPx()
+                                val textRadius = size.width * 0.31f
+                                val cX = size.width / 2f
+                                val cY = size.height / 2f
+                                val cachedSlices = wheelPlayers.mapIndexed { i, slot ->
+                                    val spec = wheelPalette[slot.colorIndex.mod(wheelPalette.size)]
+                                    val ink = spec.onFill
+                                    val midDeg = -90f + (i + 0.5f) * sweep
+                                    val rad = Math.toRadians(midDeg.toDouble())
+                                    Triple(
+                                        -90f + i * sweep,
+                                        spec.fill,
+                                        Pair(
+                                            Offset(
+                                                cX + cos(rad).toFloat() * textRadius,
+                                                cY + sin(rad).toFloat() * textRadius + textYOffset
+                                            ),
+                                            android.graphics.Color.argb(
+                                                255,
+                                                (ink.red * 255).toInt(),
+                                                (ink.green * 255).toInt(),
+                                                (ink.blue * 255).toInt()
+                                            ) to slot.name.take(8)
+                                        )
+                                    )
+                                }
+                                onDrawBehind {
+                                    cachedSlices.forEach { (startAngle, fill, labelMeta) ->
+                                        drawArc(
+                                            color = fill,
+                                            startAngle = startAngle,
+                                            sweepAngle = sweep,
+                                            useCenter = true
+                                        )
+                                        drawArc(
+                                            color = p.bg,
+                                            startAngle = startAngle,
+                                            sweepAngle = sweep,
+                                            useCenter = true,
+                                            style = borderStroke
+                                        )
+                                        drawIntoCanvas { canvas ->
+                                            wheelPaint.color = labelMeta.second.first
+                                            canvas.nativeCanvas.drawText(
+                                                labelMeta.second.second,
+                                                labelMeta.first.x,
+                                                labelMeta.first.y,
+                                                wheelPaint
+                                            )
+                                        }
+                                    }
+                                }
                             }
-                        }
-                    }
+                    )
                     Canvas(Modifier.size(48.dp)) {
                         drawCircle(color = p.surface, radius = 22.dp.toPx(), center = center)
                         drawCircle(color = p.outline, radius = 22.dp.toPx(), center = center, style = Stroke(width = 2.dp.toPx()))
@@ -609,24 +682,24 @@ fun PartyMode(
                     enabled = !spinning && s.playerSlots.isNotEmpty(),
                     animationsOn = animationsOn,
                     onClick = {
+                        val count = s.playerSlots.size.coerceAtLeast(1)
+                        val chosenIndex = partyRng.nextInt(count)
+                        val sweep = 360f / count
+                        val desiredMod = ((-((chosenIndex + 0.5f) * sweep)) % 360f + 360f) % 360f
+                        val curMod = ((wheelAngle.value % 360f) + 360f) % 360f
+                        val delta = ((desiredMod - curMod) + 360f) % 360f
+                        val extra = if (animationsOn) 1800f else 0f
+                        val target = wheelAngle.value + extra + delta
+
                         scope.launch {
                             spinning = true
                             activePrompt = null
                             player = -1
                             notice = ""
-                            feedback?.trigger(HapticEvent.SPIN)
-                            val count = s.playerSlots.size.coerceAtLeast(1)
-                            val chosenIndex = partyRng.nextInt(count)
-                            val sweep = 360f / count
-                            val desiredMod = ((-((chosenIndex + 0.5f) * sweep)) % 360f + 360f) % 360f
-                            val curMod = ((wheelAngle.value % 360f) + 360f) % 360f
-                            val delta = ((desiredMod - curMod) + 360f) % 360f
-                            val extra = if (animationsOn) 1440f else 0f
-                            val target = wheelAngle.value + extra + delta
                             if (animationsOn) {
                                 wheelAngle.animateTo(
                                     targetValue = target,
-                                    animationSpec = tween(durationMillis = 1500, easing = FastOutSlowInEasing)
+                                    animationSpec = tween(durationMillis = 3200, easing = FastOutSlowInEasing)
                                 )
                             } else {
                                 wheelAngle.snapTo(target)
@@ -802,7 +875,8 @@ fun PartyMode(
                 if (showDeckManager && prompts.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         prompts.take(30).forEach { prompt ->
-                            Surface(
+                            androidx.compose.runtime.key(prompt.dare, prompt.text) {
+                                Surface(
                                 shape = RoundedCornerShape(16.dp),
                                 color = p.surfaceHigh,
                                 border = BorderStroke(1.dp, p.outline.copy(alpha = 0.25f))
@@ -837,6 +911,7 @@ fun PartyMode(
                                         Text("Remove", color = p.textMuted)
                                     }
                                 }
+                            }
                             }
                         }
                     }

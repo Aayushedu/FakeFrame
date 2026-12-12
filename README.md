@@ -28,7 +28,18 @@ apksigner sign --ks path/to/release.jks --out app-release-signed.apk app/build/o
 ```
 
 - Debug APK output: `app/build/outputs/apk/debug/app-debug.apk`
-- Unsigned release APK output: `app/build/outputs/apk/release/app-release-unsigned.apk`
+- Signed release APK output: `app/build/outputs/apk/release/app-release.apk` (when `RELEASE_*` keys are configured in gitignored `local.properties` or env)
+
+## In-App Updates & Release Checklist
+
+Update checks use `UPDATE_MANIFEST_URL` in [`AppUpdater.kt`](app/src/main/java/com/fakeframes/game/AppUpdater.kt) pointing to `updates/latest.json` on GitHub (`raw.githubusercontent.com`). Never change `applicationId` (`com.fakeframes.game`) or switch signing keystores, or friends cannot install updates in place.
+
+1. Bump `versionCode` (integer) and `versionName` in `app/build.gradle.kts`.
+2. Build signed release APK: `./gradlew assembleRelease` (keep keystore and passwords outside Git in `local.properties` / environment variables).
+3. Compute hash: `sha256sum app/build/outputs/apk/release/app-release.apk`.
+4. Create a GitHub Release (tag `v<versionName>`) and attach `app-release.apk`.
+5. Update `updates/latest.json` (`versionCode`, `versionName`, `apkUrl`, `notes`, `mandatory`, `sha256`) and set your real `owner/repo` in `UPDATE_MANIFEST_URL`.
+6. Open an older installed build (with the same signing key) to confirm the update dialog appears and installs cleanly over the top.
 
 ## Gameplay & Features
 

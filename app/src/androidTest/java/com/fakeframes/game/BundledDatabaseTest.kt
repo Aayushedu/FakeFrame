@@ -109,6 +109,7 @@ class BundledDatabaseTest {
                 }
             }
 
+            repo.close()
             File(ctx.filesDir, testDbName).delete()
             File(ctx.filesDir, "$testDbName.meta").delete()
         }
@@ -116,15 +117,18 @@ class BundledDatabaseTest {
 
     @Test
     fun libraryScreen_displaysBundledOfflineDatabaseAndMalayalamRoundPlaysOffline() {
+        composeRule.onNodeWithContentDescription("Settings").performClick()
         composeRule.waitUntil(8_000) {
             composeRule.onAllNodesWithText("(681 total)", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Movie library", substring = true).performScrollTo().performClick()
+        composeRule.onNodeWithText("Open Movie library").performScrollTo().performClick()
         composeRule.onNodeWithText("669 offline Malayalam DB", substring = true).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("The Goat Life").performScrollTo().assertIsDisplayed()
         assertTrue(composeRule.onAllNodesWithText("Offline DB").fetchSemanticsNodes().isNotEmpty())
 
-        composeRule.onNodeWithContentDescription("Back to setup").performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription("Back to Settings").performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription("Back to Home").performScrollTo().performClick()
+        composeRule.onNodeWithText("Movie Impostor").performScrollTo().performClick()
         composeRule.waitUntil(8_000) {
             composeRule.onAllNodesWithText("Set the stage").fetchSemanticsNodes().isNotEmpty()
         }

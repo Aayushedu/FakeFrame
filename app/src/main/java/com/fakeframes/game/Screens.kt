@@ -53,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -60,8 +61,15 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -165,10 +173,10 @@ fun HomeScreen(
                         feedback?.trigger(HapticEvent.TAP)
                         s.navigateTo("settings")
                     }
-                    .semantics { contentDescription = "Choose theme" }
+                    .semantics { contentDescription = "Settings" }
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    ThemeContrastIcon(tint = p.text, modifier = Modifier.size(22.dp))
+                    SettingsGearIcon(tint = p.text, modifier = Modifier.size(22.dp))
                 }
             }
         }
@@ -425,14 +433,6 @@ fun HomeScreen(
             }
         }
 
-        // Compact Movie Library link (Bundled offline DB + Wikidata cache + starter)
-        ExpressiveSecondaryButton(
-            label = "Movie library · ${s.cached.size} cached (${s.totalKnownLibraryCount()} total)",
-            animationsOn = animationsOn,
-            onClick = { s.navigateTo("library") },
-            modifier = Modifier.fillMaxWidth()
-        )
-
         // TONIGHT'S SQUAD avatar row matching 01-home.png
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
@@ -448,16 +448,18 @@ fun HomeScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 s.playerSlots.forEachIndexed { idx, slot ->
-                    PlayerAvatar(
-                        player = slot,
-                        index = idx,
-                        size = 48.dp,
-                        modifier = Modifier
-                            .clickable {
-                                feedback?.trigger(HapticEvent.TAP)
-                                s.navigateTo("players")
-                            }
-                    )
+                    androidx.compose.runtime.key(slot.id) {
+                        PlayerAvatar(
+                            player = slot,
+                            index = idx,
+                            size = 48.dp,
+                            modifier = Modifier
+                                .clickable {
+                                    feedback?.trigger(HapticEvent.TAP)
+                                    s.navigateTo("players")
+                                }
+                        )
+                    }
                 }
                 Box(
                     contentAlignment = Alignment.Center,
@@ -492,7 +494,7 @@ fun HomeScreen(
 fun SquadEditorSection(s: GameState, animationsOn: Boolean) {
     val p = LocalFakeFramePalette.current
     val feedback = LocalFeedback.current
-    val palette = playerColorPalette(p)
+    val palette = remember(p) { playerColorPalette(p) }
     val validPlayers = s.hasValidPlayers()
 
     Text("PLAYERS (${s.playerSlots.size}/20)", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
@@ -847,7 +849,7 @@ fun SetupScreen(
             ExpressiveSecondaryButton(
                 label = "Wikidata movie library (${s.cached.size} cached)",
                 animationsOn = animationsOn,
-                onClick = { s.navigateTo("library") },
+                onClick = { s.openLibraryFrom("setup") },
                 modifier = Modifier.fillMaxWidth()
             )
         }
@@ -885,8 +887,8 @@ fun LibraryScreen(s: GameState, animationsOn: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         ScreenHeader(
             title = "Movie library",
-            backDescription = "Back to setup",
-            onBack = { s.navigateTo("setup") }
+            backDescription = if (s.libraryReturnScreen == "settings") "Back to Settings" else "Back to setup",
+            onBack = { s.navigateTo(s.libraryReturnScreen) }
         )
 
         Surface(
@@ -1000,7 +1002,8 @@ fun LibraryScreen(s: GameState, animationsOn: Boolean) {
 
         Text("AVAILABLE TITLES PREVIEW", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
         s.previewMovies.forEach { m ->
-            val eligibleCount = s.eligibleClues(m).size
+            androidx.compose.runtime.key(m.id) {
+                val eligibleCount = s.eligibleClues(m).size
             val yearLabel = m.year.ifBlank { "Year unknown" }
             val langLabel = supportedLanguages[m.language] ?: "Language unknown"
             val (badgeLabel, badgeBg, badgeInk) = when {
@@ -1052,6 +1055,7 @@ fun LibraryScreen(s: GameState, animationsOn: Boolean) {
                         )
                     }
                 }
+            }
             }
         }
     }
@@ -1375,13 +1379,56 @@ fun DiscussionScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             s.playerSlots.forEachIndexed { idx, slot ->
-                ScoreTile(
-                    player = slot,
-                    index = idx,
-                    score = s.scores[slot.id] ?: 0,
-                    pulse = idx in s.lastWinnerIndices,
-                    animationsOn = animationsOn
-                )
+                androidx.compose.runtime.key(slot.id) {
+                    ScoreTile(
+                        player = slot,
+                        index = idx,
+                        score = s.scores[slot.id] ?: 0,
+                        pulse = idx in s.lastWinnerIndices,
+                        animationsOn = animationsOn
+                    )
+                }
+            }
+        }
+
+        val starterPlayer = s.playerSlots.getOrNull(s.startingPlayerIndex)
+        if (starterPlayer != null) {
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = p.surface,
+                border = BorderStroke(1.5.dp, p.mint.copy(alpha = 0.55f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    PlayerAvatar(player = starterPlayer, index = s.startingPlayerIndex, size = 46.dp)
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Surface(shape = CircleShape, color = p.mint) {
+                            Text(
+                                text = "FIRST TO SPEAK",
+                                color = p.onMint,
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                            )
+                        }
+                        Text(
+                            text = "${starterPlayer.name} starts first",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = p.text,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text(
+                            text = "Non-impostor starter · Take turns clockwise.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = p.textMuted
+                        )
+                    }
+                }
             }
         }
 
@@ -1449,7 +1496,7 @@ fun VoteScreen(
     val p = LocalFakeFramePalette.current
     val feedback = LocalFeedback.current
     val activePlayer = s.playerSlots.getOrNull(s.index) ?: return
-    val palette = playerColorPalette(p)
+    val palette = remember(p) { playerColorPalette(p) }
 
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         ScreenHeader(
@@ -1722,14 +1769,16 @@ fun ResultScreen(s: GameState, animationsOn: Boolean) {
                 .sortedByDescending { (_, slot) -> s.scores[slot.id] ?: 0 }
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 ranked.forEachIndexed { rankIdx, (playerIdx, slot) ->
-                    StaggeredEntry(index = rankIdx, animationsOn = animationsOn) {
-                        RankedScoreRow(
-                            rank = rankIdx + 1,
-                            player = slot,
-                            playerIndex = playerIdx,
-                            score = s.scores[slot.id] ?: 0,
-                            animationsOn = animationsOn
-                        )
+                    androidx.compose.runtime.key(slot.id) {
+                        StaggeredEntry(index = rankIdx, animationsOn = animationsOn) {
+                            RankedScoreRow(
+                                rank = rankIdx + 1,
+                                player = slot,
+                                playerIndex = playerIdx,
+                                score = s.scores[slot.id] ?: 0,
+                                animationsOn = animationsOn
+                            )
+                        }
                     }
                 }
             }
@@ -1769,8 +1818,9 @@ fun ResultScreen(s: GameState, animationsOn: Boolean) {
     }
 }
 
-// ---------------------------- Themes & Settings ("Look and feel" 07-themes-and-settings.png) ----------------------------
+// ---------------------------- Unified Settings ("Settings") ----------------------------
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ThemesAndSettingsScreen(
     s: GameState,
@@ -1780,6 +1830,9 @@ fun ThemesAndSettingsScreen(
     soundEffectsPreference: Boolean,
     hapticsPreference: Boolean,
     animationsOn: Boolean,
+    updateState: UpdateUiState = UpdateUiState(),
+    onCheckForUpdates: () -> Unit = {},
+    onOpenLibrary: () -> Unit = { s.openLibraryFrom("settings") },
     onThemeChange: (String) -> Unit,
     onCustomHueChange: (Float) -> Unit,
     onAnimationsChange: (Boolean) -> Unit,
@@ -1794,40 +1847,83 @@ fun ThemesAndSettingsScreen(
 
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         ScreenHeader(
-            title = "Look and feel",
+            title = "Settings",
             backDescription = "Back to Home",
             onBack = onBack
         )
 
-        Text("THEME", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+        // Card 1: Appearance & Theme
+        Text("APPEARANCE", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
 
-        val gridThemes = listOf(
-            MidnightPartyPalette,
-            SunnySidePalette,
-            NeonArcadePalette,
-            RetroReelPalette
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            gridThemes.chunked(2).forEachIndexed { rIdx, rowItems ->
-                StaggeredEntry(index = rIdx, animationsOn = animationsOn) {
+        Surface(
+            shape = expressiveCardShape(0),
+            color = p.surface,
+            border = BorderStroke(1.dp, p.outline.copy(alpha = 0.22f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(p.surfaceHigh)
+                    ) {
+                        ThemeContrastIcon(tint = p.lemon, modifier = Modifier.size(18.dp))
+                    }
+                    Text(
+                        text = "Theme",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = p.text,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Surface(shape = CircleShape, color = p.surfaceHigh) {
+                        Text(
+                            text = if (themeMode == "system") "Device · ${p.label}" else p.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = p.lemon,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+
+                val gridThemes = remember {
+                    listOf(
+                        MidnightPartyPalette,
+                        SunnySidePalette,
+                        NeonArcadePalette,
+                        RetroReelPalette
+                    )
+                }
+                gridThemes.chunked(2).forEach { rowItems ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         rowItems.forEach { pal ->
-                            val selected = p.id == pal.id && themeMode != "custom_light" && themeMode != "custom_dark"
-                            ThemePreviewCard(
-                                palette = pal,
-                                selected = selected,
-                                animationsOn = animationsOn,
-                                onClick = { onThemeChange(pal.id) },
-                                modifier = Modifier.weight(1f)
-                            )
+                            androidx.compose.runtime.key(pal.id) {
+                                val selected = p.id == pal.id && themeMode != "custom_light" && themeMode != "custom_dark"
+                                ThemePreviewCard(
+                                    palette = pal,
+                                    selected = selected,
+                                    animationsOn = animationsOn,
+                                    onClick = { onThemeChange(pal.id) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
                         }
                     }
                 }
-            }
-            StaggeredEntry(index = 2, animationsOn = animationsOn) {
                 ThemePreviewCard(
                     palette = AmoledBlackPalette,
                     selected = themeMode == "amoled",
@@ -1835,103 +1931,301 @@ fun ThemesAndSettingsScreen(
                     onClick = { onThemeChange("amoled") },
                     modifier = Modifier.fillMaxWidth()
                 )
-            }
-        }
 
-        // Preserve system-follow + custom color wheel support cleanly without cluttering main grid
-        TextButton(onClick = { showCustomControls = !showCustomControls }) {
-            Text(
-                text = if (showCustomControls) "Hide Follow device & custom hue" else "Follow device & custom hue wheel",
-                color = p.lemon
-            )
-        }
+                TextButton(
+                    onClick = { showCustomControls = !showCustomControls },
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = if (showCustomControls) "Hide Follow device & custom hue" else "Follow device & custom hue wheel",
+                        color = p.lemon
+                    )
+                }
 
-        if (showCustomControls) {
-            Surface(
-                shape = RoundedCornerShape(24.dp),
-                color = p.surface,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ExpressiveChip(
-                            label = "Follow device",
-                            selected = themeMode == "system",
-                            selectedColor = p.lemon,
-                            selectedContentColor = p.onLemon,
-                            animationsOn = animationsOn,
-                            onClick = { onThemeChange("system") }
-                        )
-                        ExpressiveChip(
-                            label = "Custom light",
-                            selected = themeMode == "custom_light",
-                            selectedColor = p.lemon,
-                            selectedContentColor = p.onLemon,
-                            animationsOn = animationsOn,
-                            onClick = { onThemeChange("custom_light") }
-                        )
-                        ExpressiveChip(
-                            label = "Custom dark",
-                            selected = themeMode == "custom_dark",
-                            selectedColor = p.lemon,
-                            selectedContentColor = p.onLemon,
-                            animationsOn = animationsOn,
-                            onClick = { onThemeChange("custom_dark") }
-                        )
-                    }
-
-                    Text("Custom accent color", style = MaterialTheme.typography.titleSmall, color = p.text)
-                    HueWheel(
-                        hue = customHue,
-                        onChange = { newHue ->
-                            onCustomHueChange(newHue)
-                            if (themeMode != "custom_light" && themeMode != "custom_dark") {
-                                onThemeChange("custom_dark")
+                if (showCustomControls) {
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = p.surfaceHigh,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                ExpressiveChip(
+                                    label = "Follow device",
+                                    selected = themeMode == "system",
+                                    selectedColor = p.lemon,
+                                    selectedContentColor = p.onLemon,
+                                    animationsOn = animationsOn,
+                                    onClick = { onThemeChange("system") }
+                                )
+                                ExpressiveChip(
+                                    label = "Custom light",
+                                    selected = themeMode == "custom_light",
+                                    selectedColor = p.lemon,
+                                    selectedContentColor = p.onLemon,
+                                    animationsOn = animationsOn,
+                                    onClick = { onThemeChange("custom_light") }
+                                )
+                                ExpressiveChip(
+                                    label = "Custom dark",
+                                    selected = themeMode == "custom_dark",
+                                    selectedColor = p.lemon,
+                                    selectedContentColor = p.onLemon,
+                                    animationsOn = animationsOn,
+                                    onClick = { onThemeChange("custom_dark") }
+                                )
                             }
+
+                            Text("Custom accent color", style = MaterialTheme.typography.titleSmall, color = p.text)
+                            HueWheel(
+                                hue = customHue,
+                                onChange = { newHue ->
+                                    onCustomHueChange(newHue)
+                                    if (themeMode != "custom_light" && themeMode != "custom_dark") {
+                                        onThemeChange("custom_dark")
+                                    }
+                                }
+                            )
+                            Slider(
+                                value = customHue,
+                                onValueChange = { newHue ->
+                                    onCustomHueChange(newHue)
+                                    if (themeMode != "custom_light" && themeMode != "custom_dark") {
+                                        onThemeChange("custom_dark")
+                                    }
+                                },
+                                valueRange = 0f..359f,
+                                modifier = Modifier.semantics { contentDescription = "Custom color hue" }
+                            )
                         }
-                    )
-                    Slider(
-                        value = customHue,
-                        onValueChange = { newHue ->
-                            onCustomHueChange(newHue)
-                            if (themeMode != "custom_light" && themeMode != "custom_dark") {
-                                onThemeChange("custom_dark")
-                            }
-                        },
-                        valueRange = 0f..359f,
-                        modifier = Modifier.semantics { contentDescription = "Custom color hue" }
-                    )
+                    }
                 }
             }
         }
 
-        Text("EXPERIENCE", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+        // Card 2: Gameplay & Feedback
+        Text("GAMEPLAY & FEEDBACK", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
 
-        StaggeredEntry(index = 3, animationsOn = animationsOn) {
-            ExpressiveSwitchRow(
-                title = "Animations",
-                subtitle = "Respects your device's reduced motion setting",
-                checked = animationsPreference,
-                animationsOn = animationsOn,
-                onCheckedChange = onAnimationsChange
-            )
+        Surface(
+            shape = expressiveCardShape(1),
+            color = p.surface,
+            border = BorderStroke(1.dp, p.outline.copy(alpha = 0.22f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                SettingsSwitchRow(
+                    title = "Animations",
+                    subtitle = "Respects your device's reduced motion setting",
+                    checked = animationsPreference,
+                    animationsOn = animationsOn,
+                    onCheckedChange = onAnimationsChange
+                )
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp)
+                        .height(1.dp)
+                        .background(p.outline.copy(alpha = 0.16f))
+                )
+                SettingsSwitchRow(
+                    title = "Sound effects",
+                    subtitle = "Subtle audio feedback on spins and reveals",
+                    checked = soundEffectsPreference,
+                    animationsOn = animationsOn,
+                    onCheckedChange = onSoundEffectsChange
+                )
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp)
+                        .height(1.dp)
+                        .background(p.outline.copy(alpha = 0.16f))
+                )
+                SettingsSwitchRow(
+                    title = "Haptic buzz",
+                    subtitle = "Tactile taps, wheel ticks, and win pulse",
+                    checked = hapticsPreference,
+                    animationsOn = animationsOn,
+                    onCheckedChange = onHapticsChange
+                )
+            }
         }
-        StaggeredEntry(index = 4, animationsOn = animationsOn) {
-            ExpressiveSwitchRow(
-                title = "Sound effects",
-                subtitle = "Subtle audio feedback on spins and reveals",
-                checked = soundEffectsPreference,
-                animationsOn = animationsOn,
-                onCheckedChange = onSoundEffectsChange
-            )
+
+        // Card 3: App Updates
+        Text("APP UPDATES", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+
+        Surface(
+            shape = expressiveCardShape(2),
+            color = p.surface,
+            border = BorderStroke(1.dp, p.outline.copy(alpha = 0.22f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(p.surfaceHigh)
+                    ) {
+                        UpdateArrowIcon(tint = p.mint, modifier = Modifier.size(18.dp))
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Fake Frame Updates", style = MaterialTheme.typography.titleMedium, color = p.text)
+                        Text(
+                            text = "Version ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = p.textMuted
+                        )
+                    }
+                    Surface(shape = CircleShape, color = p.lemon) {
+                        Text(
+                            text = "v${BuildConfig.VERSION_NAME}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = p.onLemon,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+
+                if (updateState.settingsStatusText.isNotBlank()) {
+                    Text(
+                        text = updateState.settingsStatusText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = p.textMuted
+                    )
+                }
+
+                ExpressiveSecondaryButton(
+                    label = if (updateState.isChecking) "Checking for updates…" else "Check for updates",
+                    containerColor = p.surfaceHigh,
+                    contentColor = p.text,
+                    enabled = !updateState.isChecking,
+                    animationsOn = animationsOn,
+                    onClick = onCheckForUpdates,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
-        StaggeredEntry(index = 5, animationsOn = animationsOn) {
-            ExpressiveSwitchRow(
-                title = "Haptic buzz",
-                subtitle = "Tactile taps, buzzes, and win pulse",
-                checked = hapticsPreference,
-                animationsOn = animationsOn,
-                onCheckedChange = onHapticsChange
+
+        // Card 4: Movie Data & About (miscellaneous moved cleanly here)
+        Text("MOVIE DATA & ABOUT", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+
+        Surface(
+            shape = expressiveCardShape(3),
+            color = p.surface,
+            border = BorderStroke(1.dp, p.outline.copy(alpha = 0.22f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Offline movie library · ${s.cached.size} cached (${s.totalKnownLibraryCount()} total)",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = p.text
+                )
+                Text(
+                    text = "Manage Wikidata sync, cache recovery, and browse the ${s.bundledTotalCount} bundled offline Malayalam films + ${demoMovies.size} starter films.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = p.textMuted
+                )
+                ExpressiveSecondaryButton(
+                    label = "Open Movie library",
+                    containerColor = p.surfaceHigh,
+                    contentColor = p.text,
+                    animationsOn = animationsOn,
+                    onClick = onOpenLibrary,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(p.outline.copy(alpha = 0.16f))
+                )
+                Text(
+                    text = "Local pass-and-play · No ads, accounts, or tracking · Screenshots allowed · Data from non-commercial IMDb datasets & Wikidata (CC0 1.0).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = p.textMuted
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsSwitchRow(
+    title: String,
+    subtitle: String? = null,
+    checked: Boolean,
+    animationsOn: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    val p = LocalFakeFramePalette.current
+    val feedback = LocalFeedback.current
+    val trackColor = if (checked) p.mint else p.toggleOffTrack
+    val thumbOffset by animateDpAsState(
+        targetValue = if (checked) 24.dp else 4.dp,
+        animationSpec = if (animationsOn) MotionTokens.bouncySpring() else tween(0),
+        label = "settingsToggleThumb"
+    )
+    val thumbColor = if (checked) p.onMint else Color.White
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 62.dp)
+            .clickable(
+                role = Role.Switch,
+                onClickLabel = title
+            ) {
+                feedback?.trigger(HapticEvent.SELECT)
+                onCheckedChange(!checked)
+            }
+            .semantics {
+                contentDescription = title
+                stateDescription = if (checked) "On" else "Off"
+            }
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = p.text)
+            if (!subtitle.isNullOrBlank()) {
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = p.textMuted)
+            }
+        }
+        Box(
+            modifier = Modifier
+                .size(width = 52.dp, height = 30.dp)
+                .clip(CircleShape)
+                .background(trackColor),
+            contentAlignment = Alignment.CenterStart
+        ) {
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset(thumbOffset.roundToPx(), 0) }
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(thumbColor)
             )
         }
     }
@@ -1943,7 +2237,7 @@ private fun HueWheel(hue: Float, onChange: (Float) -> Unit) {
         ((Math.toDegrees(atan2((y - h / 2).toDouble(), (x - w / 2).toDouble())).toFloat() + 360f) % 360f)
 
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Canvas(
+        Box(
             Modifier
                 .size(168.dp)
                 .pointerInput(Unit) {
@@ -1955,13 +2249,19 @@ private fun HueWheel(hue: Float, onChange: (Float) -> Unit) {
                     }
                 }
                 .semantics { contentDescription = "Accent color wheel" }
-        ) {
-            for (i in 0 until 120) {
-                drawArc(Color.hsv(i * 3f, 0.82f, 0.95f), i * 3f, 3.6f, true)
-            }
-            drawCircle(Color.hsv(hue, 0.65f, 0.90f), radius = size.minDimension * 0.25f)
-            drawCircle(Color.White, radius = size.minDimension * 0.25f, style = Stroke(width = 3.dp.toPx()))
-        }
+                .drawWithCache {
+                    val sliceColors = List(120) { i -> Color.hsv(i * 3f, 0.82f, 0.95f) }
+                    val strokeSpec = Stroke(width = 3.dp.toPx())
+                    val centerRadius = size.minDimension * 0.25f
+                    onDrawBehind {
+                        sliceColors.forEachIndexed { i, col ->
+                            drawArc(col, i * 3f, 3.6f, true)
+                        }
+                        drawCircle(Color.hsv(hue, 0.65f, 0.90f), radius = centerRadius)
+                        drawCircle(Color.White, radius = centerRadius, style = strokeSpec)
+                    }
+                }
+        )
     }
 }
 

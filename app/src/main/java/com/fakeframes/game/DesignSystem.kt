@@ -7,11 +7,9 @@ import android.content.ContextWrapper
 import android.os.Build
 import android.provider.Settings
 import androidx.core.view.WindowCompat
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,7 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -443,6 +441,7 @@ fun avatarShapeForIndex(index: Int): Shape =
 fun avatarShapeNameForIndex(index: Int): String =
     if (index % 2 == 0) "Circle" else "Rounded square"
 
+@Immutable
 data class PlayerColorSpec(val name: String, val fill: Color) {
     val onFill: Color get() = bestInkFor(fill)
 }
@@ -479,16 +478,6 @@ fun areAnimationsAllowed(context: Context, userPrefersAnimations: Boolean): Bool
     return scale > 0f
 }
 
-@Composable
-private fun animatePaletteColor(target: Color, animationsOn: Boolean): Color {
-    val spec = if (animationsOn) {
-        tween<Color>(durationMillis = MotionTokens.DURATION_BASE, easing = MotionTokens.easeStandard)
-    } else {
-        tween<Color>(durationMillis = 0)
-    }
-    return animateColorAsState(targetValue = target, animationSpec = spec, label = "themeColor").value
-}
-
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun FakeFrameTheme(
@@ -498,88 +487,66 @@ fun FakeFrameTheme(
     content: @Composable () -> Unit
 ) {
     val systemDark = isSystemInDarkTheme()
-    val raw = resolvePalette(themeMode, customHue, systemDark)
+    val p = remember(themeMode, customHue, systemDark) {
+        resolvePalette(themeMode, customHue, systemDark)
+    }
 
-    val p = FakeFramePalette(
-        id = raw.id,
-        label = raw.label,
-        isDark = raw.isDark,
-        bg = animatePaletteColor(raw.bg, animationsOn),
-        surface = animatePaletteColor(raw.surface, animationsOn),
-        surfaceHigh = animatePaletteColor(raw.surfaceHigh, animationsOn),
-        surfaceHighest = animatePaletteColor(raw.surfaceHighest, animationsOn),
-        text = animatePaletteColor(raw.text, animationsOn),
-        textMuted = animatePaletteColor(raw.textMuted, animationsOn),
-        outline = animatePaletteColor(raw.outline, animationsOn),
-        toggleOffTrack = animatePaletteColor(raw.toggleOffTrack, animationsOn),
-        coral = animatePaletteColor(raw.coral, animationsOn),
-        onCoral = animatePaletteColor(raw.onCoral, animationsOn),
-        softCoral = animatePaletteColor(raw.softCoral, animationsOn),
-        lemon = animatePaletteColor(raw.lemon, animationsOn),
-        onLemon = animatePaletteColor(raw.onLemon, animationsOn),
-        mint = animatePaletteColor(raw.mint, animationsOn),
-        onMint = animatePaletteColor(raw.onMint, animationsOn),
-        sky = animatePaletteColor(raw.sky, animationsOn),
-        onSky = animatePaletteColor(raw.onSky, animationsOn),
-        pink = animatePaletteColor(raw.pink, animationsOn),
-        onPink = animatePaletteColor(raw.onPink, animationsOn),
-        softPink = animatePaletteColor(raw.softPink, animationsOn)
-    )
-
-    val colorScheme: ColorScheme = if (p.isDark) {
-        darkColorScheme(
-            primary = p.coral,
-            onPrimary = p.onCoral,
-            primaryContainer = p.surfaceHigh,
-            onPrimaryContainer = p.text,
-            secondary = p.lemon,
-            onSecondary = p.onLemon,
-            secondaryContainer = p.surfaceHighest,
-            onSecondaryContainer = p.text,
-            tertiary = p.mint,
-            onTertiary = p.onMint,
-            tertiaryContainer = p.surfaceHigh,
-            onTertiaryContainer = p.text,
-            background = p.bg,
-            onBackground = p.text,
-            surface = p.surface,
-            onSurface = p.text,
-            surfaceVariant = p.surfaceHigh,
-            onSurfaceVariant = p.textMuted,
-            outline = p.outline,
-            outlineVariant = p.toggleOffTrack,
-            error = p.pink,
-            onError = p.onPink,
-            errorContainer = p.surfaceHighest,
-            onErrorContainer = p.softPink
-        )
-    } else {
-        lightColorScheme(
-            primary = p.coral,
-            onPrimary = p.onCoral,
-            primaryContainer = p.surface,
-            onPrimaryContainer = p.text,
-            secondary = p.sky,
-            onSecondary = p.onSky,
-            secondaryContainer = p.surfaceHigh,
-            onSecondaryContainer = p.text,
-            tertiary = p.mint,
-            onTertiary = p.onMint,
-            tertiaryContainer = p.surfaceHighest,
-            onTertiaryContainer = p.text,
-            background = p.bg,
-            onBackground = p.text,
-            surface = p.surface,
-            onSurface = p.text,
-            surfaceVariant = p.surfaceHigh,
-            onSurfaceVariant = p.textMuted,
-            outline = p.outline,
-            outlineVariant = p.toggleOffTrack,
-            error = Color(0xFFB91C1C),
-            onError = Color.White,
-            errorContainer = Color(0xFFFEE2E2),
-            onErrorContainer = Color(0xFF7F1D1D)
-        )
+    val colorScheme: ColorScheme = remember(p) {
+        if (p.isDark) {
+            darkColorScheme(
+                primary = p.coral,
+                onPrimary = p.onCoral,
+                primaryContainer = p.surfaceHigh,
+                onPrimaryContainer = p.text,
+                secondary = p.lemon,
+                onSecondary = p.onLemon,
+                secondaryContainer = p.surfaceHighest,
+                onSecondaryContainer = p.text,
+                tertiary = p.mint,
+                onTertiary = p.onMint,
+                tertiaryContainer = p.surfaceHigh,
+                onTertiaryContainer = p.text,
+                background = p.bg,
+                onBackground = p.text,
+                surface = p.surface,
+                onSurface = p.text,
+                surfaceVariant = p.surfaceHigh,
+                onSurfaceVariant = p.textMuted,
+                outline = p.outline,
+                outlineVariant = p.toggleOffTrack,
+                error = p.pink,
+                onError = p.onPink,
+                errorContainer = p.surfaceHighest,
+                onErrorContainer = p.softPink
+            )
+        } else {
+            lightColorScheme(
+                primary = p.coral,
+                onPrimary = p.onCoral,
+                primaryContainer = p.surface,
+                onPrimaryContainer = p.text,
+                secondary = p.sky,
+                onSecondary = p.onSky,
+                secondaryContainer = p.surfaceHigh,
+                onSecondaryContainer = p.text,
+                tertiary = p.mint,
+                onTertiary = p.onMint,
+                tertiaryContainer = p.surfaceHighest,
+                onTertiaryContainer = p.text,
+                background = p.bg,
+                onBackground = p.text,
+                surface = p.surface,
+                onSurface = p.text,
+                surfaceVariant = p.surfaceHigh,
+                onSurfaceVariant = p.textMuted,
+                outline = p.outline,
+                outlineVariant = p.toggleOffTrack,
+                error = Color(0xFFB91C1C),
+                onError = Color.White,
+                errorContainer = Color(0xFFFEE2E2),
+                onErrorContainer = Color(0xFF7F1D1D)
+            )
+        }
     }
 
     val shapes = androidx.compose.runtime.remember {

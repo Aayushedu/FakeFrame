@@ -47,6 +47,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +58,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.platform.LocalDensity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -171,6 +175,80 @@ fun ThemeContrastIcon(tint: Color, modifier: Modifier = Modifier) {
             size = Size(r * 2f, r * 2f)
         )
     }
+}
+
+@Composable
+fun SettingsGearIcon(tint: Color, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.drawWithCache {
+            val w = size.width
+            val h = size.height
+            val cx = w / 2f
+            val cy = h / 2f
+            val minD = size.minDimension
+            val outerRing = minD * 0.29f
+            val strokeW = minD * 0.11f
+            val innerHole = minD * 0.12f
+            val teeth = List(8) { idx ->
+                val rad = Math.toRadians((idx * 45.0))
+                val r1 = minD * 0.33f
+                val r2 = minD * 0.43f
+                Offset(cx + cos(rad).toFloat() * r1, cy + sin(rad).toFloat() * r1) to
+                    Offset(cx + cos(rad).toFloat() * r2, cy + sin(rad).toFloat() * r2)
+            }
+            onDrawBehind {
+                teeth.forEach { (start, end) ->
+                    drawLine(
+                        color = tint,
+                        start = start,
+                        end = end,
+                        strokeWidth = strokeW * 1.05f,
+                        cap = StrokeCap.Round
+                    )
+                }
+                drawCircle(
+                    color = tint,
+                    radius = outerRing,
+                    center = Offset(cx, cy),
+                    style = Stroke(width = strokeW)
+                )
+                drawCircle(
+                    color = tint,
+                    radius = innerHole,
+                    center = Offset(cx, cy),
+                    style = Stroke(width = minD * 0.07f)
+                )
+            }
+        }
+    )
+}
+
+@Composable
+fun UpdateArrowIcon(tint: Color, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.drawWithCache {
+            val w = size.width
+            val h = size.height
+            val sw = size.minDimension * 0.095f
+            val arrow = Path().apply {
+                moveTo(w * 0.50f, h * 0.18f)
+                lineTo(w * 0.50f, h * 0.62f)
+                moveTo(w * 0.32f, h * 0.46f)
+                lineTo(w * 0.50f, h * 0.64f)
+                lineTo(w * 0.68f, h * 0.46f)
+            }
+            val tray = Path().apply {
+                moveTo(w * 0.22f, h * 0.68f)
+                lineTo(w * 0.22f, h * 0.80f)
+                lineTo(w * 0.78f, h * 0.80f)
+                lineTo(w * 0.78f, h * 0.68f)
+            }
+            onDrawBehind {
+                drawPath(arrow, tint, style = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawPath(tray, tint, style = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
+        }
+    )
 }
 
 @Composable
@@ -695,11 +773,7 @@ fun ExpressiveSwitchRow(
 ) {
     val p = LocalFakeFramePalette.current
     val feedback = LocalFeedback.current
-    val trackColor by animateColorAsState(
-        targetValue = if (checked) p.mint else p.toggleOffTrack,
-        animationSpec = if (animationsOn) tween(MotionTokens.DURATION_FAST, easing = MotionTokens.easeStandard) else tween(0),
-        label = "toggleTrack"
-    )
+    val trackColor = if (checked) p.mint else p.toggleOffTrack
     val thumbOffset by animateDpAsState(
         targetValue = if (checked) 24.dp else 4.dp,
         animationSpec = if (animationsOn) MotionTokens.bouncySpring() else tween(0),
@@ -767,16 +841,8 @@ fun ThemePreviewCard(
 ) {
     val active = LocalFakeFramePalette.current
     val feedback = LocalFeedback.current
-    val borderColor by animateColorAsState(
-        targetValue = if (selected) active.lemon else active.outline.copy(alpha = 0.25f),
-        animationSpec = if (animationsOn) tween(MotionTokens.DURATION_FAST, easing = MotionTokens.easeStandard) else tween(0),
-        label = "themeCardBorder"
-    )
-    val borderWidth by animateDpAsState(
-        targetValue = if (selected) 2.5.dp else 1.dp,
-        animationSpec = if (animationsOn) MotionTokens.bouncySpring() else tween(0),
-        label = "themeCardBorderW"
-    )
+    val borderColor = if (selected) active.lemon else active.outline.copy(alpha = 0.25f)
+    val borderWidth = if (selected) 2.5.dp else 1.dp
     Surface(
         onClick = {
             feedback?.trigger(HapticEvent.SELECT)
@@ -841,7 +907,18 @@ fun CountdownRing(
         secondsLeft <= 10 -> p.lemon
         else -> p.mint
     }
-    val pulseScale = if (secondsLeft in 1..5 && animationsOn) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var lifecycleStarted by remember(lifecycleOwner) {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, _ ->
+            lifecycleStarted = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val pulseScale = if (secondsLeft in 1..5 && animationsOn && lifecycleStarted) {
         val inf = rememberInfiniteTransition(label = "ringPulse")
         val value by inf.animateFloat(
             initialValue = 1f,
@@ -980,7 +1057,18 @@ fun WinnerBlobHero(
         animationSpec = MotionTokens.bouncySpring(),
         label = "blobPop"
     )
-    val ringRot = if (animationsOn) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var lifecycleStarted by remember(lifecycleOwner) {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, _ ->
+            lifecycleStarted = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    val ringRot = if (animationsOn && lifecycleStarted) {
         val inf = rememberInfiniteTransition(label = "ringRot")
         val angle by inf.animateFloat(
             initialValue = 0f,
@@ -1127,11 +1215,12 @@ fun FloatingPillBottomNav(
 ) {
     val p = LocalFakeFramePalette.current
     val feedback = LocalFeedback.current
-    val tabs = listOf(
-        "home" to "Home",
-        "players" to "Players",
-        "themes" to "Themes"
-    )
+    val tabs = remember {
+        listOf(
+            "home" to "Home",
+            "players" to "Players"
+        )
+    }
     Surface(
         shape = CircleShape,
         color = p.surface,
@@ -1150,16 +1239,8 @@ fun FloatingPillBottomNav(
         ) {
             tabs.forEach { (id, label) ->
                 val selected = activeTab == id
-                val pillBg by animateColorAsState(
-                    targetValue = if (selected) p.lemon else Color.Transparent,
-                    animationSpec = if (animationsOn) tween(MotionTokens.DURATION_FAST, easing = MotionTokens.easeStandard) else tween(0),
-                    label = "navPillBg"
-                )
-                val pillFg by animateColorAsState(
-                    targetValue = if (selected) p.onLemon else p.textMuted,
-                    animationSpec = if (animationsOn) tween(MotionTokens.DURATION_FAST, easing = MotionTokens.easeStandard) else tween(0),
-                    label = "navPillFg"
-                )
+                val pillBg = if (selected) p.lemon else Color.Transparent
+                val pillFg = if (selected) p.onLemon else p.textMuted
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier

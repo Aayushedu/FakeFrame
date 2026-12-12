@@ -142,6 +142,23 @@ class GameStateTest {
     }
 
     @Test
+    fun startingPlayer_isNeverAnImpostorAcrossSingleAndMultiImpostorRounds() {
+        val state = GameState()
+        state.setPlayersForTest(listOf("P1", "P2", "P3", "P4", "P5", "P6"))
+        state.impostorCount = 2
+        repeat(40) { roundIdx ->
+            state.gameMode = if (roundIdx % 2 == 0) "movie" else "word"
+            state.start()
+            assertTrue("Expected valid starter index", state.startingPlayerIndex in 0..5)
+            assertFalse(
+                "Starting player ${state.startingPlayerIndex} must never be in impostors ${state.impostors}",
+                state.startingPlayerIndex in state.impostors
+            )
+        }
+        assertEquals(-1, selectStartingPlayerIndex(playerCount = 3, impostorIndices = setOf(0, 1, 2)))
+    }
+
+    @Test
     fun vote_handlesMultipleImpostorsClearWinAndBoundaryTie() {
         val state = GameState()
         state.setPlayersForTest(listOf("P1", "P2", "P3", "P4", "P5"))

@@ -1,6 +1,9 @@
 package com.fakeframes.game
 
+import android.content.Context
+import android.content.SharedPreferences
 import android.os.Bundle
+import android.os.StrictMode
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -8,10 +11,10 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
@@ -33,71 +36,221 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+@Immutable
+data class AppearanceState(
+    val themeMode: String = "system",
+    val animationsPref: Boolean = true,
+    val soundEffectsPref: Boolean = true,
+    val hapticsPref: Boolean = true,
+    val customHue: Float = 184f
+)
+
+class AppearanceViewModel(
+    private val appContext: Context
+) : ViewModel() {
+
+    private val prefs: SharedPreferences by lazy {
+        appContext.getSharedPreferences("appearance", Context.MODE_PRIVATE)
+    }
+
+    private val _state = MutableStateFlow(AppearanceState())
+    val state: StateFlow<AppearanceState> = _state.asStateFlow()
+
+    @Volatile
+    private var dirtyByUser = false
+
+    init {
+        viewModelScope.launch {
+            val loaded = withContext(Dispatchers.IO) {
+                AppearanceState(
+                    themeMode = prefs.getString("theme", "system") ?: "system",
+                    animationsPref = prefs.getBoolean("animations", true),
+                    soundEffectsPref = prefs.getBoolean("sound_effects", true),
+                    hapticsPref = prefs.getBoolean("haptics", true),
+                    customHue = prefs.getFloat("hue", 184f)
+                )
+            }
+            if (!dirtyByUser) {
+                _state.value = loaded
+            }
+        }
+    }
+
+    fun setTheme(mode: String) {
+        dirtyByUser = true
+        _state.value = _state.value.copy(themeMode = mode)
+        viewModelScope.launch(Dispatchers.IO) {
+            prefs.edit().putString("theme", mode).apply()
+        }
+    }
+
+    fun setAnimations(enabled: Boolean) {
+        dirtyByUser = true
+        _state.value = _state.value.copy(animationsPref = enabled)
+        viewModelScope.launch(Dispatchers.IO) {
+            prefs.edit().putBoolean("animations", enabled).apply()
+        }
+    }
+
+    fun setSoundEffects(enabled: Boolean) {
+        dirtyByUser = true
+        _state.value = _state.value.copy(soundEffectsPref = enabled)
+        viewModelScope.launch(Dispatchers.IO) {
+            prefs.edit().putBoolean("sound_effects", enabled).apply()
+        }
+    }
+
+    fun setHaptics(enabled: Boolean) {
+        dirtyByUser = true
+        _state.value = _state.value.copy(hapticsPref = enabled)
+        viewModelScope.launch(Dispatchers.IO) {
+            prefs.edit().putBoolean("haptics", enabled).apply()
+        }
+    }
+
+    fun setHue(hue: Float) {
+        dirtyByUser = true
+        _state.value = _state.value.copy(customHue = hue)
+        viewModelScope.launch(Dispatchers.IO) {
+            prefs.edit().putFloat("hue", hue).apply()
+        }
+    }
+
+    companion object {
+        fun factory(context: Context): ViewModelProvider.Factory =
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                    AppearanceViewModel(context.applicationContext) as T
+            }
+    }
+}
+
+class AppUpdateViewModel(appContext: Context) : ViewModel() {
+    val controller = AppUpdateController(appContext.applicationContext, viewModelScope)
+
+    companion object {
+        fun factory(context: Context): ViewModelProvider.Factory =
+            object : ViewModelProvider.Factory {
+                @Suppress("UNCHECKED_CAST")
+                override fun <T : ViewModel> create(modelClass: Class<T>): T =
+                    AppUpdateViewModel(context.applicationContext) as T
+            }
+    }
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (BuildConfig.DEBUG) {
+            StrictMode.setThreadPolicy(
+                StrictMode.ThreadPolicy.Builder()
+                    .detectAll()
+                    .penaltyLog()
+                    .build()
+            )
+            StrictMode.setVmPolicy(
+                StrictMode.VmPolicy.Builder()
+                    .detectActivityLeaks()
+                    .detectLeakedClosableObjects()
+                    .penaltyLog()
+                    .build()
+            )
+        }
         enableEdgeToEdge()
         // Screenshots remain explicitly allowed in Fake Frame (no FLAG_SECURE).
         setContent {
-            val prefs = remember { getSharedPreferences("appearance", MODE_PRIVATE) }
-            var themeMode by remember { mutableStateOf(prefs.getString("theme", "system") ?: "system") }
-            var animationsPref by remember { mutableStateOf(prefs.getBoolean("animations", true)) }
-            var soundEffectsPref by remember { mutableStateOf(prefs.getBoolean("sound_effects", true)) }
-            var hapticsPref by remember { mutableStateOf(prefs.getBoolean("haptics", true)) }
-            var customHue by remember { mutableFloatStateOf(prefs.getFloat("hue", 184f)) }
-
             val ctx = LocalContext.current
-            val effectiveAnimationsOn = areAnimationsAllowed(ctx, animationsPref)
+            val appCtx = remember(ctx) { ctx.applicationContext }
+            val appearanceVm: AppearanceViewModel = viewModel(
+                factory = remember(appCtx) { AppearanceViewModel.factory(appCtx) }
+            )
+            val appearance by appearanceVm.state.collectAsStateWithLifecycle()
+
+            val updateVm: AppUpdateViewModel = viewModel(
+                factory = remember(appCtx) { AppUpdateViewModel.factory(appCtx) }
+            )
+            val updateUiState by updateVm.controller.uiState.collectAsStateWithLifecycle()
+
+            val gameFactory = remember(appCtx) {
+                GameState.factory(MovieRepository(appCtx), appCtx)
+            }
+            val state: GameState = viewModel(factory = gameFactory)
+
+            val effectiveAnimationsOn = remember(ctx, appearance.animationsPref) {
+                areAnimationsAllowed(ctx, appearance.animationsPref)
+            }
+
+            // Launch check after first rendered frame on Dispatchers.IO
+            LaunchedEffect(updateVm) {
+                withFrameNanos { }
+                updateVm.controller.checkOnLaunchOnce()
+            }
+
+            val lifecycleOwner = LocalLifecycleOwner.current
+            DisposableEffect(lifecycleOwner, updateVm) {
+                val obs = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_RESUME) {
+                        updateVm.controller.retryInstallAfterResume()
+                    }
+                }
+                lifecycleOwner.lifecycle.addObserver(obs)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+            }
 
             FakeFrameTheme(
-                themeMode = themeMode,
-                customHue = customHue,
+                themeMode = appearance.themeMode,
+                customHue = appearance.customHue,
                 animationsOn = effectiveAnimationsOn
             ) {
-                val factory = remember(ctx) {
-                    GameState.factory(MovieRepository(ctx.applicationContext), ctx.applicationContext)
-                }
-                val state: GameState = viewModel(factory = factory)
                 Game(
                     s = state,
-                    themeMode = themeMode,
-                    onThemeChange = {
-                        themeMode = it
-                        prefs.edit().putString("theme", it).apply()
-                    },
+                    themeMode = appearance.themeMode,
+                    onThemeChange = appearanceVm::setTheme,
                     animationsOn = effectiveAnimationsOn,
-                    animationsPreference = animationsPref,
-                    onAnimationsChange = {
-                        animationsPref = it
-                        prefs.edit().putBoolean("animations", it).apply()
-                    },
-                    soundEffectsPreference = soundEffectsPref,
-                    onSoundEffectsChange = {
-                        soundEffectsPref = it
-                        prefs.edit().putBoolean("sound_effects", it).apply()
-                    },
-                    hapticsPreference = hapticsPref,
-                    onHapticsChange = {
-                        hapticsPref = it
-                        prefs.edit().putBoolean("haptics", it).apply()
-                    },
-                    hue = customHue,
-                    onHueChange = {
-                        customHue = it
-                        prefs.edit().putFloat("hue", it).apply()
-                    }
+                    animationsPreference = appearance.animationsPref,
+                    onAnimationsChange = appearanceVm::setAnimations,
+                    soundEffectsPreference = appearance.soundEffectsPref,
+                    onSoundEffectsChange = appearanceVm::setSoundEffects,
+                    hapticsPreference = appearance.hapticsPref,
+                    onHapticsChange = appearanceVm::setHaptics,
+                    hue = appearance.customHue,
+                    onHueChange = appearanceVm::setHue,
+                    updateState = updateUiState,
+                    onCheckForUpdates = updateVm.controller::checkManually,
+                    onUpdateNow = updateVm.controller::startDownload,
+                    onUpdateLater = updateVm.controller::dismissLater,
+                    onCancelUpdateDownload = updateVm.controller::cancelDownload,
+                    onOpenInstallPermission = { updateVm.controller.onPermissionSettingsRequested(ctx) },
+                    onRetryUpdateInstall = updateVm.controller::installDownloadedApkAgain,
+                    onDismissUpdateError = updateVm.controller::dismissErrorOrReset
                 )
             }
         }
@@ -117,7 +270,15 @@ fun Game(
     hapticsPreference: Boolean = true,
     onHapticsChange: (Boolean) -> Unit = {},
     hue: Float = 184f,
-    onHueChange: (Float) -> Unit = {}
+    onHueChange: (Float) -> Unit = {},
+    updateState: UpdateUiState = UpdateUiState(),
+    onCheckForUpdates: () -> Unit = {},
+    onUpdateNow: () -> Unit = {},
+    onUpdateLater: () -> Unit = {},
+    onCancelUpdateDownload: () -> Unit = {},
+    onOpenInstallPermission: () -> Unit = {},
+    onRetryUpdateInstall: () -> Unit = {},
+    onDismissUpdateError: () -> Unit = {}
 ) {
     val p = LocalFakeFramePalette.current
     val feedback = rememberFeedbackService(
@@ -139,7 +300,8 @@ fun Game(
 
     BackHandler(enabled = s.screen != "home") {
         val backTarget = when (s.screen) {
-            "setup", "library", "players", "settings", "party_hub" -> "home"
+            "setup", "players", "settings", "party_hub" -> "home"
+            "library" -> s.libraryReturnScreen
             "charades", "forehead", "forbidden", "likely", "categories" -> "party_hub"
             "party" -> "setup"
             "result" -> "setup"
@@ -162,7 +324,7 @@ fun Game(
                 contentAlignment = Alignment.TopCenter
             ) {
                 val horizontalPad = if (maxWidth < 380.dp) 16.dp else 20.dp
-                val showBottomNav = s.screen in listOf("home", "players", "settings")
+                val showBottomNav = s.screen == "home" || s.screen == "players"
 
                 Column(
                     modifier = Modifier
@@ -177,17 +339,17 @@ fun Game(
                         AnimatedContent(
                             targetState = s.screen,
                             transitionSpec = {
-                                val transform = if (!animationsOn) {
+                                if (!animationsOn) {
                                     EnterTransition.None togetherWith ExitTransition.None
                                 } else {
                                     val isBack = targetState == "home" ||
                                         (initialState in listOf("reveal", "discussion", "vote", "result") && targetState == "setup")
-                                    val shift = if (isBack) -16 else 16
-                                    (fadeIn(tween(200, easing = MotionTokens.easeStandard)) +
-                                        slideInVertically(tween(200, easing = MotionTokens.easeStandard)) { shift }) togetherWith
-                                        fadeOut(tween(110, easing = MotionTokens.easeStandard))
+                                    val shift = if (isBack) -18 else 18
+                                    (fadeIn(tween(180, easing = MotionTokens.easeStandard)) +
+                                        slideInVertically(tween(180, easing = MotionTokens.easeStandard)) { shift } +
+                                        scaleIn(tween(180, easing = MotionTokens.easeStandard), initialScale = 0.97f)) togetherWith
+                                        fadeOut(tween(100, easing = MotionTokens.easeStandard))
                                 }
-                                transform using SizeTransform(clip = false)
                             },
                             label = "screenStage"
                         ) { targetScreen ->
@@ -260,6 +422,9 @@ fun Game(
                                         soundEffectsPreference = soundEffectsPreference,
                                         hapticsPreference = hapticsPreference,
                                         animationsOn = animationsOn,
+                                        updateState = updateState,
+                                        onCheckForUpdates = onCheckForUpdates,
+                                        onOpenLibrary = { s.openLibraryFrom("settings") },
                                         onThemeChange = onThemeChange,
                                         onCustomHueChange = onHueChange,
                                         onAnimationsChange = onAnimationsChange,
@@ -309,7 +474,6 @@ fun Game(
                                     when (tab) {
                                         "home" -> s.navigateTo("home")
                                         "players" -> s.navigateTo("players")
-                                        "themes" -> s.navigateTo("settings")
                                     }
                                 }
                             )
@@ -318,6 +482,20 @@ fun Game(
                 }
             }
         }
+    }
+
+    if (updateState.phase != UpdateDialogPhase.HIDDEN && updateState.manifest != null) {
+        AppUpdateDialog(
+            updateState = updateState,
+            animationsOn = animationsOn,
+            onUpdateNow = onUpdateNow,
+            onLater = onUpdateLater,
+            onCancelDownload = onCancelUpdateDownload,
+            onOpenInstallPermission = onOpenInstallPermission,
+            onRetryInstall = onRetryUpdateInstall,
+            onRetryDownload = onUpdateNow,
+            onDismissError = onDismissUpdateError
+        )
     }
 
     if (pendingNavigation != null) {
@@ -350,9 +528,9 @@ fun Game(
         val mode = helpMode!!
         val (title, body) = when (mode) {
             "movie" -> "How to play · Movie Impostor" to
-                "Choose 3–20 players and movie filters. Everyone passes the phone and checks their private card: crew players see the movie title, release year, cast, director, and genres; impostors see only the movie's genre and main actor. Discuss without naming the film, then vote privately. Winning team players earn +1 point each; ties earn 0 points."
+                "Choose 3–20 players and movie filters. Everyone passes the phone and checks their private card: crew players see the movie title, release year, cast, director, and genres; impostors see only the movie's genre and main actor. A non-impostor starts discussion, then vote privately. Winning team players earn +1 point each; ties earn 0 points."
             "word" -> "How to play · Word Impostor" to
-                "Completely offline bluffing! Most players see the secret word while impostors get either the broad word category or no hint at all. Take turns giving clues without saying the word, then vote privately."
+                "Completely offline bluffing! Most players see the secret word while impostors get either the broad word category or no hint at all. A non-impostor starts giving clues without saying the word, then vote privately."
             "charades" -> "How to play · Movie Charades" to
                 "One player secretly reveals a movie title without showing the screen, then acts it out silently while teammates guess. Tap Correct (+1 pt) or Skip to advance. Timers pause cleanly if you step away."
             "forehead" -> "How to play · Forehead Guess" to

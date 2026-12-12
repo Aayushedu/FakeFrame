@@ -28,6 +28,13 @@ CP_ORDER = [
     ("CP15", "Implement Forbidden Words offline deck, rules, and gameplay screen"),
     ("CP16", "Implement Most Likely To and Categories Countdown screens and scoring"),
     ("CP17", "Verify unit tests, lint, 3-AVD instrumented tests, and final APK/source delivery"),
+    ("CP18", "Backup, release keystore, and design/plan checkpoints for Settings, Starter, Updater & Performance"),
+    ("CP19", "Configure release signing, R8 shrinking, Baseline Profile, FileProvider & manifest"),
+    ("CP20", "Implement guaranteed non-impostor starter logic and in-app updater repository via TDD"),
+    ("CP21", "Build modern single-entry Settings hub, Starter UI card, and Expressive update dialog"),
+    ("CP22", "Optimize Compose theme switching, Spin wheel, lazy keys, startup IO, and StrictMode"),
+    ("CP23", "Verify unit tests, release/debug builds, StrictMode, and 3-AVD UI regression suite"),
+    ("CP24", "Package signed release/debug APKs, clean source ZIP, and final verification report"),
 ]
 
 

@@ -1,0 +1,8 @@
+{
+  "versionCode": 3,
+  "versionName": "2.1.0",
+  "apkUrl": "https://github.com/<user>/<repo>/releases/download/v2.1.0/FakeFrame-release.apk",
+  "notes": "Non-impostor starter spotlight, unified Settings hub, in-app updates, and smoother performance.",
+  "mandatory": false,
+  "sha256": "<sha256-of-signed-release-apk>"
+}

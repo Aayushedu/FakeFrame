@@ -3,6 +3,7 @@ package com.fakeframes.game
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.util.AtomicFile
+import androidx.compose.runtime.Immutable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -19,6 +20,7 @@ import java.util.Locale
 const val WIKIDATA_API_URL = "https://www.wikidata.org/w/api.php"
 const val BUNDLED_MOVIE_ID_THRESHOLD = -100_000_000
 
+@Immutable
 data class Movie(
     val id: Int,
     val title: String,
@@ -133,6 +135,7 @@ interface BundledMovieStore {
         releaseDecade: Int,
         inMemoryMovies: List<Movie>
     ): List<String> = emptyList()
+    fun close() {}
 }
 
 object EmptyBundledMovieStore : BundledMovieStore {
@@ -549,6 +552,13 @@ class SqliteBundledMovieStore(
         }
         return out.values.toList()
     }
+
+    override fun close() {
+        synchronized(lock) {
+            runCatching { openedDb?.close() }
+            openedDb = null
+        }
+    }
 }
 
 fun sanitizePromptName(raw: String?): String? {
@@ -659,10 +669,10 @@ interface CacheStore {
     fun clear()
 }
 
-class AtomicFileCacheStore(context: Context) : CacheStore {
+class AtomicFileCacheStore(private val context: Context) : CacheStore {
     // Preserves legacy "wikidata-genres.json" filename so upgrades keep cached Wikidata films.
-    private val cacheFile = File(context.filesDir, "wikidata-genres.json")
-    private val cache = AtomicFile(cacheFile)
+    private val cacheFile by lazy { File(context.filesDir, "wikidata-genres.json") }
+    private val cache by lazy { AtomicFile(cacheFile) }
 
     override fun readText(): String? {
         if (!cacheFile.exists() && !File(cacheFile.path + ".bak").exists()) return null
@@ -811,6 +821,10 @@ class MovieRepository(
         }
         bundled.forEach(::addClean)
         collected.values.toList()
+    }
+
+    fun close() {
+        runCatching { bundledStore.close() }
     }
 
     suspend fun load(): List<Movie> = withContext(Dispatchers.IO) {

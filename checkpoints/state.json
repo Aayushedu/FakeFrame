@@ -1,10 +1,10 @@
 {
   "project": "Fake Frame — Offline Malayalam Movie Database Upgrade",
-  "updated_at": "2026-12-12T12:07:56Z",
+  "updated_at": "2026-12-12T13:17:15Z",
   "paused": false,
   "git": {
     "branch": "main",
-    "commit": "1412ed3",
+    "commit": "d8ffb2c",
     "dirty": true
   },
   "checkpoints": {
@@ -387,6 +387,174 @@
       ],
       "errors": [],
       "next_action": "Delivered and verified all 8 party game modes."
+    },
+    "CP18": {
+      "id": "CP18",
+      "title": "Backup, release keystore, and design/plan checkpoints for Settings, Starter, Updater & Performance",
+      "status": "completed",
+      "updated_at": "2026-12-12T12:35:52Z",
+      "completed_work": [
+        "Created Git tag pre-settings-update-opt at d8ffb2c and backup ZIP FakeFrame_backup_pre_v2_1.zip",
+        "Generated local release keystore outside repo/ZIP with gitignored local.properties",
+        "Extended tools/checkpoint_manager.py with CP18-CP24 and authored spec + plan docs"
+      ],
+      "remaining_work": [],
+      "artifacts": [
+        "../FakeFrame_backup_pre_v2_1.zip",
+        "docs/superpowers/specs/2026-12-12-settings-starter-updater-perf-design.md",
+        "docs/superpowers/plans/2026-12-12-settings-starter-updater-perf.md"
+      ],
+      "validation": [
+        "git tag pre-settings-update-opt verified; local.properties ignored by git"
+      ],
+      "errors": [],
+      "next_action": ""
+    },
+    "CP19": {
+      "id": "CP19",
+      "title": "Configure release signing, R8 shrinking, Baseline Profile, FileProvider & manifest",
+      "status": "completed",
+      "updated_at": "2026-12-12T12:38:21Z",
+      "completed_work": [
+        "Configured conditional release signing reading local.properties/env without committing secrets",
+        "Enabled R8 isMinifyEnabled=true, isShrinkResources=true, isDebuggable=false, versionCode=3 (2.1.0), and buildConfig=true",
+        "Added app/proguard-rules.pro, app/src/main/baseline-prof.txt, and androidx.profileinstaller:profileinstaller:1.4.0",
+        "Added REQUEST_INSTALL_PACKAGES, FileProvider, and res/xml/file_paths.xml"
+      ],
+      "remaining_work": [
+        "Verify R8 release build + Baseline Profile + FileProvider + apksigner"
+      ],
+      "artifacts": [
+        "app/build.gradle.kts",
+        "app/proguard-rules.pro",
+        "app/src/main/baseline-prof.txt",
+        "app/src/main/AndroidManifest.xml",
+        "app/src/main/res/xml/file_paths.xml",
+        "app/build/outputs/apk/release/app-release.apk"
+      ],
+      "validation": [
+        "assembleDebug + assembleRelease + lintVitalRelease passed",
+        "apksigner verified v1+v2 signed app-release.apk"
+      ],
+      "errors": [],
+      "next_action": "Confirm Gradle build task-2219 finishes cleanly and move to CP20 TDD"
+    },
+    "CP20": {
+      "id": "CP20",
+      "title": "Implement guaranteed non-impostor starter logic and in-app updater repository via TDD",
+      "status": "completed",
+      "updated_at": "2026-12-12T12:41:21Z",
+      "completed_work": [
+        "Added selectStartingPlayerIndex and GameState.startingPlayerIndex ensuring non-impostor starts Movie and Word rounds",
+        "Implemented AppUpdater.kt (UPDATE_MANIFEST_URL, HTTPS GitHub host allowlist across redirects, SHA-256 verification, 5s timeout, SharedPreferences skip persistence, FileProvider install)",
+        "Added updates/latest.json template and Release Checklist in README.md"
+      ],
+      "remaining_work": [],
+      "artifacts": [
+        "app/src/main/java/com/fakeframes/game/GameState.kt",
+        "app/src/main/java/com/fakeframes/game/AppUpdater.kt",
+        "app/src/test/java/com/fakeframes/game/AppUpdaterTest.kt",
+        "updates/latest.json",
+        "README.md"
+      ],
+      "validation": [
+        "testDebugUnitTest passed (GameStateTest 12, MovieRepositoryTest 4, PartyModeTest 2, PartyPackEngineTest 9, AppUpdaterTest 5 = 32/32)"
+      ],
+      "errors": [],
+      "next_action": "Write failing unit tests in GameStateTest and AppUpdaterTest, then implement"
+    },
+    "CP21": {
+      "id": "CP21",
+      "title": "Build modern single-entry Settings hub, Starter UI card, and Expressive update dialog",
+      "status": "completed",
+      "updated_at": "2026-12-12T12:48:03Z",
+      "completed_work": [
+        "Added SettingsGearIcon & UpdateArrowIcon vectors in Components.kt",
+        "Consolidated Navigation: single Settings gear on HomeScreen, removed duplicate Themes bottom tab & PartyPackHub icon, moved Movie library shortcut into Settings + contextual Setup",
+        "Redesigned SettingsScreen with grouped Appearance, Gameplay & Feedback, App Updates, and Movie Data & About cards",
+        "Added FIRST TO SPEAK non-impostor starter card on DiscussionScreen and Expressive AppUpdateDialog in UpdateDialog.kt"
+      ],
+      "remaining_work": [],
+      "artifacts": [
+        "app/src/main/java/com/fakeframes/game/Components.kt",
+        "app/src/main/java/com/fakeframes/game/UpdateDialog.kt",
+        "app/src/main/java/com/fakeframes/game/Screens.kt",
+        "app/src/main/java/com/fakeframes/game/PartyPackScreens.kt",
+        "app/src/main/java/com/fakeframes/game/MainActivity.kt"
+      ],
+      "validation": [],
+      "errors": [],
+      "next_action": "Add SettingsGearIcon, 2-tab nav, grouped SettingsScreen, Starter card on DiscussionScreen, and AppUpdateDialog"
+    },
+    "CP22": {
+      "id": "CP22",
+      "title": "Optimize Compose theme switching, Spin wheel, lazy keys, startup IO, and StrictMode",
+      "status": "completed",
+      "updated_at": "2026-12-12T12:48:04Z",
+      "completed_work": [
+        "Removed 19 animatePaletteColor loops in DesignSystem.kt for instant palette switch",
+        "Moved HueWheel arcs & PartyMode spin wheel geometry/colors/trig into drawWithCache and added snapshotFlow >=40ms wheel slice haptic ticks",
+        "Added lifecycle-paused infinite animations, @Immutable models, list item keys, off-main-thread IO prefs reads/writes, and debug StrictMode logging"
+      ],
+      "remaining_work": [],
+      "artifacts": [
+        "app/src/main/java/com/fakeframes/game/DesignSystem.kt",
+        "app/src/main/java/com/fakeframes/game/PartyMode.kt",
+        "app/src/main/java/com/fakeframes/game/FeedbackServices.kt",
+        "app/src/main/java/com/fakeframes/game/Movies.kt",
+        "app/src/main/java/com/fakeframes/game/PartyPackEngine.kt"
+      ],
+      "validation": [
+        "compileDebugKotlin, compileReleaseKotlin, testDebugUnitTest (32/32), assembleDebug, R8 assembleRelease, lintVitalRelease all passed"
+      ],
+      "errors": [],
+      "next_action": ""
+    },
+    "CP23": {
+      "id": "CP23",
+      "title": "Verify unit tests, release/debug builds, StrictMode, and 3-AVD UI regression suite",
+      "status": "completed",
+      "updated_at": "2026-12-12T13:17:15Z",
+      "completed_work": [
+        "Updated ThemeUiTest, BundledDatabaseTest, FakeFramesUiTest, WordModeUiTest and added UpdateAndStarterUiTest",
+        "Passed 32/32 JVM unit tests, 0 lintDebug errors, lintVitalRelease, and 22/22 connectedDebugAndroidTest on FakeFrames_Test",
+        "Verified 0 com.fakeframes.game StrictMode violations and signed release APK offline across Phone, SmallPhone, and Tablet layouts"
+      ],
+      "remaining_work": [],
+      "artifacts": [],
+      "validation": [
+        "32/32 JVM unit tests PASS",
+        "22/22 connectedDebugAndroidTest PASS",
+        "0 lintDebug errors",
+        "0 com.fakeframes.game StrictMode violations",
+        "Release APK cold launch + offline Airplane mode + SmallPhone/Tablet screenshots verified"
+      ],
+      "errors": [],
+      "next_action": "Update and run UI tests across form factors + inspect StrictMode & release APK"
+    },
+    "CP24": {
+      "id": "CP24",
+      "title": "Package signed release/debug APKs, clean source ZIP, and final verification report",
+      "status": "completed",
+      "updated_at": "2026-12-12T13:17:15Z",
+      "completed_work": [
+        "Verified apksigner v1+v2 certs on FakeFrame-debug.apk and FakeFrame-release.apk",
+        "Updated CHECKPOINTS.md, README.md, and packaged portable FakeFrame-Android-Source.zip without signing secrets or machine paths"
+      ],
+      "remaining_work": [],
+      "artifacts": [
+        "../FakeFrame-debug.apk",
+        "../FakeFrame-release.apk",
+        "../FakeFrame-Android-Source.zip",
+        "updates/latest.json",
+        "CHECKPOINTS.md"
+      ],
+      "validation": [
+        "apksigner verified on both debug and release APKs",
+        "ZIP integrity testzip() passed with zero leaks"
+      ],
+      "errors": [],
+      "next_action": "All checkpoints CP00-CP24 completed cleanly."
     }
   },
   "metrics": {
@@ -517,6 +685,63 @@
         "checkpoints/PROGRESS.md",
         "checkpoints/state.json"
       ]
+    },
+    {
+      "time": "2026-12-12T12:35:52Z",
+      "cp": "CP18",
+      "summary": "CP18 baseline backup, local release keystore, and v2.1 design/plan created",
+      "files": [
+        "tools/checkpoint_manager.py"
+      ]
+    },
+    {
+      "time": "2026-12-12T12:38:21Z",
+      "cp": "CP19",
+      "summary": "CP19 release signing, R8 shrinking, Baseline Profile, FileProvider & manifest verified",
+      "files": [
+        "app/build.gradle.kts",
+        "app/proguard-rules.pro",
+        "app/src/main/baseline-prof.txt",
+        "app/src/main/AndroidManifest.xml",
+        "app/src/main/res/xml/file_paths.xml"
+      ]
+    },
+    {
+      "time": "2026-12-12T12:41:21Z",
+      "cp": "CP20",
+      "summary": "CP20 non-impostor starter logic and in-app updater verified via TDD (32/32 unit tests)",
+      "files": [
+        "app/src/main/java/com/fakeframes/game/GameState.kt",
+        "app/src/main/java/com/fakeframes/game/AppUpdater.kt",
+        "app/src/test/java/com/fakeframes/game/GameStateTest.kt",
+        "app/src/test/java/com/fakeframes/game/AppUpdaterTest.kt",
+        "updates/latest.json",
+        "README.md"
+      ]
+    },
+    {
+      "time": "2026-12-12T12:48:03Z",
+      "cp": "CP21",
+      "summary": "CP21 single Settings hub, starter spotlight UI, and Expressive update dialog implemented",
+      "files": []
+    },
+    {
+      "time": "2026-12-12T12:48:04Z",
+      "cp": "CP22",
+      "summary": "CP22 Compose, wheel, lifecycle, and IO performance optimizations verified",
+      "files": []
+    },
+    {
+      "time": "2026-12-12T13:17:15Z",
+      "cp": "CP23",
+      "summary": "CP23 32/32 unit tests, 22/22 UI tests, 0 StrictMode violations, and release APK verified",
+      "files": []
+    },
+    {
+      "time": "2026-12-12T13:17:15Z",
+      "cp": "CP24",
+      "summary": "CP24 signed APKs and clean source ZIP packaged",
+      "files": []
     }
   ],
   "errors": [

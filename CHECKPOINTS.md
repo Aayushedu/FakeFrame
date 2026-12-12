@@ -144,3 +144,20 @@ No credentials, tokens, signing keystores, or private user data are recorded her
   - `FakeFrames_SmallPhone` (`720x1280 @ 320dpi`): PASS (`19/19` passed, `0` failed, `0` skipped).
   - `FakeFrames_Tablet` (`2560x1600 @ 320dpi`): PASS (`19/19` passed, `0` failed, `0` skipped).
   - Debug APK `app-debug.apk`: `13,397,871` bytes; unsigned release APK `app-release-unsigned.apk`: `9,852,866` bytes; zero emulators left running (`adb devices -l` empty).
+
+---
+
+## Checkpoint 10 — Settings Consolidation, Non-Impostor Starter, In-App Updater & Performance (`CP18`–`CP24`)
+- **Date:** 2026-12-12
+- **Status:** COMPLETED (VERIFIED — SEE `checkpoints/PROGRESS.md` & `checkpoints/state.json`)
+- **Completed work:**
+  - Created Git tag `pre-settings-update-opt` (at `d8ffb2c`), backup archive `../FakeFrame_backup_pre_v2_1.zip`, design spec (`docs/superpowers/specs/2026-12-12-settings-starter-updater-perf-design.md`), and implementation plan (`docs/superpowers/plans/2026-12-12-settings-starter-updater-perf.md`).
+  - Configured release keystore signing (`signingConfigs.release` reading `RELEASE_*` from gitignored `local.properties` or env), R8 minification + resource shrinking (`isMinifyEnabled = true`, `isShrinkResources = true`, `isDebuggable = false`), `proguard-rules.pro`, `baseline-prof.txt` + `androidx.profileinstaller:1.4.0`, `REQUEST_INSTALL_PACKAGES`, and `FileProvider` (`res/xml/file_paths.xml`); bumped `versionCode = 3`, `versionName = "2.1.0"`.
+  - Added guaranteed non-impostor starter selection (`selectStartingPlayerIndex`, `GameState.startingPlayerIndex`) for Movie Impostor and Word Impostor (excluded from Spotlight Shuffle and Party Pack), rendered via a `FIRST TO SPEAK` avatar card on `DiscussionScreen`.
+  - Consolidated Settings: replaced duplicate theme/library entry points (`Themes` bottom pill, `PartyPackHubScreen` theme button, `HomeScreen` library link) with a single top-right Settings gear icon (`HomeScreen`), clean 2-tab `FloatingPillBottomNav` (`Home | Players`), and categorized `SettingsScreen` (`Appearance`, `Gameplay & Feedback`, `App Updates`, `Movie Data & About`).
+  - Implemented `AppUpdater.kt` (`UPDATE_MANIFEST_URL` GitHub template, `updates/latest.json` template, launch post-first-frame check with `5s` timeout on `Dispatchers.IO`, manual Settings check, skipped `versionCode` persistence, mandatory blocking support, HTTPS + GitHub host allowlist across redirects, SHA-256 verification, `ACTION_MANAGE_UNKNOWN_APP_SOURCES` permission resume) and Expressive `AppUpdateDialog` (`UpdateDialog.kt`).
+  - Applied whole-app performance optimizations: removed 19 simultaneous `animatePaletteColor` calls in `DesignSystem.kt`, cached `HueWheel` arcs and `PartyMode` Spotlight Shuffle wheel geometry/colors via `drawWithCache` + `tween(3200, FastOutSlowInEasing)` + `snapshotFlow` `>= 40ms` segment ticks, added lifecycle-paused infinite animations, `@Immutable` models, item keys, and off-main-thread `Dispatchers.IO` preferences/URI IO + `SqliteBundledMovieStore.close()`.
+- **Commands & test results:**
+  - Clean build + JVM unit tests + Lint (`.\gradlew.bat --no-daemon clean :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease :app:assembleDebugAndroidTest`): PASS (`32/32` unit tests [`AppUpdaterTest` 5, `GameStateTest` 12, `MovieRepositoryTest` 4, `PartyModeTest` 2, `PartyPackEngineTest` 9], `0` lint errors, `lintVitalRelease` PASS).
+  - `FakeFrames_Test` (`emulator-5554`, Android 16) `:app:connectedDebugAndroidTest`: PASS (`22/22` passed, `0` failed, `0` skipped); StrictMode logcat check reported `0` `com.fakeframes.game` violations.
+  - Signed R8 release APK (`app-release.apk`, `2,292,232` bytes): cold launch + offline Airplane Mode E2E + `FIRST TO SPEAK` starter + Settings theme/update check + temporary Phone/SmallPhone/Tablet layout verification passed on `emulator-5554`; `apksigner verify` confirmed `v1=true, v2=true` on both debug and release APKs.

@@ -58,7 +58,10 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import java.security.SecureRandom
 import kotlin.random.asKotlinRandom
@@ -374,25 +377,7 @@ fun PartyPackHubScreen(
         ScreenHeader(
             title = "Party Pack",
             backDescription = "Back to Home",
-            onBack = { s.navigateTo("home") },
-            trailing = {
-                Surface(
-                    shape = CircleShape,
-                    color = p.surface,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .clickable {
-                            feedback?.trigger(HapticEvent.TAP)
-                            s.navigateTo("settings")
-                        }
-                        .semantics { contentDescription = "Choose theme" }
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        ThemeContrastIcon(tint = p.text, modifier = Modifier.size(22.dp))
-                    }
-                }
-            }
+            onBack = { s.navigateTo("home") }
         )
 
         Text(
@@ -466,7 +451,8 @@ fun PartyPackHubScreen(
         )
 
         entries.forEachIndexed { idx, item ->
-            StaggeredEntry(index = idx, animationsOn = animationsOn) {
+            androidx.compose.runtime.key(item.id) {
+                StaggeredEntry(index = idx, animationsOn = animationsOn) {
                 ExpressiveHeroCard(
                     cornerIndex = idx,
                     containerColor = item.bg,
@@ -519,6 +505,7 @@ fun PartyPackHubScreen(
                         }
                     }
                 }
+            }
             }
         }
     }
@@ -1382,41 +1369,53 @@ fun MostLikelyToScreen(
     val feedback = LocalFeedback.current
     val session = s.mostLikelySession
     val rng = remember { SecureRandom().asKotlinRandom() }
-    val palette = playerColorPalette(p)
+    val palette = remember(p) { playerColorPalette(p) }
 
-    val customPrefs = remember { context.getSharedPreferences("most_likely_custom", Context.MODE_PRIVATE) }
-    val spotlightPrefs = remember { context.getSharedPreferences("party_prompts", Context.MODE_PRIVATE) }
+    val appContext = remember(context) { context.applicationContext }
 
-    var customPrompts by remember {
-        mutableStateOf(
-            runCatching {
+    var customPrompts by remember { mutableStateOf<List<String>>(emptyList()) }
+    var compatibleSpotlightPrompts by remember { mutableStateOf<List<String>>(emptyList()) }
+    var customDirty by remember { mutableStateOf(false) }
+
+    LaunchedEffect(appContext) {
+        val (loadedCustom, loadedSpotlight) = withContext(Dispatchers.IO) {
+            val customPrefs = appContext.getSharedPreferences("most_likely_custom", Context.MODE_PRIVATE)
+            val spotlightPrefs = appContext.getSharedPreferences("party_prompts", Context.MODE_PRIVATE)
+            val cList = runCatching {
                 val arr = JSONArray(customPrefs.getString("items", "[]"))
                 (0 until arr.length()).mapNotNull { i ->
                     arr.optString(i).trim().takeIf { it.isNotBlank() }
                 }
             }.getOrDefault(emptyList())
-        )
-    }
-
-    val compatibleSpotlightPrompts = remember(spotlightPrefs) {
-        runCatching {
-            val arr = JSONArray(spotlightPrefs.getString("items", "[]"))
-            (0 until arr.length()).mapNotNull { i ->
-                arr.optJSONObject(i)?.let { obj ->
-                    if (!obj.optBoolean("dare")) {
-                        obj.optString("text").trim().takeIf { it.length >= 6 }
-                    } else null
+            val sList = runCatching {
+                val arr = JSONArray(spotlightPrefs.getString("items", "[]"))
+                (0 until arr.length()).mapNotNull { i ->
+                    arr.optJSONObject(i)?.let { obj ->
+                        if (!obj.optBoolean("dare")) {
+                            obj.optString("text").trim().takeIf { it.length >= 6 }
+                        } else null
+                    }
                 }
-            }
-        }.getOrDefault(emptyList())
+            }.getOrDefault(emptyList())
+            cList to sList
+        }
+        if (!customDirty) {
+            customPrompts = loadedCustom
+        }
+        compatibleSpotlightPrompts = loadedSpotlight
     }
 
     var promptDraft by remember { mutableStateOf("") }
     var deckNotice by remember { mutableStateOf("") }
+    val ioScope = androidx.compose.runtime.rememberCoroutineScope()
 
     fun saveCustomPrompts(updated: List<String>) {
+        customDirty = true
         customPrompts = updated
-        customPrefs.edit().putString("items", JSONArray(updated).toString()).apply()
+        ioScope.launch(Dispatchers.IO) {
+            val customPrefs = appContext.getSharedPreferences("most_likely_custom", Context.MODE_PRIVATE)
+            customPrefs.edit().putString("items", JSONArray(updated).toString()).apply()
+        }
     }
 
     val activePool = remember(session.customOnly, session.includeCustomPrompts, customPrompts, compatibleSpotlightPrompts) {
@@ -1440,23 +1439,26 @@ fun MostLikelyToScreen(
 
     val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
-        runCatching {
-            context.contentResolver.openInputStream(uri)?.use { stream ->
-                readPartyTextSafely(stream)
-            } ?: throw java.io.IOException("Could not open selected file.")
-        }.onSuccess { text ->
-            val added = parseCompatibleCustomLikelyPrompts(text, customPrompts)
-            if (added.isNotEmpty()) {
-                saveCustomPrompts(customPrompts + added)
-                deckNotice = "Imported ${added.size} custom prompt(s)."
-                feedback?.trigger(HapticEvent.CONFIRM)
-            } else {
-                deckNotice = "No new compatible prompts found (Dare lines are skipped)."
+        ioScope.launch {
+            runCatching {
+                val text = withContext(Dispatchers.IO) {
+                    appContext.contentResolver.openInputStream(uri)?.use { stream ->
+                        readPartyTextSafely(stream)
+                    } ?: throw java.io.IOException("Could not open selected file.")
+                }
+                val added = parseCompatibleCustomLikelyPrompts(text, customPrompts)
+                if (added.isNotEmpty()) {
+                    saveCustomPrompts(customPrompts + added)
+                    deckNotice = "Imported ${added.size} custom prompt(s)."
+                    feedback?.trigger(HapticEvent.CONFIRM)
+                } else {
+                    deckNotice = "No new compatible prompts found (Dare lines are skipped)."
+                    feedback?.trigger(HapticEvent.ERROR)
+                }
+            }.onFailure { err ->
+                deckNotice = err.message ?: "Unable to read prompt file."
                 feedback?.trigger(HapticEvent.ERROR)
             }
-        }.onFailure { err ->
-            deckNotice = err.message ?: "Unable to read prompt file."
-            feedback?.trigger(HapticEvent.ERROR)
         }
     }
 
@@ -1765,7 +1767,7 @@ fun CategoriesCountdownScreen(
     val feedback = LocalFeedback.current
     val session = s.categoriesSession
     val rng = remember { SecureRandom().asKotlinRandom() }
-    val palette = playerColorPalette(p)
+    val palette = remember(p) { playerColorPalette(p) }
 
     if (session.phase == CategoriesPhase.PLAYING) {
         LifecycleTimerTicker(timer = session.timer, feedback = feedback) {

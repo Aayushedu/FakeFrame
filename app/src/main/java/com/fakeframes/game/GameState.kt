@@ -1,6 +1,7 @@
 package com.fakeframes.game
 
 import android.content.SharedPreferences
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -40,6 +41,7 @@ val wordCategories: List<String> = listOf(
     "Places"
 )
 
+@Immutable
 data class PlayerSlot(
     val id: Int,
     val name: String,
@@ -117,16 +119,28 @@ val wordDeck: List<Movie> = listOf(
     )
 }
 
+fun selectStartingPlayerIndex(
+    playerCount: Int,
+    impostorIndices: Set<Int>,
+    random: kotlin.random.Random = kotlin.random.Random.Default
+): Int {
+    if (playerCount <= 0) return -1
+    val crewIndices = (0 until playerCount).filter { it !in impostorIndices }
+    return if (crewIndices.isEmpty()) -1 else crewIndices.random(random)
+}
+
 class GameState(
     private val repo: MovieRepository? = null,
-    private val playerPrefs: SharedPreferences? = null,
-    private val filterPrefs: SharedPreferences? = null
+    private var playerPrefs: SharedPreferences? = null,
+    private var filterPrefs: SharedPreferences? = null,
+    private val appContextForPrefs: android.content.Context? = null
 ) : ViewModel() {
 
     private var nextPlayerId = 5
 
     var screen by mutableStateOf("home")
-    var topTab by mutableStateOf("home") // "home" | "players" | "themes"
+    var topTab by mutableStateOf("home") // "home" | "players"
+    var libraryReturnScreen by mutableStateOf("setup")
     var gameMode by mutableStateOf("movie") // "movie" | "word" | "party"
 
     var wordHint by mutableStateOf(true)
@@ -148,6 +162,7 @@ class GameState(
 
     var movie by mutableStateOf<Movie?>(null)
     var impostors by mutableStateOf(setOf<Int>())
+    var startingPlayerIndex by mutableIntStateOf(-1)
     var hints by mutableStateOf(listOf<String>())
     var index by mutableIntStateOf(0)
     var reveal by mutableStateOf(false)
@@ -189,51 +204,76 @@ class GameState(
     var isStartingRound by mutableStateOf(false)
 
     private var statsRefreshJob: Job? = null
+    private var prefsModifiedByUser = false
+    private var filtersModifiedByUser = false
     private val rng = SecureRandom().asKotlinRandom()
 
     init {
-        playerPrefs?.getString("players", null)?.let { saved ->
-            runCatching {
-                val a = JSONArray(saved)
-                val loaded = (0 until a.length()).map { i ->
-                    val p = a.getJSONObject(i)
-                    PlayerSlot(
-                        id = p.getInt("id"),
-                        name = p.getString("name"),
-                        colorIndex = p.optInt("color", i % 20).coerceIn(0, 19),
-                        avatarIndex = p.optInt("avatar", i % 20).coerceIn(0, 19)
-                    )
-                }
-                if (loaded.size in 3..20 && loaded.map { it.id }.distinct().size == loaded.size) {
-                    playerSlots.clear()
-                    playerSlots.addAll(loaded)
-                    nextPlayerId = (loaded.maxOfOrNull { it.id } ?: 0) + 1
-                }
-            }
-        }
-        filterPrefs?.let { prefs ->
-            releaseDecade = prefs.getInt("decade", 0)
-            language = prefs.getString("language", "all") ?: "all"
-            allowCharacters = prefs.getBoolean("allow_characters", true)
-            clueCount = prefs.getInt("clue_count", 1).coerceIn(1, 3)
-        }
         recomputeInMemoryStats()
-        if (repo != null) {
+        val hasPrefsOrRepo = playerPrefs != null || filterPrefs != null || appContextForPrefs != null || repo != null
+        if (hasPrefsOrRepo) {
             viewModelScope.launch {
-                try {
-                    bundledDbReady = repo.isBundledDatabaseAvailable()
-                } catch (_: Exception) {
-                    bundledDbReady = false
+                val (loadedPlayers, loadedFilters) = withContext(Dispatchers.IO) {
+                    val pPrefs = playerPrefs ?: appContextForPrefs?.getSharedPreferences("players", android.content.Context.MODE_PRIVATE)?.also {
+                        playerPrefs = it
+                    }
+                    val fPrefs = filterPrefs ?: appContextForPrefs?.getSharedPreferences("movie_filters", android.content.Context.MODE_PRIVATE)?.also {
+                        filterPrefs = it
+                    }
+                    val playersList = pPrefs?.getString("players", null)?.let { saved ->
+                        runCatching {
+                            val a = JSONArray(saved)
+                            val loaded = (0 until a.length()).map { i ->
+                                val obj = a.getJSONObject(i)
+                                PlayerSlot(
+                                    id = obj.getInt("id"),
+                                    name = obj.getString("name"),
+                                    colorIndex = obj.optInt("color", i % 20).coerceIn(0, 19),
+                                    avatarIndex = obj.optInt("avatar", i % 20).coerceIn(0, 19)
+                                )
+                            }
+                            if (loaded.size in 2..20 && loaded.map { it.id }.distinct().size == loaded.size) loaded else null
+                        }.getOrNull()
+                    }
+                    val filtersTuple = fPrefs?.let { prefs ->
+                        listOf(
+                            prefs.getInt("decade", 0),
+                            prefs.getString("language", "all") ?: "all",
+                            prefs.getBoolean("allow_characters", true),
+                            prefs.getInt("clue_count", 1).coerceIn(1, 3)
+                        )
+                    }
+                    playersList to filtersTuple
                 }
-                try {
-                    cached = repo.load()
-                } catch (_: Exception) {
-                    cacheError = true
-                    message = "Movie cache could not be read. It has been kept for recovery."
-                } finally {
-                    cacheLoaded = true
+                if (loadedPlayers != null && !prefsModifiedByUser) {
+                    playerSlots.clear()
+                    playerSlots.addAll(loadedPlayers)
+                    nextPlayerId = (loadedPlayers.maxOfOrNull { it.id } ?: 0) + 1
                 }
-                refreshLibraryStatsNow()
+                if (loadedFilters != null && !filtersModifiedByUser) {
+                    releaseDecade = loadedFilters[0] as Int
+                    language = loadedFilters[1] as String
+                    allowCharacters = loadedFilters[2] as Boolean
+                    clueCount = loadedFilters[3] as Int
+                }
+                recomputeInMemoryStats()
+
+                if (repo != null) {
+                    try {
+                        bundledDbReady = repo.isBundledDatabaseAvailable()
+                    } catch (_: Exception) {
+                        bundledDbReady = false
+                    }
+                    try {
+                        cached = repo.load()
+                    } catch (_: Exception) {
+                        cacheError = true
+                        message = "Movie cache could not be read. It has been kept for recovery."
+                    } finally {
+                        cacheLoaded = true
+                    }
+                    refreshLibraryStatsNow()
+                }
             }
         }
     }
@@ -241,26 +281,40 @@ class GameState(
     fun playerNames(): List<String> = playerSlots.map { it.name }
 
     private fun savePlayers() {
-        val a = JSONArray()
-        playerSlots.forEach {
-            a.put(
-                JSONObject()
-                    .put("id", it.id)
-                    .put("name", it.name)
-                    .put("color", it.colorIndex)
-                    .put("avatar", it.avatarIndex)
-            )
+        prefsModifiedByUser = true
+        val snapshot = playerSlots.toList()
+        val prefs = playerPrefs ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            val a = JSONArray()
+            snapshot.forEach {
+                a.put(
+                    JSONObject()
+                        .put("id", it.id)
+                        .put("name", it.name)
+                        .put("color", it.colorIndex)
+                        .put("avatar", it.avatarIndex)
+                )
+            }
+            prefs.edit().putString("players", a.toString()).apply()
         }
-        playerPrefs?.edit()?.putString("players", a.toString())?.apply()
     }
 
     fun persistMovieFilters() {
-        filterPrefs?.edit()
-            ?.putInt("decade", releaseDecade)
-            ?.putString("language", language)
-            ?.putBoolean("allow_characters", allowCharacters)
-            ?.putInt("clue_count", clueCount)
-            ?.apply()
+        filtersModifiedByUser = true
+        val snapDecade = releaseDecade
+        val snapLang = language
+        val snapChars = allowCharacters
+        val snapClues = clueCount
+        filterPrefs?.let { prefs ->
+            viewModelScope.launch(Dispatchers.IO) {
+                prefs.edit()
+                    .putInt("decade", snapDecade)
+                    .putString("language", snapLang)
+                    .putBoolean("allow_characters", snapChars)
+                    .putInt("clue_count", snapClues)
+                    .apply()
+            }
+        }
         recomputeInMemoryStats()
         scheduleLibraryStatsRefresh()
     }
@@ -346,13 +400,20 @@ class GameState(
         if (screen == "forehead" && target != "forehead") foreheadSession.resetToSetup()
         if (screen == "forbidden" && target != "forbidden") forbiddenSession.resetToSetup()
         if (screen == "categories" && target != "categories") categoriesSession.resetToSetup()
+        if (target in setOf("home", "players", "settings", "setup")) {
+            startingPlayerIndex = -1
+        }
         message = ""
         screen = target
         when (target) {
             "home" -> topTab = "home"
             "players" -> topTab = "players"
-            "settings" -> topTab = "themes"
         }
+    }
+
+    fun openLibraryFrom(origin: String) {
+        libraryReturnScreen = origin
+        navigateTo("library")
     }
 
     fun combinedLibrary(): List<Movie> =
@@ -437,6 +498,7 @@ class GameState(
         movie = selected
         hints = buildHintsForMovie(selected)
         impostors = playerSlots.indices.shuffled(rng).take(impostorCount).toSet()
+        startingPlayerIndex = selectStartingPlayerIndex(playerSlots.size, impostors, rng)
         index = 0
         reveal = false
         votes = emptyList()
@@ -738,14 +800,18 @@ class GameState(
         }
     }
 
+    override fun onCleared() {
+        repo?.close()
+        super.onCleared()
+    }
+
     companion object {
         fun factory(repo: MovieRepository, context: android.content.Context): ViewModelProvider.Factory =
             object : ViewModelProvider.Factory {
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T = GameState(
                     repo = repo,
-                    playerPrefs = context.getSharedPreferences("players", android.content.Context.MODE_PRIVATE),
-                    filterPrefs = context.getSharedPreferences("movie_filters", android.content.Context.MODE_PRIVATE)
+                    appContextForPrefs = context.applicationContext
                 ) as T
             }
     }

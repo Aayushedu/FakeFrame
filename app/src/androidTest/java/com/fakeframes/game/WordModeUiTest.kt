@@ -37,6 +37,8 @@ class WordModeUiTest {
             rule.onNodeWithText("Reveal my card").performScrollTo().performClick()
             rule.onNodeWithText("Hide & pass").performScrollTo().performClick()
         }
+        rule.onNodeWithText("FIRST TO SPEAK").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("starts first", substring = true).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Start secret voting").performScrollTo().performClick()
         listOf("Player 2", "Player 1", "Player 2", "Player 2").forEach { target ->
             rule.onNodeWithText("Show voting choices").performScrollTo().performClick()

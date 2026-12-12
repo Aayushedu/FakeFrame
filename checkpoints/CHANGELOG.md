@@ -40,3 +40,22 @@
   - `README.md`
   - `checkpoints/PROGRESS.md`
   - `checkpoints/state.json`
+- **2026-12-12T12:35:52Z** [CP18]: CP18 baseline backup, local release keystore, and v2.1 design/plan created
+  - `tools/checkpoint_manager.py`
+- **2026-12-12T12:38:21Z** [CP19]: CP19 release signing, R8 shrinking, Baseline Profile, FileProvider & manifest verified
+  - `app/build.gradle.kts`
+  - `app/proguard-rules.pro`
+  - `app/src/main/baseline-prof.txt`
+  - `app/src/main/AndroidManifest.xml`
+  - `app/src/main/res/xml/file_paths.xml`
+- **2026-12-12T12:41:21Z** [CP20]: CP20 non-impostor starter logic and in-app updater verified via TDD (32/32 unit tests)
+  - `app/src/main/java/com/fakeframes/game/GameState.kt`
+  - `app/src/main/java/com/fakeframes/game/AppUpdater.kt`
+  - `app/src/test/java/com/fakeframes/game/GameStateTest.kt`
+  - `app/src/test/java/com/fakeframes/game/AppUpdaterTest.kt`
+  - `updates/latest.json`
+  - `README.md`
+- **2026-12-12T12:48:03Z** [CP21]: CP21 single Settings hub, starter spotlight UI, and Expressive update dialog implemented
+- **2026-12-12T12:48:04Z** [CP22]: CP22 Compose, wheel, lifecycle, and IO performance optimizations verified
+- **2026-12-12T13:17:15Z** [CP23]: CP23 32/32 unit tests, 22/22 UI tests, 0 StrictMode violations, and release APK verified
+- **2026-12-12T13:17:15Z** [CP24]: CP24 signed APKs and clean source ZIP packaged

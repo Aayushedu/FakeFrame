@@ -41,6 +41,17 @@ class AppFeedbackService(
     var reducedMotion: Boolean
 ) {
     private var lastHapticAtMs = 0L
+    private var lastSegmentTickMs = 0L
+
+    fun tickSegment() {
+        if (!hapticsEnabled || reducedMotion) return
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - lastSegmentTickMs < 40L) return
+        lastSegmentTickMs = now
+        runCatching {
+            composeHaptics?.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+    }
 
     private fun resolveVibrator(): Vibrator? = runCatching {
         if (Build.VERSION.SDK_INT >= 31) {

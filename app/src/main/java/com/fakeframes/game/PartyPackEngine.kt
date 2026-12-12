@@ -1,5 +1,6 @@
 package com.fakeframes.game
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -11,12 +12,14 @@ import kotlin.random.Random
 const val FORBIDDEN_CUSTOM_FORMAT_NOTE =
     "Existing custom .txt decks store one prompt per line ('Truth:' / 'Dare:'). Because Forbidden Words needs both a target word and multiple forbidden terms (e.g. 'Target | word1, word2, word3'), this mode uses the curated offline deck."
 
+@Immutable
 data class DeckPromptOutcome(
     val prompt: String,
     val guessedCorrectly: Boolean,
     val violation: Boolean = false
 )
 
+@Immutable
 data class ForbiddenCard(
     val id: String,
     val target: String,
@@ -24,6 +27,7 @@ data class ForbiddenCard(
     val category: String
 )
 
+@Immutable
 data class CategoriesItem(
     val id: String,
     val title: String,

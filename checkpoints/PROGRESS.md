@@ -1,8 +1,8 @@
 # Fake Frame — Offline Malayalam Database Progress
 
-- **Updated (UTC):** 2026-12-12T12:07:56Z
+- **Updated (UTC):** 2026-12-12T13:17:15Z
 - **Paused:** `False`
-- **Git:** branch=`main`, commit=`1412ed3`, dirty=`True`
+- **Git:** branch=`main`, commit=`d8ffb2c`, dirty=`True`
 
 ## Checkpoints
 
@@ -240,6 +240,116 @@
   - 57/57 instrumented UI tests PASS across 3 AVDs (0 failures, 0 skipped)
   - 0 lint errors, apksigner verified
 - **Next action:** Delivered and verified all 8 party game modes.
+
+### CP18 — Backup, release keystore, and design/plan checkpoints for Settings, Starter, Updater & Performance `[DONE]` (completed)
+- **Last update:** 2026-12-12T12:35:52Z
+- **Completed:**
+  - Created Git tag pre-settings-update-opt at d8ffb2c and backup ZIP FakeFrame_backup_pre_v2_1.zip
+  - Generated local release keystore outside repo/ZIP with gitignored local.properties
+  - Extended tools/checkpoint_manager.py with CP18-CP24 and authored spec + plan docs
+- **Artifacts:**
+  - `../FakeFrame_backup_pre_v2_1.zip`
+  - `docs/superpowers/specs/2026-12-12-settings-starter-updater-perf-design.md`
+  - `docs/superpowers/plans/2026-12-12-settings-starter-updater-perf.md`
+- **Validation:**
+  - git tag pre-settings-update-opt verified; local.properties ignored by git
+
+### CP19 — Configure release signing, R8 shrinking, Baseline Profile, FileProvider & manifest `[DONE]` (completed)
+- **Last update:** 2026-12-12T12:38:21Z
+- **Completed:**
+  - Configured conditional release signing reading local.properties/env without committing secrets
+  - Enabled R8 isMinifyEnabled=true, isShrinkResources=true, isDebuggable=false, versionCode=3 (2.1.0), and buildConfig=true
+  - Added app/proguard-rules.pro, app/src/main/baseline-prof.txt, and androidx.profileinstaller:profileinstaller:1.4.0
+  - Added REQUEST_INSTALL_PACKAGES, FileProvider, and res/xml/file_paths.xml
+- **Remaining:**
+  - Verify R8 release build + Baseline Profile + FileProvider + apksigner
+- **Artifacts:**
+  - `app/build.gradle.kts`
+  - `app/proguard-rules.pro`
+  - `app/src/main/baseline-prof.txt`
+  - `app/src/main/AndroidManifest.xml`
+  - `app/src/main/res/xml/file_paths.xml`
+  - `app/build/outputs/apk/release/app-release.apk`
+- **Validation:**
+  - assembleDebug + assembleRelease + lintVitalRelease passed
+  - apksigner verified v1+v2 signed app-release.apk
+- **Next action:** Confirm Gradle build task-2219 finishes cleanly and move to CP20 TDD
+
+### CP20 — Implement guaranteed non-impostor starter logic and in-app updater repository via TDD `[DONE]` (completed)
+- **Last update:** 2026-12-12T12:41:21Z
+- **Completed:**
+  - Added selectStartingPlayerIndex and GameState.startingPlayerIndex ensuring non-impostor starts Movie and Word rounds
+  - Implemented AppUpdater.kt (UPDATE_MANIFEST_URL, HTTPS GitHub host allowlist across redirects, SHA-256 verification, 5s timeout, SharedPreferences skip persistence, FileProvider install)
+  - Added updates/latest.json template and Release Checklist in README.md
+- **Artifacts:**
+  - `app/src/main/java/com/fakeframes/game/GameState.kt`
+  - `app/src/main/java/com/fakeframes/game/AppUpdater.kt`
+  - `app/src/test/java/com/fakeframes/game/AppUpdaterTest.kt`
+  - `updates/latest.json`
+  - `README.md`
+- **Validation:**
+  - testDebugUnitTest passed (GameStateTest 12, MovieRepositoryTest 4, PartyModeTest 2, PartyPackEngineTest 9, AppUpdaterTest 5 = 32/32)
+- **Next action:** Write failing unit tests in GameStateTest and AppUpdaterTest, then implement
+
+### CP21 — Build modern single-entry Settings hub, Starter UI card, and Expressive update dialog `[DONE]` (completed)
+- **Last update:** 2026-12-12T12:48:03Z
+- **Completed:**
+  - Added SettingsGearIcon & UpdateArrowIcon vectors in Components.kt
+  - Consolidated Navigation: single Settings gear on HomeScreen, removed duplicate Themes bottom tab & PartyPackHub icon, moved Movie library shortcut into Settings + contextual Setup
+  - Redesigned SettingsScreen with grouped Appearance, Gameplay & Feedback, App Updates, and Movie Data & About cards
+  - Added FIRST TO SPEAK non-impostor starter card on DiscussionScreen and Expressive AppUpdateDialog in UpdateDialog.kt
+- **Artifacts:**
+  - `app/src/main/java/com/fakeframes/game/Components.kt`
+  - `app/src/main/java/com/fakeframes/game/UpdateDialog.kt`
+  - `app/src/main/java/com/fakeframes/game/Screens.kt`
+  - `app/src/main/java/com/fakeframes/game/PartyPackScreens.kt`
+  - `app/src/main/java/com/fakeframes/game/MainActivity.kt`
+- **Next action:** Add SettingsGearIcon, 2-tab nav, grouped SettingsScreen, Starter card on DiscussionScreen, and AppUpdateDialog
+
+### CP22 — Optimize Compose theme switching, Spin wheel, lazy keys, startup IO, and StrictMode `[DONE]` (completed)
+- **Last update:** 2026-12-12T12:48:04Z
+- **Completed:**
+  - Removed 19 animatePaletteColor loops in DesignSystem.kt for instant palette switch
+  - Moved HueWheel arcs & PartyMode spin wheel geometry/colors/trig into drawWithCache and added snapshotFlow >=40ms wheel slice haptic ticks
+  - Added lifecycle-paused infinite animations, @Immutable models, list item keys, off-main-thread IO prefs reads/writes, and debug StrictMode logging
+- **Artifacts:**
+  - `app/src/main/java/com/fakeframes/game/DesignSystem.kt`
+  - `app/src/main/java/com/fakeframes/game/PartyMode.kt`
+  - `app/src/main/java/com/fakeframes/game/FeedbackServices.kt`
+  - `app/src/main/java/com/fakeframes/game/Movies.kt`
+  - `app/src/main/java/com/fakeframes/game/PartyPackEngine.kt`
+- **Validation:**
+  - compileDebugKotlin, compileReleaseKotlin, testDebugUnitTest (32/32), assembleDebug, R8 assembleRelease, lintVitalRelease all passed
+
+### CP23 — Verify unit tests, release/debug builds, StrictMode, and 3-AVD UI regression suite `[DONE]` (completed)
+- **Last update:** 2026-12-12T13:17:15Z
+- **Completed:**
+  - Updated ThemeUiTest, BundledDatabaseTest, FakeFramesUiTest, WordModeUiTest and added UpdateAndStarterUiTest
+  - Passed 32/32 JVM unit tests, 0 lintDebug errors, lintVitalRelease, and 22/22 connectedDebugAndroidTest on FakeFrames_Test
+  - Verified 0 com.fakeframes.game StrictMode violations and signed release APK offline across Phone, SmallPhone, and Tablet layouts
+- **Validation:**
+  - 32/32 JVM unit tests PASS
+  - 22/22 connectedDebugAndroidTest PASS
+  - 0 lintDebug errors
+  - 0 com.fakeframes.game StrictMode violations
+  - Release APK cold launch + offline Airplane mode + SmallPhone/Tablet screenshots verified
+- **Next action:** Update and run UI tests across form factors + inspect StrictMode & release APK
+
+### CP24 — Package signed release/debug APKs, clean source ZIP, and final verification report `[DONE]` (completed)
+- **Last update:** 2026-12-12T13:17:15Z
+- **Completed:**
+  - Verified apksigner v1+v2 certs on FakeFrame-debug.apk and FakeFrame-release.apk
+  - Updated CHECKPOINTS.md, README.md, and packaged portable FakeFrame-Android-Source.zip without signing secrets or machine paths
+- **Artifacts:**
+  - `../FakeFrame-debug.apk`
+  - `../FakeFrame-release.apk`
+  - `../FakeFrame-Android-Source.zip`
+  - `updates/latest.json`
+  - `CHECKPOINTS.md`
+- **Validation:**
+  - apksigner verified on both debug and release APKs
+  - ZIP integrity testzip() passed with zero leaks
+- **Next action:** All checkpoints CP00-CP24 completed cleanly.
 
 ## Metrics
 

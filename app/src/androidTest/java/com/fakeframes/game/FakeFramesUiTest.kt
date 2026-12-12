@@ -36,7 +36,7 @@ internal fun clearAllFakeFrameState(context: Context) {
     listOf("wikidata-genres.json", "wikidata-genres.json.bak").forEach {
         File(context.filesDir, it).delete()
     }
-    listOf("players", "appearance", "movie_filters", "party_prompts", "most_likely_custom").forEach { name ->
+    listOf("players", "appearance", "movie_filters", "party_prompts", "most_likely_custom", "app_updates").forEach { name ->
         context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
     }
 }
@@ -116,7 +116,9 @@ class FakeFramesUiTest {
             composeRule.onNodeWithText("Hide & pass").performScrollTo().performClick()
         }
 
-        // Discussion -> Secret voting
+        // Discussion -> verify guaranteed non-impostor starter card, then Secret voting
+        composeRule.onNodeWithText("FIRST TO SPEAK").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("starts first", substring = true).performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Let the bluff begin.").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Start secret voting").performScrollTo().performClick()
 
@@ -322,7 +324,8 @@ class FakeFramesControlledSyncOfflineTest {
             }
         }
 
-        composeRule.onNodeWithText("Movie library", substring = true).performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription("Settings").performClick()
+        composeRule.onNodeWithText("Open Movie library").performScrollTo().performClick()
         composeRule.onNodeWithText("Sync movies from Wikidata").performScrollTo().performClick()
 
         composeRule.waitUntil(5_000) {
@@ -364,7 +367,8 @@ class FakeFramesControlledSyncOfflineTest {
         assertTrue(state.cacheError)
         assertEquals("{not valid json", file.readText())
 
-        composeRule.onNodeWithText("Movie library", substring = true).performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription("Settings").performClick()
+        composeRule.onNodeWithText("Open Movie library").performScrollTo().performClick()
         composeRule.onNodeWithText("Clear unreadable cache").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Sync movies from Wikidata").performScrollTo().assertIsNotEnabled()
         assertEquals("{not valid json", file.readText())
