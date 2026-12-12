@@ -496,7 +496,8 @@ class SqliteBundledMovieStore(
         ).use { c ->
             while (c.moveToNext()) {
                 sanitizePromptName(c.getString(0))?.let { clean ->
-                    out.putIfAbsent(clean.lowercase(Locale.ROOT), clean)
+                    val k = clean.lowercase(Locale.ROOT)
+                    if (k !in out) out[k] = clean
                 }
             }
         }
@@ -540,7 +541,8 @@ class SqliteBundledMovieStore(
                     .filter { it.startsWith(prefix) }
                     .forEach { raw ->
                         sanitizePromptName(raw.removePrefix(prefix))?.let { clean ->
-                            out.putIfAbsent(clean.lowercase(Locale.ROOT), clean)
+                            val k = clean.lowercase(Locale.ROOT)
+                            if (k !in out) out[k] = clean
                         }
                     }
             }
@@ -566,7 +568,8 @@ fun extractInMemoryDeckPrompts(
     val unique = linkedMapOf<String, String>()
     fun addClean(raw: String?) {
         sanitizePromptName(raw)?.let { clean ->
-            unique.putIfAbsent(clean.lowercase(Locale.ROOT), clean)
+            val k = clean.lowercase(Locale.ROOT)
+            if (k !in unique) unique[k] = clean
         }
     }
     when (deckType) {
@@ -796,7 +799,8 @@ class MovieRepository(
         val collected = linkedMapOf<String, String>()
         fun addClean(raw: String?) {
             sanitizePromptName(raw)?.let { clean ->
-                collected.putIfAbsent(clean.lowercase(Locale.ROOT), clean)
+                val k = clean.lowercase(Locale.ROOT)
+                if (k !in collected) collected[k] = clean
             }
         }
         extractInMemoryDeckPrompts(inMemoryMovies, deckType, language, releaseDecade).forEach(::addClean)

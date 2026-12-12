@@ -111,8 +111,8 @@ class NonRepeatingDeck<T>(
         val unique = linkedMapOf<String, T>()
         items.forEach { item ->
             val key = keySelector(item).trim().lowercase(Locale.ROOT)
-            if (key.isNotEmpty()) {
-                unique.putIfAbsent(key, item)
+            if (key.isNotEmpty() && key !in unique) {
+                unique[key] = item
             }
         }
         allItems = unique.values.toList()

@@ -1,8 +1,8 @@
 # Fake Frame — Offline Malayalam Database Progress
 
-- **Updated (UTC):** 2026-12-11T09:17:44Z
+- **Updated (UTC):** 2026-12-12T11:40:43Z
 - **Paused:** `False`
-- **Git:** branch=`main`, commit=`79c1001`, dirty=`True`
+- **Git:** branch=`main`, commit=`ce29d6c`, dirty=`True`
 
 ## Checkpoints
 
@@ -181,7 +181,20 @@
   - 26/26 unit tests passed ([('GameStateTest', 11, 0), ('MovieRepositoryTest', 4, 0), ('PartyModeTest', 2, 0), ('PartyPackEngineTest', 9, 0)])
 - **Next action:** Execute Task 3 & 4 (CP14-CP15): Build Party Pack Hub, Charades, Forehead Guess, and Forbidden Words UI + UI tests
 
-### CP14 — Implement Movie Charades and Forehead Guess screens and repository deck queries `[PENDING]` (pending)
+### CP14 — Implement Movie Charades and Forehead Guess screens and repository deck queries `[DONE]` (completed)
+- **Last update:** 2026-12-12T11:40:43Z
+- **Completed:**
+  - Added Party Pack entry card to HomeScreen (preserving original 3 cards) and vector icons in Components.kt
+  - Implemented PartyPackHubScreen, LifecycleTimerTicker + RoundTimerBar (ON_PAUSE auto-pause), MovieCharadesScreen, and ForeheadGuessScreen in PartyPackScreens.kt
+  - Wired party_hub/charades/forehead navigation, BackHandler leave-round guard, and help dialogs in MainActivity.kt
+  - Verified 0 Lint errors, 26/26 unit tests, and 3/3 PartyPackUiTest UI tests on FakeFrames_Phone
+- **Artifacts:**
+  - `app/src/main/java/com/fakeframes/game/PartyPackScreens.kt`
+  - `app/src/androidTest/java/com/fakeframes/game/PartyPackUiTest.kt`
+- **Validation:**
+  - 0 lint errors
+  - 3/3 PartyPackUiTest tests passed on FakeFrames_Phone(AVD) - 16
+- **Next action:** Execute Task 4 (CP15): Add ForbiddenWordsScreen and UI test
 
 ### CP15 — Implement Forbidden Words offline deck, rules, and gameplay screen `[PENDING]` (pending)
 

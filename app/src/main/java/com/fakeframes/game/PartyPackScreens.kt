@@ -1,0 +1,1082 @@
+package com.fakeframes.game
+
+import android.content.Context
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.delay
+import org.json.JSONArray
+import java.security.SecureRandom
+import kotlin.random.asKotlinRandom
+
+// ---------------------------- Shared Party Pack Helpers ----------------------------
+
+@Composable
+fun LifecycleTimerTicker(
+    timer: PartyRoundTimer,
+    feedback: AppFeedbackService?,
+    onExpire: () -> Unit
+) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, timer) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE || event == Lifecycle.Event.ON_STOP) {
+                timer.pause(fromLifecycle = true)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(timer.isRunning) {
+        while (timer.isRunning) {
+            delay(1000L)
+            val stillRunning = timer.tick()
+            if (timer.remainingSeconds in 1..5 && stillRunning) {
+                feedback?.trigger(HapticEvent.TICK)
+            }
+            if (!stillRunning && timer.isExpired) {
+                feedback?.trigger(HapticEvent.WIN)
+                onExpire()
+                break
+            }
+        }
+    }
+}
+
+@Composable
+fun RoundTimerBar(
+    timer: PartyRoundTimer,
+    animationsOn: Boolean,
+    feedback: AppFeedbackService?
+) {
+    val p = LocalFakeFramePalette.current
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = p.surface,
+        border = BorderStroke(1.dp, if (timer.isExpired) p.pink else p.outline.copy(alpha = 0.25f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            CountdownRing(
+                secondsLeft = timer.remainingSeconds,
+                totalSeconds = timer.totalSeconds,
+                animationsOn = animationsOn
+            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = when {
+                        timer.isExpired -> "Time's up!"
+                        timer.isPaused && timer.autoPausedByLifecycle -> "Paused (app paused)"
+                        timer.isPaused -> "Paused"
+                        timer.isRunning -> "Timer running"
+                        else -> "Ready"
+                    },
+                    style = MaterialTheme.typography.titleSmall,
+                    color = if (timer.isExpired) p.pink else p.text
+                )
+                Text(
+                    text = if (timer.isPaused) "Tap Resume when ready." else "Tap Pause any time.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = p.textMuted
+                )
+            }
+            if (!timer.isExpired && (timer.isRunning || timer.isPaused)) {
+                ExpressiveSecondaryButton(
+                    label = if (timer.isPaused) "Resume" else "Pause",
+                    containerColor = if (timer.isPaused) p.lemon else p.surfaceHigh,
+                    contentColor = if (timer.isPaused) p.onLemon else p.text,
+                    animationsOn = animationsOn,
+                    onClick = {
+                        feedback?.trigger(HapticEvent.TAP)
+                        if (timer.isPaused) timer.resume() else timer.pause(fromLifecycle = false)
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun HandoffPrivacyCard(
+    badgeLabel: String,
+    recipientName: String,
+    subtitle: String,
+    ctaLabel: String,
+    accentColor: Color,
+    onAccentColor: Color,
+    animationsOn: Boolean,
+    onReveal: () -> Unit
+) {
+    val p = LocalFakeFramePalette.current
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        ExpressiveHeroCard(
+            cornerIndex = 0,
+            containerColor = p.surfaceHigh,
+            blobColor = accentColor
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Surface(shape = CircleShape, color = accentColor) {
+                    Text(
+                        text = badgeLabel,
+                        color = onAccentColor,
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
+                Text(
+                    text = "Pass phone to $recipientName",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = p.text
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = p.textMuted
+                )
+            }
+        }
+
+        ExpressivePrimaryButton(
+            label = ctaLabel,
+            containerColor = accentColor,
+            contentColor = onAccentColor,
+            animationsOn = animationsOn,
+            onClick = onReveal
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ArcadeDurationChips(
+    options: List<Int>,
+    selectedSeconds: Int,
+    animationsOn: Boolean,
+    onSelect: (Int) -> Unit
+) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        options.forEach { sec ->
+            val p = LocalFakeFramePalette.current
+            ExpressiveChip(
+                label = "${sec}s",
+                selected = selectedSeconds == sec,
+                selectedColor = p.lemon,
+                selectedContentColor = p.onLemon,
+                animationsOn = animationsOn,
+                onClick = { onSelect(sec) }
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun MovieFilterSelectors(
+    language: String,
+    decade: Int,
+    animationsOn: Boolean,
+    onLanguageSelected: (String) -> Unit,
+    onDecadeSelected: (Int) -> Unit
+) {
+    val p = LocalFakeFramePalette.current
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("LANGUAGE", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+        LanguagePicker(
+            langs = supportedLanguages,
+            selected = language,
+            countFor = null,
+            change = onLanguageSelected
+        )
+        Text("RELEASE ERA", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf(
+                0 to "Any year",
+                -1 to "Classics",
+                1980 to "1980s",
+                1990 to "1990s",
+                2000 to "2000s",
+                2010 to "2010s",
+                2020 to "2020s"
+            ).forEach { (dec, label) ->
+                ExpressiveChip(
+                    label = label,
+                    selected = decade == dec,
+                    selectedColor = p.lemon,
+                    selectedContentColor = p.onLemon,
+                    animationsOn = animationsOn,
+                    onClick = { onDecadeSelected(if (dec != 0 && decade == dec) 0 else dec) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun ModeHeaderActions(
+    onShowHelp: () -> Unit,
+    onHome: () -> Unit
+) {
+    val p = LocalFakeFramePalette.current
+    val feedback = LocalFeedback.current
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Surface(
+            shape = CircleShape,
+            color = p.surface,
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .clickable {
+                    feedback?.trigger(HapticEvent.TAP)
+                    onShowHelp()
+                }
+                .semantics { contentDescription = "How to play" }
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                HelpQuestionIcon(tint = p.text, modifier = Modifier.size(20.dp))
+            }
+        }
+        Surface(
+            shape = CircleShape,
+            color = p.surface,
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .clickable {
+                    feedback?.trigger(HapticEvent.TAP)
+                    onHome()
+                }
+                .semantics { contentDescription = "Go Home" }
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                HomeIcon(tint = p.text, modifier = Modifier.size(20.dp))
+            }
+        }
+    }
+}
+
+@Composable
+fun ActionFeedbackBanner(kind: String, animationsOn: Boolean) {
+    if (kind.isBlank()) return
+    val p = LocalFakeFramePalette.current
+    val targetBg = when (kind) {
+        "correct" -> p.mint
+        "violation" -> p.pink
+        else -> p.lemon
+    }
+    val fg = when (kind) {
+        "correct" -> p.onMint
+        "violation" -> p.onPink
+        else -> p.onLemon
+    }
+    val animBg by animateColorAsState(
+        targetValue = targetBg,
+        animationSpec = if (animationsOn) tween(MotionTokens.DURATION_FAST, easing = MotionTokens.easeStandard) else tween(0),
+        label = "feedbackFlash"
+    )
+    Surface(shape = CircleShape, color = animBg) {
+        Text(
+            text = when (kind) {
+                "correct" -> "Point scored! (+1)"
+                "violation" -> "Forbidden word used (0 pts)"
+                else -> "Skipped (0 pts)"
+            },
+            color = fg,
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+        )
+    }
+}
+
+// ---------------------------- Party Pack Hub ("party_hub") ----------------------------
+
+@Composable
+fun PartyPackHubScreen(
+    s: GameState,
+    animationsOn: Boolean,
+    onShowHelp: (String) -> Unit
+) {
+    val p = LocalFakeFramePalette.current
+    val feedback = LocalFeedback.current
+
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        ScreenHeader(
+            title = "Party Pack",
+            backDescription = "Back to Home",
+            onBack = { s.navigateTo("home") },
+            trailing = {
+                Surface(
+                    shape = CircleShape,
+                    color = p.surface,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .clickable {
+                            feedback?.trigger(HapticEvent.TAP)
+                            s.navigateTo("settings")
+                        }
+                        .semantics { contentDescription = "Choose theme" }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        ThemeContrastIcon(tint = p.text, modifier = Modifier.size(22.dp))
+                    }
+                }
+            }
+        )
+
+        Text(
+            text = "Five quick pass-and-play group games working completely offline on one phone.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = p.textMuted
+        )
+
+        data class HubGameEntry(
+            val id: String,
+            val title: String,
+            val pitch: String,
+            val pill: String,
+            val bg: Color,
+            val fg: Color,
+            val blob: Color,
+            val icon: @Composable () -> Unit
+        )
+
+        val entries = listOf(
+            HubGameEntry(
+                id = "charades",
+                title = "Movie Charades",
+                pitch = "Act out secret movie titles silently while teammates beat the timer.",
+                pill = "2+ players · Teams optional",
+                bg = p.coral,
+                fg = p.onCoral,
+                blob = p.softCoral,
+                icon = { ClapperIcon(tint = p.coral, modifier = Modifier.size(24.dp)) }
+            ),
+            HubGameEntry(
+                id = "forehead",
+                title = "Forehead Guess",
+                pitch = "Hold phone facing the group; guess movies, actors, or characters from clues.",
+                pill = "2+ players",
+                bg = p.mint,
+                fg = p.onMint,
+                blob = p.sky,
+                icon = { ForeheadCardIcon(tint = p.mint, modifier = Modifier.size(24.dp)) }
+            ),
+            HubGameEntry(
+                id = "forbidden",
+                title = "Forbidden Words",
+                pitch = "Describe the secret word without saying any banned words on the card.",
+                pill = "2+ players · Teams optional",
+                bg = p.lemon,
+                fg = p.onLemon,
+                blob = p.softCoral,
+                icon = { BanSlashIcon(tint = p.lemon, modifier = Modifier.size(24.dp)) }
+            ),
+            HubGameEntry(
+                id = "likely",
+                title = "Most Likely To",
+                pitch = "Pick a lighthearted prompt and pass the phone for secret group votes.",
+                pill = "3+ players rec.",
+                bg = p.sky,
+                fg = p.onSky,
+                blob = p.mint,
+                icon = { CrownIcon(tint = p.sky, modifier = Modifier.size(24.dp)) }
+            ),
+            HubGameEntry(
+                id = "categories",
+                title = "Categories Countdown",
+                pitch = "Name a fit before the shared turn clock expires, or get knocked out.",
+                pill = "2+ players",
+                bg = p.pink,
+                fg = p.onPink,
+                blob = p.softPink,
+                icon = { WordSparkleIcon(tint = p.pink, modifier = Modifier.size(24.dp)) }
+            )
+        )
+
+        entries.forEachIndexed { idx, item ->
+            StaggeredEntry(index = idx, animationsOn = animationsOn) {
+                ExpressiveHeroCard(
+                    cornerIndex = idx,
+                    containerColor = item.bg,
+                    blobColor = item.blob,
+                    onClick = { s.navigateTo(item.id) }
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 18.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(50.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF140D24).copy(alpha = 0.88f))
+                        ) {
+                            item.icon()
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Surface(shape = CircleShape, color = item.fg.copy(alpha = 0.14f)) {
+                                Text(
+                                    text = item.pill,
+                                    color = item.fg,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                                )
+                            }
+                            Text(item.title, style = MaterialTheme.typography.headlineSmall, color = item.fg)
+                            Text(item.pitch, style = MaterialTheme.typography.bodySmall, color = item.fg.copy(alpha = 0.88f))
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = item.fg.copy(alpha = 0.16f),
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .clickable {
+                                    feedback?.trigger(HapticEvent.TAP)
+                                    onShowHelp(item.id)
+                                }
+                                .semantics { contentDescription = "How to play ${item.title}" }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                HelpQuestionIcon(tint = item.fg, modifier = Modifier.size(20.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------- 1. Movie Charades ("charades") ----------------------------
+
+@Composable
+fun MovieCharadesScreen(
+    s: GameState,
+    animationsOn: Boolean,
+    onRequestLeave: () -> Unit,
+    onShowHelp: () -> Unit
+) {
+    val p = LocalFakeFramePalette.current
+    val feedback = LocalFeedback.current
+    val session = s.charadesSession
+    val rng = remember { SecureRandom().asKotlinRandom() }
+
+    LaunchedEffect(session.languageFilter, session.decadeFilter, s.cached.size, s.bundledDbReady) {
+        s.refreshArcadeDeck(
+            deckType = ForeheadDeckType.MOVIES,
+            languageFilter = session.languageFilter,
+            decadeFilter = session.decadeFilter,
+            forCharades = true
+        )
+    }
+
+    if (session.phase == CharadesPhase.PLAYING) {
+        LifecycleTimerTicker(timer = session.timer, feedback = feedback) {
+            session.finishRound(s.playerSlots.size) { playerIdx, pts ->
+                s.playerSlots.getOrNull(playerIdx)?.let { s.awardPoints(listOf(it.id), pts) }
+            }
+        }
+    }
+
+    val actorLabel = if (session.useTeams) {
+        session.activeTeamName()
+    } else {
+        s.playerSlots.getOrElse(session.activeTurnIndex % s.playerSlots.size.coerceAtLeast(1)) {
+            PlayerSlot(1, "Player 1")
+        }.name
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        ScreenHeader(
+            title = "Movie Charades",
+            backDescription = "Back",
+            isClose = session.phase == CharadesPhase.PLAYING || session.phase == CharadesPhase.HANDOFF,
+            onBack = {
+                if (session.phase == CharadesPhase.PLAYING || session.phase == CharadesPhase.HANDOFF) {
+                    onRequestLeave()
+                } else {
+                    s.navigateTo("party_hub")
+                }
+            },
+            trailing = {
+                ModeHeaderActions(
+                    onShowHelp = onShowHelp,
+                    onHome = { if (s.isActiveRound()) onRequestLeave() else s.navigateTo("home") }
+                )
+            }
+        )
+
+        when (session.phase) {
+            CharadesPhase.SETUP -> {
+                ExpressiveHeroCard(cornerIndex = 0, containerColor = p.surfaceHigh, blobColor = p.coral) {
+                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("HOW TO PLAY", style = MaterialTheme.typography.labelMedium, color = p.lemon)
+                        Text(
+                            "One player acts out a secret movie silently while their team guesses before the timer ends.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = p.text
+                        )
+                    }
+                }
+
+                ExpressiveSwitchRow(
+                    title = "Play in teams",
+                    subtitle = if (session.useTeams) "Alternating Team A & Team B" else "Rotate through saved players",
+                    checked = session.useTeams,
+                    animationsOn = animationsOn,
+                    onCheckedChange = { session.useTeams = it }
+                )
+
+                Surface(shape = RoundedCornerShape(18.dp), color = p.surface) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text("NEXT TURN", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+                            Text(actorLabel, style = MaterialTheme.typography.titleMedium, color = p.text)
+                        }
+                        ExpressiveSecondaryButton(
+                            label = "Switch actor",
+                            animationsOn = animationsOn,
+                            onClick = { session.advanceNextActor(s.playerSlots.size) }
+                        )
+                    }
+                }
+
+                Text("ROUND TIMER", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+                ArcadeDurationChips(listOf(45, 60, 90), session.durationSeconds, animationsOn) {
+                    session.durationSeconds = it
+                }
+
+                MovieFilterSelectors(
+                    language = session.languageFilter,
+                    decade = session.decadeFilter,
+                    animationsOn = animationsOn,
+                    onLanguageSelected = { session.languageFilter = it },
+                    onDecadeSelected = { session.decadeFilter = it }
+                )
+
+                Text(
+                    text = if (s.arcadeDeckLoading) "Loading movie pool..." else "${s.arcadeDeckItems.size} movies ready offline.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (s.arcadeDeckItems.isNotEmpty()) p.lemon else p.pink
+                )
+                if (!s.arcadeDeckLoading && s.arcadeDeckItems.isEmpty()) {
+                    Text(
+                        text = s.arcadeDeckMessage.ifBlank { "No movies match these filters. Try 'Any year' or 'All languages'." },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = p.textMuted
+                    )
+                }
+
+                ExpressivePrimaryButton(
+                    label = "Start charades turn",
+                    containerColor = p.coral,
+                    contentColor = p.onCoral,
+                    enabled = !s.arcadeDeckLoading && s.arcadeDeckItems.isNotEmpty() && s.hasValidPlayers(2),
+                    animationsOn = animationsOn,
+                    onClick = { session.prepareTurn(s.charadesDeck, rng) }
+                )
+            }
+
+            CharadesPhase.HANDOFF -> {
+                HandoffPrivacyCard(
+                    badgeLabel = "SECRET ACTOR",
+                    recipientName = actorLabel,
+                    subtitle = "Hide the screen from teammates before revealing the movie title.",
+                    ctaLabel = "Reveal movie title",
+                    accentColor = p.coral,
+                    onAccentColor = p.onCoral,
+                    animationsOn = animationsOn,
+                    onReveal = { session.revealPrompt() }
+                )
+            }
+
+            CharadesPhase.PLAYING -> {
+                RoundTimerBar(timer = session.timer, animationsOn = animationsOn, feedback = feedback)
+
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(shape = CircleShape, color = p.surfaceHigh) {
+                        Text(
+                            "$actorLabel · ${session.roundScore} pts",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = p.text,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                    ActionFeedbackBanner(session.lastActionFeedback, animationsOn)
+                }
+
+                ExpressiveHeroCard(cornerIndex = 1, containerColor = p.surfaceHighest, blobColor = p.coral) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(24.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text("ACT OUT THIS MOVIE SILENTLY", style = MaterialTheme.typography.labelMedium, color = p.lemon)
+                        Text(
+                            text = session.currentPrompt.orEmpty(),
+                            style = MaterialTheme.typography.displaySmall,
+                            color = p.text,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ExpressiveSecondaryButton(
+                        label = "Skip",
+                        containerColor = p.surfaceHigh,
+                        contentColor = p.text,
+                        animationsOn = animationsOn,
+                        onClick = {
+                            feedback?.trigger(HapticEvent.TAP)
+                            session.markSkip(s.charadesDeck, rng)
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ExpressivePrimaryButton(
+                        label = "Correct (+1)",
+                        containerColor = p.mint,
+                        contentColor = p.onMint,
+                        animationsOn = animationsOn,
+                        onClick = {
+                            feedback?.trigger(HapticEvent.SUCCESS)
+                            session.markCorrect(s.charadesDeck, rng)
+                        },
+                        modifier = Modifier.weight(1.4f)
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        session.finishRound(s.playerSlots.size) { playerIdx, pts ->
+                            s.playerSlots.getOrNull(playerIdx)?.let { s.awardPoints(listOf(it.id), pts) }
+                        }
+                    },
+                    shape = CircleShape,
+                    border = BorderStroke(1.dp, p.outline),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) {
+                    Text("End round", color = p.text)
+                }
+            }
+
+            CharadesPhase.SUMMARY -> {
+                if (session.roundScore > 0) ConfettiOverlay(animationsOn = animationsOn)
+                ExpressiveHeroCard(cornerIndex = 2, containerColor = p.surfaceHigh, blobColor = p.mint) {
+                    Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("$actorLabel SUMMARY", style = MaterialTheme.typography.labelMedium, color = p.lemon)
+                        Text(
+                            "${session.correctTitles.size} correct · ${session.skippedTitles.size} skipped",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = p.text
+                        )
+                        if (session.useTeams) {
+                            Text(
+                                "Team A: ${session.teamScores["Team A"] ?: 0} pts · Team B: ${session.teamScores["Team B"] ?: 0} pts",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = p.mint
+                            )
+                        }
+                        if (session.outcomes.isNotEmpty()) {
+                            session.outcomes.forEach { item ->
+                                Text(
+                                    text = "${if (item.guessedCorrectly) "[+1]" else "[Skip]"} ${item.prompt}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (item.guessedCorrectly) p.mint else p.textMuted
+                                )
+                            }
+                        }
+                    }
+                }
+
+                val nextActorIndex = (session.activeTurnIndex + 1) % (if (session.useTeams) 2 else s.playerSlots.size.coerceAtLeast(1))
+                val nextActorLabel = if (session.useTeams) {
+                    if (nextActorIndex % 2 == 0) "Team A" else "Team B"
+                } else {
+                    s.playerSlots.getOrElse(nextActorIndex) { PlayerSlot(1, "Player 1") }.name
+                }
+
+                ExpressivePrimaryButton(
+                    label = "Switch to $nextActorLabel · Play again",
+                    containerColor = p.coral,
+                    contentColor = p.onCoral,
+                    animationsOn = animationsOn,
+                    onClick = {
+                        session.advanceNextActor(s.playerSlots.size)
+                        session.prepareTurn(s.charadesDeck, rng)
+                    }
+                )
+                ExpressiveSecondaryButton(
+                    label = "Change setup",
+                    animationsOn = animationsOn,
+                    onClick = { session.resetToSetup() },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+    }
+}
+
+// ---------------------------- 2. Forehead Guess ("forehead") ----------------------------
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ForeheadGuessScreen(
+    s: GameState,
+    animationsOn: Boolean,
+    onRequestLeave: () -> Unit,
+    onShowHelp: () -> Unit
+) {
+    val p = LocalFakeFramePalette.current
+    val feedback = LocalFeedback.current
+    val session = s.foreheadSession
+    val rng = remember { SecureRandom().asKotlinRandom() }
+
+    LaunchedEffect(session.deckType, session.languageFilter, session.decadeFilter, s.cached.size, s.bundledDbReady) {
+        s.refreshArcadeDeck(
+            deckType = session.deckType,
+            languageFilter = session.languageFilter,
+            decadeFilter = session.decadeFilter,
+            forCharades = false
+        )
+    }
+
+    if (session.phase == ForeheadPhase.PLAYING) {
+        LifecycleTimerTicker(timer = session.timer, feedback = feedback) {
+            session.finishRound(s.playerSlots.size) { playerIdx, pts ->
+                s.playerSlots.getOrNull(playerIdx)?.let { s.awardPoints(listOf(it.id), pts) }
+            }
+        }
+    }
+
+    val guesser = s.playerSlots.getOrElse(session.activePlayerIndex % s.playerSlots.size.coerceAtLeast(1)) {
+        PlayerSlot(1, "Player 1")
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        ScreenHeader(
+            title = "Forehead Guess",
+            backDescription = "Back",
+            isClose = session.phase == ForeheadPhase.PLAYING || session.phase == ForeheadPhase.HOLD_READY,
+            onBack = {
+                if (session.phase == ForeheadPhase.PLAYING || session.phase == ForeheadPhase.HOLD_READY) {
+                    onRequestLeave()
+                } else {
+                    s.navigateTo("party_hub")
+                }
+            },
+            trailing = {
+                ModeHeaderActions(
+                    onShowHelp = onShowHelp,
+                    onHome = { if (s.isActiveRound()) onRequestLeave() else s.navigateTo("home") }
+                )
+            }
+        )
+
+        when (session.phase) {
+            ForeheadPhase.SETUP -> {
+                ExpressiveHeroCard(cornerIndex = 1, containerColor = p.surfaceHigh, blobColor = p.mint) {
+                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("HOW TO PLAY", style = MaterialTheme.typography.labelMedium, color = p.mint)
+                        Text(
+                            "Hold the phone up facing away from you so everyone else can see the big prompt and shout clues.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = p.text
+                        )
+                    }
+                }
+
+                Text("DECK (MOVIES DEFAULT)", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ForeheadDeckType.entries.forEach { dtype ->
+                        ExpressiveChip(
+                            label = dtype.label,
+                            selected = session.deckType == dtype,
+                            selectedColor = p.mint,
+                            selectedContentColor = p.onMint,
+                            animationsOn = animationsOn,
+                            onClick = { session.deckType = dtype }
+                        )
+                    }
+                }
+
+                Surface(shape = RoundedCornerShape(18.dp), color = p.surface) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text("GUESSING PLAYER", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+                            Text(guesser.name, style = MaterialTheme.typography.titleMedium, color = p.text)
+                        }
+                        ExpressiveSecondaryButton(
+                            label = "Next player",
+                            animationsOn = animationsOn,
+                            onClick = { session.advanceNextGuesser(s.playerSlots.size) }
+                        )
+                    }
+                }
+
+                Text("ROUND TIMER", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+                ArcadeDurationChips(listOf(45, 60, 90), session.durationSeconds, animationsOn) {
+                    session.durationSeconds = it
+                }
+
+                MovieFilterSelectors(
+                    language = session.languageFilter,
+                    decade = session.decadeFilter,
+                    animationsOn = animationsOn,
+                    onLanguageSelected = { session.languageFilter = it },
+                    onDecadeSelected = { session.decadeFilter = it }
+                )
+
+                Text(
+                    text = if (s.arcadeDeckLoading) "Checking ${session.deckType.label.lowercase()} deck..." else "${s.arcadeDeckItems.size} ${session.deckType.label.lowercase()} prompts ready.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (s.arcadeDeckItems.isNotEmpty()) p.lemon else p.pink
+                )
+                if (!s.arcadeDeckLoading && s.arcadeDeckItems.isEmpty()) {
+                    Text(
+                        text = s.arcadeDeckMessage.ifBlank { "No prompts match this deck and filter. Switch back to Movies or clear filters." },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = p.textMuted
+                    )
+                }
+
+                ExpressivePrimaryButton(
+                    label = "Start Forehead Guess",
+                    containerColor = p.mint,
+                    contentColor = p.onMint,
+                    enabled = !s.arcadeDeckLoading && s.arcadeDeckItems.isNotEmpty() && s.hasValidPlayers(2),
+                    animationsOn = animationsOn,
+                    onClick = { session.startPromptPool(s.foreheadDeck, rng) }
+                )
+            }
+
+            ForeheadPhase.HOLD_READY -> {
+                ExpressiveHeroCard(cornerIndex = 2, containerColor = p.surfaceHigh, blobColor = p.sky) {
+                    Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Surface(shape = CircleShape, color = p.sky) {
+                            Text(
+                                "${guesser.name} HOLDS PHONE",
+                                color = p.onSky,
+                                style = MaterialTheme.typography.labelMedium,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
+                        Text(
+                            "Hold phone on your forehead facing the group.",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = p.text
+                        )
+                        Text(
+                            "Keep the screen turned toward your friends so you cannot read it, then let someone tap Start.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = p.textMuted
+                        )
+                    }
+                }
+
+                ExpressivePrimaryButton(
+                    label = "Ready, start timer",
+                    containerColor = p.mint,
+                    contentColor = p.onMint,
+                    animationsOn = animationsOn,
+                    onClick = { session.beginTimer() }
+                )
+            }
+
+            ForeheadPhase.PLAYING -> {
+                RoundTimerBar(timer = session.timer, animationsOn = animationsOn, feedback = feedback)
+
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(shape = CircleShape, color = p.surfaceHigh) {
+                        Text(
+                            "${session.deckType.label} · ${session.correctCount} guessed",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = p.text,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                    ActionFeedbackBanner(session.lastActionFeedback, animationsOn)
+                }
+
+                ExpressiveHeroCard(cornerIndex = 0, containerColor = p.mint, blobColor = p.sky) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 190.dp)
+                            .padding(horizontal = 20.dp, vertical = 28.dp)
+                    ) {
+                        Text(
+                            text = session.currentPrompt.orEmpty(),
+                            color = p.onMint,
+                            fontFamily = BricolageFontFamily,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 32.sp,
+                            lineHeight = 38.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ExpressiveSecondaryButton(
+                        label = "Skip",
+                        animationsOn = animationsOn,
+                        onClick = {
+                            feedback?.trigger(HapticEvent.TAP)
+                            session.markSkip(s.foreheadDeck, rng)
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ExpressivePrimaryButton(
+                        label = "Correct (+1)",
+                        containerColor = p.lemon,
+                        contentColor = p.onLemon,
+                        animationsOn = animationsOn,
+                        onClick = {
+                            feedback?.trigger(HapticEvent.SUCCESS)
+                            session.markCorrect(s.foreheadDeck, rng)
+                        },
+                        modifier = Modifier.weight(1.4f)
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        session.finishRound(s.playerSlots.size) { playerIdx, pts ->
+                            s.playerSlots.getOrNull(playerIdx)?.let { s.awardPoints(listOf(it.id), pts) }
+                        }
+                    },
+                    shape = CircleShape,
+                    border = BorderStroke(1.dp, p.outline),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) {
+                    Text("End round", color = p.text)
+                }
+            }
+
+            ForeheadPhase.SUMMARY -> {
+                if (session.correctCount > 0) ConfettiOverlay(animationsOn = animationsOn)
+                ExpressiveHeroCard(cornerIndex = 3, containerColor = p.surfaceHigh, blobColor = p.mint) {
+                    Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("${guesser.name} RESULT", style = MaterialTheme.typography.labelMedium, color = p.mint)
+                        Text(
+                            "${session.correctCount} guessed · ${session.skipCount} skipped",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = p.text
+                        )
+                        session.outcomes.forEach { outcome ->
+                            Text(
+                                text = "${if (outcome.guessedCorrectly) "[+1]" else "[Skip]"} ${outcome.prompt}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (outcome.guessedCorrectly) p.mint else p.textMuted
+                            )
+                        }
+                    }
+                }
+
+                ExpressivePrimaryButton(
+                    label = "Next player & play again",
+                    containerColor = p.mint,
+                    contentColor = p.onMint,
+                    animationsOn = animationsOn,
+                    onClick = {
+                        session.advanceNextGuesser(s.playerSlots.size)
+                        session.startPromptPool(s.foreheadDeck, rng)
+                    }
+                )
+                ExpressiveSecondaryButton(
+                    label = "Change setup",
+                    animationsOn = animationsOn,
+                    onClick = { session.resetToSetup() },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+    }
+}

@@ -300,6 +300,90 @@ fun DevilMascotMark(accent: Color, ink: Color, modifier: Modifier = Modifier) {
     }
 }
 
+@Composable
+fun ArcadeGridIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width; val h = size.height
+        val pad = w * 0.16f
+        val cell = w * 0.28f
+        val gap = w * 0.12f
+        val cr = CornerRadius(w * 0.09f, w * 0.09f)
+        drawRoundRect(tint, topLeft = Offset(pad, pad), size = Size(cell, cell), cornerRadius = cr)
+        drawRoundRect(tint, topLeft = Offset(pad + cell + gap, pad), size = Size(cell, cell), cornerRadius = cr)
+        drawRoundRect(tint, topLeft = Offset(pad, pad + cell + gap), size = Size(cell, cell), cornerRadius = cr)
+        drawRoundRect(
+            tint,
+            topLeft = Offset(pad + cell + gap, pad + cell + gap),
+            size = Size(cell, cell),
+            cornerRadius = cr,
+            style = Stroke(width = w * 0.08f)
+        )
+    }
+}
+
+@Composable
+fun ClapperIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width; val h = size.height
+        val sw = w * 0.085f
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(w * 0.16f, h * 0.36f),
+            size = Size(w * 0.68f, h * 0.46f),
+            cornerRadius = CornerRadius(w * 0.10f, w * 0.10f),
+            style = Stroke(width = sw)
+        )
+        drawLine(tint, Offset(w * 0.16f, h * 0.30f), Offset(w * 0.80f, h * 0.16f), strokeWidth = sw, cap = StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.34f, h * 0.26f), Offset(w * 0.42f, h * 0.36f), strokeWidth = sw * 0.85f, cap = StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.56f, h * 0.21f), Offset(w * 0.64f, h * 0.36f), strokeWidth = sw * 0.85f, cap = StrokeCap.Round)
+    }
+}
+
+@Composable
+fun ForeheadCardIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width; val h = size.height
+        val sw = w * 0.085f
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(w * 0.18f, h * 0.20f),
+            size = Size(w * 0.64f, h * 0.44f),
+            cornerRadius = CornerRadius(w * 0.10f, w * 0.10f),
+            style = Stroke(width = sw)
+        )
+        drawLine(tint, Offset(w * 0.32f, h * 0.38f), Offset(w * 0.68f, h * 0.38f), strokeWidth = sw, cap = StrokeCap.Round)
+        drawArc(
+            color = tint,
+            startAngle = 15f,
+            sweepAngle = 150f,
+            useCenter = false,
+            topLeft = Offset(w * 0.28f, h * 0.62f),
+            size = Size(w * 0.44f, h * 0.22f),
+            style = Stroke(width = sw, cap = StrokeCap.Round)
+        )
+    }
+}
+
+@Composable
+fun BanSlashIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width; val h = size.height
+        val sw = w * 0.09f
+        drawCircle(tint, radius = w * 0.36f, style = Stroke(width = sw))
+        drawLine(tint, Offset(w * 0.26f, h * 0.74f), Offset(w * 0.74f, h * 0.26f), strokeWidth = sw, cap = StrokeCap.Round)
+    }
+}
+
+@Composable
+fun PauseBarsIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width; val h = size.height
+        val cr = CornerRadius(w * 0.08f, w * 0.08f)
+        drawRoundRect(tint, topLeft = Offset(w * 0.26f, h * 0.22f), size = Size(w * 0.17f, h * 0.56f), cornerRadius = cr)
+        drawRoundRect(tint, topLeft = Offset(w * 0.57f, h * 0.22f), size = Size(w * 0.17f, h * 0.56f), cornerRadius = cr)
+    }
+}
+
 // ---------------------------- Reusable Expressive Primitives ----------------------------
 
 @Composable

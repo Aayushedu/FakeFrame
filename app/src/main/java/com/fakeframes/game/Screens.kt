@@ -381,6 +381,50 @@ fun HomeScreen(
             }
         }
 
+        // Card 4: Party Pack Hub (5 additional pass-and-play games)
+        StaggeredEntry(index = 3, animationsOn = animationsOn) {
+            ExpressiveHeroCard(
+                cornerIndex = 3,
+                containerColor = p.sky,
+                blobColor = p.mint,
+                onClick = { s.navigateTo("party_hub") }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 22.dp, vertical = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(50.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF06203F).copy(alpha = 0.90f))
+                    ) {
+                        ArcadeGridIcon(tint = p.sky, modifier = Modifier.size(24.dp))
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Party Pack", style = MaterialTheme.typography.headlineSmall, color = p.onSky)
+                        Text(
+                            "5 more games · Charades, Forehead, Forbidden, Likely & Categories.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = p.onSky.copy(alpha = 0.86f)
+                        )
+                    }
+                    Surface(shape = CircleShape, color = Color(0xFF06203F).copy(alpha = 0.86f)) {
+                        Text(
+                            text = "5 GAMES",
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                        )
+                    }
+                }
+            }
+        }
+
         // Compact Movie Library link (Bundled offline DB + Wikidata cache + starter)
         ExpressiveSecondaryButton(
             label = "Movie library · ${s.cached.size} cached (${s.totalKnownLibraryCount()} total)",

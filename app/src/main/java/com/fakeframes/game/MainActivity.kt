@@ -130,7 +130,7 @@ fun Game(
     var helpMode by remember { mutableStateOf<String?>(null) }
 
     val navigate: (String) -> Unit = { target ->
-        if (s.screen in listOf("reveal", "discussion", "vote", "party")) {
+        if (s.isActiveRound() || s.screen == "party") {
             pendingNavigation = target
         } else {
             s.navigateTo(target)
@@ -139,7 +139,8 @@ fun Game(
 
     BackHandler(enabled = s.screen != "home") {
         val backTarget = when (s.screen) {
-            "setup", "library", "players", "settings" -> "home"
+            "setup", "library", "players", "settings", "party_hub" -> "home"
+            "charades", "forehead", "forbidden", "likely", "categories" -> "party_hub"
             "party" -> "setup"
             "result" -> "setup"
             else -> "setup"
@@ -215,6 +216,23 @@ fun Game(
                                         s = s,
                                         animationsOn = animationsOn,
                                         onShowHelp = { helpMode = "party" }
+                                    )
+                                    "party_hub" -> PartyPackHubScreen(
+                                        s = s,
+                                        animationsOn = animationsOn,
+                                        onShowHelp = { helpMode = it }
+                                    )
+                                    "charades" -> MovieCharadesScreen(
+                                        s = s,
+                                        animationsOn = animationsOn,
+                                        onRequestLeave = { navigate("party_hub") },
+                                        onShowHelp = { helpMode = "charades" }
+                                    )
+                                    "forehead" -> ForeheadGuessScreen(
+                                        s = s,
+                                        animationsOn = animationsOn,
+                                        onRequestLeave = { navigate("party_hub") },
+                                        onShowHelp = { helpMode = "forehead" }
                                     )
                                     "settings" -> ThemesAndSettingsScreen(
                                         s = s,
@@ -317,6 +335,16 @@ fun Game(
                 "Choose 3–20 players and movie filters. Everyone passes the phone and checks their private card: crew players see the movie title, release year, cast, director, and genres; impostors see only the movie's genre and main actor. Discuss without naming the film, then vote privately. Winning team players earn +1 point each; ties earn 0 points."
             "word" -> "How to play · Word Impostor" to
                 "Completely offline bluffing! Most players see the secret word while impostors get either the broad word category or no hint at all. Take turns giving clues without saying the word, then vote privately."
+            "charades" -> "How to play · Movie Charades" to
+                "One player secretly reveals a movie title without showing the screen, then acts it out silently while teammates guess. Tap Correct (+1 pt) or Skip to advance. Timers pause cleanly if you step away."
+            "forehead" -> "How to play · Forehead Guess" to
+                "Hold the phone on your forehead facing away from yourself so only the group sees the prompt. They shout clues while you guess! Another player taps Correct (+1) or Skip. Default deck is Movies, plus verified Actors and Characters."
+            "forbidden" -> "How to play · Forbidden Words" to
+                "After a private card reveal, describe the target word without saying any forbidden word underneath it! Correct = +1 pt, Skip = 0 pts, Forbidden word used = 0 pts."
+            "likely" -> "How to play · Most Likely To" to
+                "Preview a lighthearted prompt (skip or replace freely), then pass the phone privately so everyone votes for one player. Results show winners and ties neutrally, with optional +1 scoring."
+            "categories" -> "How to play · Categories Countdown" to
+                "Pick a category and start the shared per-turn countdown. Each player names something fitting the category before time expires. The host taps Valid answer / Next player or Out when someone repeats, blanks, or times out."
             else -> "How to play · Spotlight Shuffle" to
                 "Add your own Truth and Dare prompts in-app or import a .txt file ('Truth: ...' / 'Dare: ...' lines). Spin the wheel to pick a player uniformly, draw from Truth or Dare without repeats, and skip or pass freely at no penalty."
         }
