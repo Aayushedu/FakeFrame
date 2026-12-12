@@ -1,10 +1,10 @@
 {
   "project": "Fake Frame — Offline Malayalam Movie Database Upgrade",
-  "updated_at": "2026-12-12T11:49:45Z",
+  "updated_at": "2026-12-12T12:07:56Z",
   "paused": false,
   "git": {
     "branch": "main",
-    "commit": "9260a14",
+    "commit": "1412ed3",
     "dirty": true
   },
   "checkpoints": {
@@ -364,14 +364,29 @@
     "CP17": {
       "id": "CP17",
       "title": "Verify unit tests, lint, 3-AVD instrumented tests, and final APK/source delivery",
-      "status": "pending",
-      "updated_at": null,
-      "completed_work": [],
+      "status": "completed",
+      "updated_at": "2026-12-12T12:07:56Z",
+      "completed_work": [
+        "Verified 26/26 JVM unit tests, 0 Lint errors, clean debug & unsigned release APK builds",
+        "Verified 57/57 connectedDebugAndroidTest executions across FakeFrames_Phone (19/19 with Wi-Fi+Data OFF), FakeFrames_SmallPhone (19/19), and FakeFrames_Tablet (19/19)",
+        "Inspected Home and Party Pack screenshots across Phone, SmallPhone, and Tablet layouts cleanly",
+        "Updated CHECKPOINTS.md, README.md, and packaged ../FakeFrame-debug.apk + ../FakeFrame-Android-Source.zip cleanly"
+      ],
       "remaining_work": [],
-      "artifacts": [],
-      "validation": [],
+      "artifacts": [
+        "../FakeFrame-debug.apk",
+        "app/build/outputs/apk/debug/app-debug.apk",
+        "app/build/outputs/apk/release/app-release-unsigned.apk",
+        "../FakeFrame-Android-Source.zip",
+        "CHECKPOINTS.md"
+      ],
+      "validation": [
+        "26/26 unit tests PASS",
+        "57/57 instrumented UI tests PASS across 3 AVDs (0 failures, 0 skipped)",
+        "0 lint errors, apksigner verified"
+      ],
       "errors": [],
-      "next_action": ""
+      "next_action": "Delivered and verified all 8 party game modes."
     }
   },
   "metrics": {
@@ -392,7 +407,9 @@
     "sqlite_sha256": "c5c2d61dbdec9cfd398746b9393bb55eec79b5d00458088bf9a06888ee102ff0",
     "previous_debug_apk_bytes": 12984910,
     "updated_debug_apk_bytes": 13201271,
-    "updated_release_apk_bytes": 9721794
+    "updated_release_apk_bytes": 9721794,
+    "five_games_debug_apk_bytes": 13397871,
+    "five_games_release_apk_bytes": 9852866
   },
   "changelog": [
     {
@@ -488,6 +505,17 @@
         "app/src/main/java/com/fakeframes/game/Screens.kt",
         "README.md",
         "CHECKPOINTS.md"
+      ]
+    },
+    {
+      "time": "2026-12-12T12:07:56Z",
+      "cp": "CP17",
+      "summary": "Checkpoint 9 (CP17): Five new party games verified across 26/26 unit tests and 57/57 UI tests on Phone (offline), SmallPhone, and Tablet",
+      "files": [
+        "CHECKPOINTS.md",
+        "README.md",
+        "checkpoints/PROGRESS.md",
+        "checkpoints/state.json"
       ]
     }
   ],

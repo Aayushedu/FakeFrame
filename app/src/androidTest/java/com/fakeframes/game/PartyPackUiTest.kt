@@ -205,7 +205,10 @@ class PartyPackUiTest {
         rule.onNodeWithText("Movie Impostor").performScrollTo().performClick()
         rule.onNodeWithText("Add at least 3 players", substring = true).performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Roll the reel").performScrollTo().assertIsNotEnabled()
-        rule.onNodeWithContentDescription("Back to Home").performClick()
+        rule.onNodeWithContentDescription("Back to Home").performScrollTo().performClick()
+        rule.waitUntil(5_000) {
+            rule.onAllNodesWithText("Party Pack").fetchSemanticsNodes().isNotEmpty()
+        }
 
         // Play Movie Charades with 2 players, background via ON_PAUSE, then rotate cleanly
         rule.onNodeWithText("Party Pack").performScrollTo().performClick()

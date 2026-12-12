@@ -1,8 +1,8 @@
 # Fake Frame — Offline Malayalam Database Progress
 
-- **Updated (UTC):** 2026-12-12T11:49:45Z
+- **Updated (UTC):** 2026-12-12T12:07:56Z
 - **Paused:** `False`
-- **Git:** branch=`main`, commit=`9260a14`, dirty=`True`
+- **Git:** branch=`main`, commit=`1412ed3`, dirty=`True`
 
 ## Checkpoints
 
@@ -222,7 +222,24 @@
   - MostLikelyTo & CategoriesCountdown passed on FakeFrames_Phone(AVD) - 16 prior to 7th test addition
 - **Next action:** Execute Task 6 (CP17): Clean build + lint + offline Airplane Mode + full 19-test regression suite across Phone, SmallPhone, and Tablet
 
-### CP17 — Verify unit tests, lint, 3-AVD instrumented tests, and final APK/source delivery `[PENDING]` (pending)
+### CP17 — Verify unit tests, lint, 3-AVD instrumented tests, and final APK/source delivery `[DONE]` (completed)
+- **Last update:** 2026-12-12T12:07:56Z
+- **Completed:**
+  - Verified 26/26 JVM unit tests, 0 Lint errors, clean debug & unsigned release APK builds
+  - Verified 57/57 connectedDebugAndroidTest executions across FakeFrames_Phone (19/19 with Wi-Fi+Data OFF), FakeFrames_SmallPhone (19/19), and FakeFrames_Tablet (19/19)
+  - Inspected Home and Party Pack screenshots across Phone, SmallPhone, and Tablet layouts cleanly
+  - Updated CHECKPOINTS.md, README.md, and packaged ../FakeFrame-debug.apk + ../FakeFrame-Android-Source.zip cleanly
+- **Artifacts:**
+  - `../FakeFrame-debug.apk`
+  - `app/build/outputs/apk/debug/app-debug.apk`
+  - `app/build/outputs/apk/release/app-release-unsigned.apk`
+  - `../FakeFrame-Android-Source.zip`
+  - `CHECKPOINTS.md`
+- **Validation:**
+  - 26/26 unit tests PASS
+  - 57/57 instrumented UI tests PASS across 3 AVDs (0 failures, 0 skipped)
+  - 0 lint errors, apksigner verified
+- **Next action:** Delivered and verified all 8 party game modes.
 
 ## Metrics
 
@@ -244,3 +261,5 @@
 - **previous_debug_apk_bytes:** `12984910`
 - **updated_debug_apk_bytes:** `13201271`
 - **updated_release_apk_bytes:** `9721794`
+- **five_games_debug_apk_bytes:** `13397871`
+- **five_games_release_apk_bytes:** `9852866`

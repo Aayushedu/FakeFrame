@@ -128,3 +128,19 @@ No credentials, tokens, signing keystores, or private user data are recorded her
   - `FakeFrames_Tablet` `:app:connectedDebugAndroidTest`: PASS (`12/12` passed, `0` failed, `0` skipped).
   - `FakeFrames_Phone` `:app:connectedDebugAndroidTest`: PASS (`12/12` passed, `0` failed, `0` skipped).
   - Debug APK `app-debug.apk`: `13,201,271` bytes; unsigned release APK `app-release-unsigned.apk`: `9,721,794` bytes.
+
+---
+
+## Checkpoint 9 — Five New Party Games (`CP12`–`CP17`)
+- **Date:** 2026-12-12
+- **Status:** COMPLETED (VERIFIED — SEE `checkpoints/PROGRESS.md` & `checkpoints/state.json`)
+- **Completed work:**
+  - Created pre-change Git tag `pre-five-party-games` (at `79c1001`), backup archive `../FakeFrame_backup_pre_5games.zip`, design spec (`docs/superpowers/specs/2026-12-11-five-new-party-games-design.md`), and TDD implementation plan (`docs/superpowers/plans/2026-12-11-five-new-party-games.md`).
+  - Added repository deck queries (`queryFilteredTitles`, `queryDistinctActors`, `queryDistinctCharacters`, `loadDeckPrompts`) reading `assets/movies.db` + Wikidata cache + starter movies off the main thread without duplicating `movies.db`, and lowered flexible roster floor to `2–20` players while retaining `3+` enforcement for Impostor modes.
+  - Implemented `PartyPackEngine.kt` (`PartyRoundTimer` with `Lifecycle.Event.ON_PAUSE` freeze, `NonRepeatingDeck`, starter decks, custom `.txt`/in-app prompt parser, and 5 game state machines) and `PartyPackScreens.kt` (`PartyPackHubScreen`, `MovieCharadesScreen`, `ForeheadGuessScreen`, `ForbiddenWordsScreen`, `MostLikelyToScreen`, `CategoriesCountdownScreen`), accessible via the `"Party Pack"` Home card and wired in `MainActivity.kt` with active-round leave confirmation & help dialogs.
+- **Commands & test results:**
+  - Clean build + JVM unit tests + Lint (`.\gradlew.bat --no-daemon clean :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease`): PASS (`26/26` unit tests [`GameStateTest` 11, `MovieRepositoryTest` 4, `PartyModeTest` 2, `PartyPackEngineTest` 9], `0` lint errors / `32` warnings, `lintVitalRelease` + `assembleRelease` PASS).
+  - `FakeFrames_Phone` (`1080x2400 @ 420dpi`, Wi-Fi + Data disabled): PASS (`19/19` passed, `0` failed, `0` skipped), including lifecycle `ON_PAUSE` timer freeze, 2-player roster boundary, rotation, and offline `PartyPackUiTest`.
+  - `FakeFrames_SmallPhone` (`720x1280 @ 320dpi`): PASS (`19/19` passed, `0` failed, `0` skipped).
+  - `FakeFrames_Tablet` (`2560x1600 @ 320dpi`): PASS (`19/19` passed, `0` failed, `0` skipped).
+  - Debug APK `app-debug.apk`: `13,397,871` bytes; unsigned release APK `app-release-unsigned.apk`: `9,852,866` bytes; zero emulators left running (`adb devices -l` empty).

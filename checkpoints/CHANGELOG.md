@@ -35,3 +35,8 @@
   - `app/src/main/java/com/fakeframes/game/Screens.kt`
   - `README.md`
   - `CHECKPOINTS.md`
+- **2026-12-12T12:07:56Z** [CP17]: Checkpoint 9 (CP17): Five new party games verified across 26/26 unit tests and 57/57 UI tests on Phone (offline), SmallPhone, and Tablet
+  - `CHECKPOINTS.md`
+  - `README.md`
+  - `checkpoints/PROGRESS.md`
+  - `checkpoints/state.json`

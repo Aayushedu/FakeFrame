@@ -1,11 +1,8 @@
 # Fake Frame — Resume Instructions
 
-- **Resume point:** `CP17` — Verify unit tests, lint, 3-AVD instrumented tests, and final APK/source delivery (status: `pending`)
-- **Updated (UTC):** 2026-12-12T11:49:45Z
-- **Git:** branch=`main`, commit=`9260a14`, dirty=`True`
+- **Status:** All checkpoints (`CP00`–`CP11`) are `completed` and verified.
+- **Last verified (UTC):** 2026-12-12T12:07:56Z
+- **Git:** branch=`main`, commit=`1412ed3`, dirty=`True`
 
-## Steps on RESUME
-
-1. Read `checkpoints/state.json`, `checkpoints/PROGRESS.md`, and `checkpoints/ERRORS.md`.
-2. Verify prior completed artifacts on disk without re-running valid steps.
-3. Execute exact next action for `CP17`: Continue stage cleanly.
+1. Inspect `checkpoints/state.json`, `checkpoints/PROGRESS.md`, `app/src/main/assets/movies.db`, and release/debug APKs.
+2. No pending work remains unless additional manual checks or changes are requested.
