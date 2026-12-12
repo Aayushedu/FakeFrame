@@ -1366,3 +1366,657 @@ fun ForbiddenWordsScreen(
         }
     }
 }
+
+// ---------------------------- 4. Most Likely To ("likely") ----------------------------
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun MostLikelyToScreen(
+    s: GameState,
+    animationsOn: Boolean,
+    onRequestLeave: () -> Unit,
+    onShowHelp: () -> Unit
+) {
+    val context = LocalContext.current
+    val p = LocalFakeFramePalette.current
+    val feedback = LocalFeedback.current
+    val session = s.mostLikelySession
+    val rng = remember { SecureRandom().asKotlinRandom() }
+    val palette = playerColorPalette(p)
+
+    val customPrefs = remember { context.getSharedPreferences("most_likely_custom", Context.MODE_PRIVATE) }
+    val spotlightPrefs = remember { context.getSharedPreferences("party_prompts", Context.MODE_PRIVATE) }
+
+    var customPrompts by remember {
+        mutableStateOf(
+            runCatching {
+                val arr = JSONArray(customPrefs.getString("items", "[]"))
+                (0 until arr.length()).mapNotNull { i ->
+                    arr.optString(i).trim().takeIf { it.isNotBlank() }
+                }
+            }.getOrDefault(emptyList())
+        )
+    }
+
+    val compatibleSpotlightPrompts = remember(spotlightPrefs) {
+        runCatching {
+            val arr = JSONArray(spotlightPrefs.getString("items", "[]"))
+            (0 until arr.length()).mapNotNull { i ->
+                arr.optJSONObject(i)?.let { obj ->
+                    if (!obj.optBoolean("dare")) {
+                        obj.optString("text").trim().takeIf { it.length >= 6 }
+                    } else null
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    var promptDraft by remember { mutableStateOf("") }
+    var deckNotice by remember { mutableStateOf("") }
+
+    fun saveCustomPrompts(updated: List<String>) {
+        customPrompts = updated
+        customPrefs.edit().putString("items", JSONArray(updated).toString()).apply()
+    }
+
+    val activePool = remember(session.customOnly, session.includeCustomPrompts, customPrompts, compatibleSpotlightPrompts) {
+        val customMerged = (customPrompts + if (session.includeCustomPrompts) compatibleSpotlightPrompts else emptyList())
+            .distinctBy { it.lowercase() }
+        if (session.customOnly) {
+            customMerged
+        } else if (session.includeCustomPrompts) {
+            (mostLikelyToStarterDeck + customMerged).distinctBy { it.lowercase() }
+        } else {
+            mostLikelyToStarterDeck
+        }
+    }
+
+    LaunchedEffect(activePool) {
+        s.mostLikelyDeck.reset(activePool)
+        if (activePool.isNotEmpty() && activePool.none { it.equals(session.currentPrompt, ignoreCase = true) }) {
+            session.preparePrompt(s.mostLikelyDeck, rng)
+        }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                readPartyTextSafely(stream)
+            } ?: throw java.io.IOException("Could not open selected file.")
+        }.onSuccess { text ->
+            val added = parseCompatibleCustomLikelyPrompts(text, customPrompts)
+            if (added.isNotEmpty()) {
+                saveCustomPrompts(customPrompts + added)
+                deckNotice = "Imported ${added.size} custom prompt(s)."
+                feedback?.trigger(HapticEvent.CONFIRM)
+            } else {
+                deckNotice = "No new compatible prompts found (Dare lines are skipped)."
+                feedback?.trigger(HapticEvent.ERROR)
+            }
+        }.onFailure { err ->
+            deckNotice = err.message ?: "Unable to read prompt file."
+            feedback?.trigger(HapticEvent.ERROR)
+        }
+    }
+
+    fun submitCustomPrompt() {
+        val added = parseCompatibleCustomLikelyPrompts(promptDraft, customPrompts)
+        if (added.isNotEmpty()) {
+            saveCustomPrompts(customPrompts + added)
+            promptDraft = ""
+            deckNotice = "Added '${added.first()}'"
+            feedback?.trigger(HapticEvent.CONFIRM)
+        } else {
+            deckNotice = "Enter at least 6 characters (not a duplicate)."
+            feedback?.trigger(HapticEvent.ERROR)
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        ScreenHeader(
+            title = "Most Likely To",
+            backDescription = "Back",
+            isClose = session.phase == MostLikelyPhase.VOTE_HANDOFF,
+            onBack = {
+                if (session.phase == MostLikelyPhase.VOTE_HANDOFF) {
+                    onRequestLeave()
+                } else {
+                    s.navigateTo("party_hub")
+                }
+            },
+            trailing = {
+                ModeHeaderActions(
+                    onShowHelp = onShowHelp,
+                    onHome = { if (s.isActiveRound()) onRequestLeave() else s.navigateTo("home") }
+                )
+            }
+        )
+
+        when (session.phase) {
+            MostLikelyPhase.PROMPT_PREVIEW -> {
+                ExpressiveHeroCard(cornerIndex = 0, containerColor = p.sky, blobColor = p.mint) {
+                    Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("PROMPT PREVIEW", style = MaterialTheme.typography.labelMedium, color = p.onSky)
+                        Text(
+                            text = if (activePool.isEmpty()) "No prompts selected yet." else session.currentPrompt,
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = p.onSky
+                        )
+                        Text(
+                            text = "Everyone privately votes for who fits best. Ties stay friendly!",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = p.onSky.copy(alpha = 0.85f)
+                        )
+                    }
+                }
+
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ExpressiveSecondaryButton(
+                        label = "Skip prompt",
+                        enabled = activePool.isNotEmpty(),
+                        animationsOn = animationsOn,
+                        onClick = {
+                            feedback?.trigger(HapticEvent.TAP)
+                            session.preparePrompt(s.mostLikelyDeck, rng)
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ExpressivePrimaryButton(
+                        label = "Start secret voting",
+                        containerColor = p.lemon,
+                        contentColor = p.onLemon,
+                        enabled = activePool.isNotEmpty() && s.hasValidPlayers(2),
+                        animationsOn = animationsOn,
+                        onClick = { session.startVoting() },
+                        modifier = Modifier.weight(1.3f)
+                    )
+                }
+
+                if (activePool.isEmpty()) {
+                    Text(
+                        "No custom prompts available. Add one below or turn off Custom only.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = p.pink
+                    )
+                }
+
+                ExpressiveSwitchRow(
+                    title = "Optional scoring (+1 pt)",
+                    subtitle = if (session.keepScore) "Adds +1 pt to winner(s) scoreboard" else "Casual conversation mode (no points)",
+                    checked = session.keepScore,
+                    animationsOn = animationsOn,
+                    onCheckedChange = { session.keepScore = it }
+                )
+
+                ExpressiveSwitchRow(
+                    title = "Custom prompts only",
+                    subtitle = "Starter deck (${mostLikelyToStarterDeck.size}) + custom (${customPrompts.size}) when off",
+                    checked = session.customOnly,
+                    animationsOn = animationsOn,
+                    onCheckedChange = { session.customOnly = it }
+                )
+
+                Surface(shape = RoundedCornerShape(20.dp), color = p.surface) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            "Custom prompts saved: ${customPrompts.size}" +
+                                if (compatibleSpotlightPrompts.isNotEmpty()) " (+${compatibleSpotlightPrompts.size} Truth prompts compatible)" else "",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = p.text
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                value = promptDraft,
+                                onValueChange = { promptDraft = it },
+                                singleLine = true,
+                                placeholder = { Text("Add a 'Who is most likely to...' prompt") },
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                keyboardActions = KeyboardActions(onDone = { submitCustomPrompt() }),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedTextColor = p.text,
+                                    unfocusedTextColor = p.text,
+                                    focusedBorderColor = p.lemon,
+                                    unfocusedBorderColor = p.outline.copy(alpha = 0.4f)
+                                ),
+                                modifier = Modifier.weight(1f)
+                            )
+                            ExpressiveSecondaryButton(
+                                label = "Add prompt",
+                                animationsOn = animationsOn,
+                                onClick = { submitCustomPrompt() }
+                            )
+                        }
+                        ExpressiveSecondaryButton(
+                            label = "Import .txt prompts",
+                            animationsOn = animationsOn,
+                            onClick = { importLauncher.launch(arrayOf("text/plain")) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        if (deckNotice.isNotBlank()) {
+                            Text(deckNotice, style = MaterialTheme.typography.bodySmall, color = p.lemon)
+                        }
+                    }
+                }
+            }
+
+            MostLikelyPhase.VOTE_HANDOFF -> {
+                val voter = s.playerSlots.getOrNull(session.voterIndex) ?: return
+                LinearProgressIndicator(
+                    progress = { (session.voterIndex + 1).toFloat() / s.playerSlots.size.coerceAtLeast(1) },
+                    color = p.sky,
+                    trackColor = p.surfaceHigh,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    "Vote ${session.voterIndex + 1} of ${s.playerSlots.size}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = p.textMuted
+                )
+                if (!session.revealChoices) {
+                    HandoffPrivacyCard(
+                        badgeLabel = "PRIVATE BALLOT",
+                        recipientName = voter.name,
+                        subtitle = "Pass phone privately before tapping to reveal the voting choices.",
+                        ctaLabel = "Reveal voting choices",
+                        accentColor = p.sky,
+                        onAccentColor = p.onSky,
+                        animationsOn = animationsOn,
+                        onReveal = { session.revealBallot() }
+                    )
+                } else {
+                    Text(session.currentPrompt, style = MaterialTheme.typography.titleMedium, color = p.text)
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        s.playerSlots.chunked(2).forEach { pair ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                pair.forEach { target ->
+                                    val targetIdx = s.playerSlots.indexOfFirst { it.id == target.id }
+                                    val spec = palette[target.colorIndex.mod(palette.size)]
+                                    Surface(
+                                        onClick = {
+                                            feedback?.trigger(HapticEvent.SELECT)
+                                            session.castVote(targetIdx, s.playerSlots.size) { winners ->
+                                                val ids = winners.mapNotNull { w -> s.playerSlots.getOrNull(w)?.id }
+                                                s.awardPoints(ids, 1)
+                                            }
+                                        },
+                                        shape = expressiveCardShape(targetIdx),
+                                        color = spec.fill,
+                                        modifier = Modifier.weight(1f).heightIn(min = 64.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        ) {
+                                            PlayerAvatar(player = target, index = targetIdx, size = 34.dp)
+                                            Text(
+                                                text = target.name,
+                                                color = spec.onFill,
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                }
+                                if (pair.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
+
+            MostLikelyPhase.RESULTS -> {
+                val winnerNames = session.winnerIndices.mapNotNull { idx -> s.playerSlots.getOrNull(idx)?.name }
+                if (!session.isTie && winnerNames.isNotEmpty()) {
+                    ConfettiOverlay(animationsOn = animationsOn)
+                }
+                ExpressiveHeroCard(
+                    cornerIndex = 1,
+                    containerColor = p.surfaceHigh,
+                    blobColor = if (session.isTie) p.lemon else p.sky
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(session.currentPrompt, style = MaterialTheme.typography.titleMedium, color = p.textMuted)
+                        Text(
+                            text = when {
+                                session.isTie -> "Friendly tie between ${winnerNames.joinToString(" & ")}!"
+                                winnerNames.isNotEmpty() -> "${winnerNames.first()} was voted most likely!"
+                                else -> "Votes are in!"
+                            },
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = p.text
+                        )
+                        Text(
+                            text = if (session.keepScore) {
+                                "+1 scoreboard point awarded to ${winnerNames.joinToString(", ")}."
+                            } else {
+                                "Casual mode · Conversation starter (no score points changed)."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = p.lemon
+                        )
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    s.playerSlots.forEachIndexed { idx, slot ->
+                        val count = session.voteCounts[idx] ?: 0
+                        val spec = palette[slot.colorIndex.mod(palette.size)]
+                        Surface(
+                            shape = CircleShape,
+                            color = if (idx in session.winnerIndices) spec.fill else p.surface,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                PlayerAvatar(player = slot, index = idx, size = 34.dp)
+                                Text(
+                                    slot.name,
+                                    color = if (idx in session.winnerIndices) spec.onFill else p.text,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = if (count == 1) "1 vote" else "$count votes",
+                                    color = if (idx in session.winnerIndices) spec.onFill else p.textMuted,
+                                    style = MaterialTheme.typography.labelLarge
+                                )
+                            }
+                        }
+                    }
+                }
+
+                ExpressivePrimaryButton(
+                    label = "Next prompt · Play again",
+                    containerColor = p.sky,
+                    contentColor = p.onSky,
+                    animationsOn = animationsOn,
+                    onClick = { session.preparePrompt(s.mostLikelyDeck, rng) }
+                )
+                ExpressiveSecondaryButton(
+                    label = "Back to Party Pack",
+                    animationsOn = animationsOn,
+                    onClick = {
+                        session.resetToPreview()
+                        s.navigateTo("party_hub")
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+    }
+}
+
+// ---------------------------- 5. Categories Countdown ("categories") ----------------------------
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun CategoriesCountdownScreen(
+    s: GameState,
+    animationsOn: Boolean,
+    onRequestLeave: () -> Unit,
+    onShowHelp: () -> Unit
+) {
+    val p = LocalFakeFramePalette.current
+    val feedback = LocalFeedback.current
+    val session = s.categoriesSession
+    val rng = remember { SecureRandom().asKotlinRandom() }
+    val palette = playerColorPalette(p)
+
+    if (session.phase == CategoriesPhase.PLAYING) {
+        LifecycleTimerTicker(timer = session.timer, feedback = feedback) {
+            feedback?.trigger(HapticEvent.ERROR)
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        ScreenHeader(
+            title = "Categories Countdown",
+            backDescription = "Back",
+            isClose = session.phase == CategoriesPhase.PLAYING,
+            onBack = {
+                if (session.phase == CategoriesPhase.PLAYING) {
+                    onRequestLeave()
+                } else {
+                    s.navigateTo("party_hub")
+                }
+            },
+            trailing = {
+                ModeHeaderActions(
+                    onShowHelp = onShowHelp,
+                    onHome = { if (s.isActiveRound()) onRequestLeave() else s.navigateTo("home") }
+                )
+            }
+        )
+
+        when (session.phase) {
+            CategoriesPhase.SETUP -> {
+                ExpressiveHeroCard(cornerIndex = 3, containerColor = p.surfaceHigh, blobColor = p.pink) {
+                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("HOW TO PLAY", style = MaterialTheme.typography.labelMedium, color = p.pink)
+                        Text(
+                            "Take turns naming something in the category before time runs out. The group judges spoken answers: host taps Valid answer / Next player or Out.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = p.text
+                        )
+                    }
+                }
+
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("CHOOSE CATEGORY", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+                    TextButton(onClick = { session.selectedCategory = categoriesCountdownDeck.random(rng) }) {
+                        Text("Random", color = p.lemon)
+                    }
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    categoriesCountdownDeck.forEach { cat ->
+                        ExpressiveChip(
+                            label = cat.title,
+                            selected = session.selectedCategory.id == cat.id,
+                            selectedColor = p.pink,
+                            selectedContentColor = p.onPink,
+                            animationsOn = animationsOn,
+                            onClick = { session.selectedCategory = cat }
+                        )
+                    }
+                }
+
+                Text("SECONDS PER TURN", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+                ArcadeDurationChips(listOf(10, 15, 20, 30), session.turnSeconds, animationsOn) {
+                    session.turnSeconds = it
+                }
+
+                ExpressiveSwitchRow(
+                    title = "Award +1 pt to last survivor",
+                    subtitle = "Winner earns +1 scoreboard point",
+                    checked = session.keepScore,
+                    animationsOn = animationsOn,
+                    onCheckedChange = { session.keepScore = it }
+                )
+
+                ExpressivePrimaryButton(
+                    label = "Start Categories",
+                    containerColor = p.pink,
+                    contentColor = p.onPink,
+                    enabled = s.hasValidPlayers(2),
+                    animationsOn = animationsOn,
+                    onClick = {
+                        session.startRound(
+                            playerCount = s.playerSlots.size,
+                            category = session.selectedCategory,
+                            turnSec = session.turnSeconds
+                        )
+                    }
+                )
+            }
+
+            CategoriesPhase.PLAYING -> {
+                val currentIdx = session.currentPlayerIndex
+                val activePlayer = s.playerSlots.getOrElse(currentIdx) { PlayerSlot(1, "Player 1") }
+
+                RoundTimerBar(timer = session.timer, animationsOn = animationsOn, feedback = feedback)
+
+                if (session.timer.isExpired) {
+                    Surface(shape = RoundedCornerShape(16.dp), color = p.pink) {
+                        Text(
+                            text = "Time's up for ${activePlayer.name}! Tap Out or pass if they beat the buzzer.",
+                            color = p.onPink,
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)
+                        )
+                    }
+                }
+
+                ExpressiveHeroCard(cornerIndex = 1, containerColor = p.surfaceHighest, blobColor = p.pink) {
+                    Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Surface(shape = CircleShape, color = p.pink) {
+                            Text(
+                                "${session.selectedCategory.group.uppercase()} · ${session.activePlayerIndices.size} of ${s.playerSlots.size} players in",
+                                color = p.onPink,
+                                style = MaterialTheme.typography.labelMedium,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                            )
+                        }
+                        Text(session.selectedCategory.title, style = MaterialTheme.typography.displaySmall, color = p.text)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            PlayerAvatar(player = activePlayer, index = currentIdx, size = 46.dp)
+                            Column {
+                                Text("CURRENT TURN", style = MaterialTheme.typography.labelMedium, color = p.lemon)
+                                Text(activePlayer.name, style = MaterialTheme.typography.headlineMedium, color = p.text)
+                            }
+                        }
+                        Text(
+                            "${session.roundAnswersCount} accepted answer(s) this round",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = p.textMuted
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    s.playerSlots.forEachIndexed { idx, slot ->
+                        val isIn = idx in session.activePlayerIndices
+                        val isCurrent = idx == currentIdx
+                        val spec = palette[slot.colorIndex.mod(palette.size)]
+                        Surface(
+                            shape = CircleShape,
+                            color = if (isIn) spec.fill else p.surface,
+                            border = if (isCurrent) BorderStroke(2.5.dp, p.lemon) else null
+                        ) {
+                            Text(
+                                text = if (isIn) slot.name else "${slot.name} (Out)",
+                                color = if (isIn) spec.onFill else p.textMuted.copy(alpha = 0.6f),
+                                style = MaterialTheme.typography.labelMedium,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                            )
+                        }
+                    }
+                }
+
+                ExpressivePrimaryButton(
+                    label = "Valid answer / Next player",
+                    containerColor = p.mint,
+                    contentColor = p.onMint,
+                    animationsOn = animationsOn,
+                    onClick = {
+                        feedback?.trigger(HapticEvent.CONFIRM)
+                        session.markValidAnswer()
+                    }
+                )
+
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ExpressiveSecondaryButton(
+                        label = "Out",
+                        containerColor = p.pink,
+                        contentColor = p.onPink,
+                        animationsOn = animationsOn,
+                        onClick = {
+                            feedback?.trigger(HapticEvent.BUZZ)
+                            session.markCurrentPlayerOut { winnerIdx ->
+                                s.playerSlots.getOrNull(winnerIdx)?.let { s.awardPoints(listOf(it.id), 1) }
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedButton(
+                        onClick = { session.endRoundEarly() },
+                        shape = CircleShape,
+                        border = BorderStroke(1.dp, p.outline),
+                        modifier = Modifier.weight(1f).heightIn(min = 52.dp)
+                    ) {
+                        Text("End round early", color = p.text)
+                    }
+                }
+            }
+
+            CategoriesPhase.SUMMARY -> {
+                val winner = session.winnerIndex?.let { s.playerSlots.getOrNull(it) }
+                if (winner != null && !session.endedEarly) {
+                    ConfettiOverlay(animationsOn = animationsOn)
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    if (winner != null && !session.endedEarly) {
+                        val wSpec = palette[winner.colorIndex.mod(palette.size)]
+                        WinnerBlobHero(
+                            initial = winner.name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "W",
+                            accentColor = wSpec.fill,
+                            animationsOn = animationsOn
+                        )
+                        Text(
+                            "${winner.name} wins Categories Countdown!",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = p.text,
+                            textAlign = TextAlign.Center
+                        )
+                    } else {
+                        Text(
+                            "Round ended early",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = p.text
+                        )
+                    }
+                    Surface(shape = RoundedCornerShape(18.dp), color = p.surface) {
+                        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("CATEGORY: ${session.selectedCategory.title}", style = MaterialTheme.typography.labelMedium, color = p.lemon)
+                            Text("${session.roundAnswersCount} accepted answer(s)", style = MaterialTheme.typography.bodyLarge, color = p.text)
+                            if (session.keepScore && winner != null && !session.endedEarly) {
+                                Text("+1 scoreboard point awarded to ${winner.name}.", style = MaterialTheme.typography.bodySmall, color = p.mint)
+                            }
+                        }
+                    }
+
+                    ExpressivePrimaryButton(
+                        label = "Play again",
+                        containerColor = p.pink,
+                        contentColor = p.onPink,
+                        animationsOn = animationsOn,
+                        onClick = {
+                            session.startRound(
+                                playerCount = s.playerSlots.size,
+                                category = session.selectedCategory,
+                                turnSec = session.turnSeconds
+                            )
+                        }
+                    )
+                    ExpressiveSecondaryButton(
+                        label = "Pick new category",
+                        animationsOn = animationsOn,
+                        onClick = { session.resetToSetup() },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
+    }
+}

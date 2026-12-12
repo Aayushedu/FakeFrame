@@ -1,10 +1,10 @@
 {
   "project": "Fake Frame — Offline Malayalam Movie Database Upgrade",
-  "updated_at": "2026-12-12T11:44:57Z",
+  "updated_at": "2026-12-12T11:49:45Z",
   "paused": false,
   "git": {
     "branch": "main",
-    "commit": "bc3486e",
+    "commit": "9260a14",
     "dirty": true
   },
   "checkpoints": {
@@ -342,14 +342,24 @@
     "CP16": {
       "id": "CP16",
       "title": "Implement Most Likely To and Categories Countdown screens and scoring",
-      "status": "pending",
-      "updated_at": null,
-      "completed_work": [],
+      "status": "completed",
+      "updated_at": "2026-12-12T11:49:45Z",
+      "completed_work": [
+        "Implemented MostLikelyToScreen (family-friendly starter deck, custom prompt composer & .txt import, compatible Truth prompts option, prompt skip, private ballot, neutral ties, optional scoring)",
+        "Implemented CategoriesCountdownScreen (14 general & movie categories, shared turn timer, Valid answer / Next player, Out, timeout alerts, winner celebration, early end)",
+        "Added 7th PartyPackUiTest verifying 2-player roster floor, 3-player Impostor guard, Android ON_PAUSE timer pause/resume, and screen rotation; updated README.md"
+      ],
       "remaining_work": [],
-      "artifacts": [],
-      "validation": [],
+      "artifacts": [
+        "app/src/main/java/com/fakeframes/game/PartyPackScreens.kt",
+        "app/src/androidTest/java/com/fakeframes/game/PartyPackUiTest.kt",
+        "README.md"
+      ],
+      "validation": [
+        "MostLikelyTo & CategoriesCountdown passed on FakeFrames_Phone(AVD) - 16 prior to 7th test addition"
+      ],
       "errors": [],
-      "next_action": ""
+      "next_action": "Execute Task 6 (CP17): Clean build + lint + offline Airplane Mode + full 19-test regression suite across Phone, SmallPhone, and Tablet"
     },
     "CP17": {
       "id": "CP17",

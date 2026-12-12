@@ -240,6 +240,18 @@ fun Game(
                                         onRequestLeave = { navigate("party_hub") },
                                         onShowHelp = { helpMode = "forbidden" }
                                     )
+                                    "likely" -> MostLikelyToScreen(
+                                        s = s,
+                                        animationsOn = animationsOn,
+                                        onRequestLeave = { navigate("party_hub") },
+                                        onShowHelp = { helpMode = "likely" }
+                                    )
+                                    "categories" -> CategoriesCountdownScreen(
+                                        s = s,
+                                        animationsOn = animationsOn,
+                                        onRequestLeave = { navigate("party_hub") },
+                                        onShowHelp = { helpMode = "categories" }
+                                    )
                                     "settings" -> ThemesAndSettingsScreen(
                                         s = s,
                                         themeMode = themeMode,

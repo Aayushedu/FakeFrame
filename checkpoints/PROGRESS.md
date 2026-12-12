@@ -1,8 +1,8 @@
 # Fake Frame — Offline Malayalam Database Progress
 
-- **Updated (UTC):** 2026-12-12T11:44:57Z
+- **Updated (UTC):** 2026-12-12T11:49:45Z
 - **Paused:** `False`
-- **Git:** branch=`main`, commit=`bc3486e`, dirty=`True`
+- **Git:** branch=`main`, commit=`9260a14`, dirty=`True`
 
 ## Checkpoints
 
@@ -208,7 +208,19 @@
   - testDebugUnitTest (26/26), lintDebug (0 errors), PartyPackUiTest (4/4) PASS on FakeFrames_Phone(AVD) - 16
 - **Next action:** Execute Task 5 (CP16): Implement MostLikelyToScreen and CategoriesCountdownScreen + UI tests
 
-### CP16 — Implement Most Likely To and Categories Countdown screens and scoring `[PENDING]` (pending)
+### CP16 — Implement Most Likely To and Categories Countdown screens and scoring `[DONE]` (completed)
+- **Last update:** 2026-12-12T11:49:45Z
+- **Completed:**
+  - Implemented MostLikelyToScreen (family-friendly starter deck, custom prompt composer & .txt import, compatible Truth prompts option, prompt skip, private ballot, neutral ties, optional scoring)
+  - Implemented CategoriesCountdownScreen (14 general & movie categories, shared turn timer, Valid answer / Next player, Out, timeout alerts, winner celebration, early end)
+  - Added 7th PartyPackUiTest verifying 2-player roster floor, 3-player Impostor guard, Android ON_PAUSE timer pause/resume, and screen rotation; updated README.md
+- **Artifacts:**
+  - `app/src/main/java/com/fakeframes/game/PartyPackScreens.kt`
+  - `app/src/androidTest/java/com/fakeframes/game/PartyPackUiTest.kt`
+  - `README.md`
+- **Validation:**
+  - MostLikelyTo & CategoriesCountdown passed on FakeFrames_Phone(AVD) - 16 prior to 7th test addition
+- **Next action:** Execute Task 6 (CP17): Clean build + lint + offline Airplane Mode + full 19-test regression suite across Phone, SmallPhone, and Tablet
 
 ### CP17 — Verify unit tests, lint, 3-AVD instrumented tests, and final APK/source delivery `[PENDING]` (pending)
 

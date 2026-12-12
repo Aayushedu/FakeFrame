@@ -36,7 +36,7 @@ internal fun clearAllFakeFrameState(context: Context) {
     listOf("wikidata-genres.json", "wikidata-genres.json.bak").forEach {
         File(context.filesDir, it).delete()
     }
-    listOf("players", "appearance", "movie_filters", "party_prompts").forEach { name ->
+    listOf("players", "appearance", "movie_filters", "party_prompts", "most_likely_custom").forEach { name ->
         context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
     }
 }
