@@ -198,13 +198,13 @@ class PartyPackUiTest {
     fun lifecyclePauseTwoPlayersAndRotation_workCleanlyAcrossPartyPack() {
         // Reduce squad to 2 players and confirm Impostor requires 3 while Party Pack works with 2
         rule.onNodeWithText("Players").performClick()
-        rule.onAllNodesWithText("Remove")[3].performScrollTo().performClick()
-        rule.onAllNodesWithText("Remove")[2].performScrollTo().performClick()
+        rule.onNodeWithContentDescription("Remove Player 4").performScrollTo().performClick()
+        rule.onNodeWithContentDescription("Remove Player 3").performScrollTo().performClick()
         rule.onNodeWithText("Home").performClick()
 
         rule.onNodeWithText("Movie Impostor").performScrollTo().performClick()
         rule.onNodeWithText("Add at least 3 players", substring = true).performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("Roll the reel").performScrollTo().assertIsNotEnabled()
+        rule.onNodeWithText("Roll the reel").assertIsNotEnabled()
         rule.onNodeWithContentDescription("Back to Home").performScrollTo().performClick()
         rule.waitUntil(5_000) {
             rule.onAllNodesWithText("Party Pack").fetchSemanticsNodes().isNotEmpty()

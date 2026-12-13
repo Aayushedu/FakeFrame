@@ -1,6 +1,8 @@
 package com.fakeframes.game
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,16 +16,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,14 +79,14 @@ fun AppUpdateDialog(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = Spacing.gutter)
         ) {
             Surface(
                 shape = expressiveCardShape(0),
                 color = p.surface,
                 border = BorderStroke(1.5.dp, p.outline.copy(alpha = 0.35f)),
                 modifier = Modifier
-                    .widthIn(max = 480.dp)
+                    .widthIn(max = SizeTokens.maxTabletWidth)
                     .fillMaxWidth()
                     .graphicsLayer {
                         val t = enterAnim.value
@@ -99,21 +99,21 @@ fun AppUpdateDialog(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                        .padding(Spacing.xl),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.md)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.md)
                     ) {
                         Surface(
-                            shape = CircleShape,
+                            shape = FakeFrameShapes.pill,
                             color = p.surfaceHigh,
-                            modifier = Modifier.size(40.dp)
+                            modifier = Modifier.size(SizeTokens.avatarDefault)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                UpdateArrowIcon(tint = p.lemon, modifier = Modifier.size(22.dp))
+                                UpdateArrowIcon(tint = p.accentText, modifier = Modifier.size(22.dp))
                             }
                         }
                         Text(
@@ -125,25 +125,25 @@ fun AppUpdateDialog(
                     }
 
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Surface(shape = CircleShape, color = p.lemon) {
+                        Surface(shape = FakeFrameShapes.pill, color = p.lemon) {
                             Text(
                                 text = "v${manifest.versionName}",
                                 color = p.onLemon,
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.ExtraBold,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 1.dp)
                             )
                         }
                         if (manifest.mandatory) {
-                            Surface(shape = CircleShape, color = p.pink) {
+                            Surface(shape = FakeFrameShapes.pill, color = p.pink) {
                                 Text(
                                     text = "Required update",
                                     color = p.onPink,
                                     style = MaterialTheme.typography.labelMedium,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 1.dp)
                                 )
                             }
                         }
@@ -179,20 +179,22 @@ fun AppUpdateDialog(
                                     modifier = Modifier.fillMaxWidth(),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    TextButton(
-                                        onClick = {
-                                            feedback?.trigger(HapticEvent.TAP)
-                                            onLater()
-                                        }
-                                    ) {
-                                        Text("Later", color = p.textMuted, style = MaterialTheme.typography.labelLarge)
-                                    }
+                                    ExpressiveTextAction(
+                                        label = "Later",
+                                        color = p.textMuted,
+                                        onClick = onLater
+                                    )
                                 }
                             }
                         }
 
                         UpdateDialogPhase.DOWNLOADING -> {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            val smoothedProgress by animateFloatAsState(
+                                targetValue = updateState.progressFraction.coerceIn(0f, 1f),
+                                animationSpec = if (animationsOn) tween(200, easing = MotionTokens.easeStandard) else tween(0),
+                                label = "updateProgress"
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -205,8 +207,8 @@ fun AppUpdateDialog(
                                     )
                                     Text(
                                         text = if (updateState.indeterminateProgress) "…" else "${updateState.progressPercent}%",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = p.mint,
+                                        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                                        color = p.successText,
                                         fontWeight = FontWeight.ExtraBold
                                     )
                                 }
@@ -216,22 +218,22 @@ fun AppUpdateDialog(
                                         trackColor = p.surfaceHigh,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(8.dp)
-                                            .clip(CircleShape)
+                                            .height(Spacing.sm)
+                                            .clip(FakeFrameShapes.pill)
                                     )
                                 } else {
                                     LinearProgressIndicator(
-                                        progress = { updateState.progressFraction.coerceIn(0f, 1f) },
+                                        progress = { smoothedProgress },
                                         color = p.mint,
                                         trackColor = p.surfaceHigh,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(8.dp)
-                                            .clip(CircleShape)
+                                            .height(Spacing.sm)
+                                            .clip(FakeFrameShapes.pill)
                                     )
                                 }
                             }
-                            Spacer(Modifier.height(2.dp))
+                            Spacer(Modifier.height(Spacing.xs))
                             ExpressiveSecondaryButton(
                                 label = "Cancel",
                                 animationsOn = animationsOn,
@@ -242,16 +244,16 @@ fun AppUpdateDialog(
 
                         UpdateDialogPhase.NEEDS_PERMISSION -> {
                             Surface(
-                                shape = RoundedCornerShape(16.dp),
+                                shape = FakeFrameShapes.medium,
                                 color = p.surfaceHigh
                             ) {
                                 Text(
                                     text = "Allow Fake Frame to install updates",
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = p.lemon,
+                                    color = p.accentText,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(14.dp)
+                                        .padding(Spacing.lg)
                                 )
                             }
                             ExpressivePrimaryButton(
@@ -263,22 +265,44 @@ fun AppUpdateDialog(
                             )
                             if (!manifest.mandatory) {
                                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                    TextButton(onClick = {
-                                        feedback?.trigger(HapticEvent.TAP)
-                                        onLater()
-                                    }) {
-                                        Text("Later", color = p.textMuted)
-                                    }
+                                    ExpressiveTextAction(
+                                        label = "Later",
+                                        color = p.textMuted,
+                                        onClick = onLater
+                                    )
                                 }
                             }
                         }
 
                         UpdateDialogPhase.READY_OR_INSTALLING -> {
-                            Text(
-                                text = "Update downloaded and verified. Confirm install on the Android prompt.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = p.mint
-                            )
+                            val checkScale = remember { Animatable(if (animationsOn) 0.5f else 1f) }
+                            LaunchedEffect(Unit) {
+                                if (animationsOn) checkScale.animateTo(1f, MotionTokens.bouncySpring())
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .size(SizeTokens.avatarSmall)
+                                        .graphicsLayer {
+                                            scaleX = checkScale.value
+                                            scaleY = checkScale.value
+                                        }
+                                ) {
+                                    Surface(shape = FakeFrameShapes.pill, color = p.mint, modifier = Modifier.matchParentSize()) {}
+                                    CheckmarkIcon(tint = p.onMint, modifier = Modifier.size(18.dp))
+                                }
+                                Text(
+                                    text = "Update downloaded and verified. Confirm install on the Android prompt.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = p.successText,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
                             ExpressivePrimaryButton(
                                 label = "Open installer",
                                 containerColor = p.coral,
@@ -288,29 +312,28 @@ fun AppUpdateDialog(
                             )
                             if (!manifest.mandatory) {
                                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                    TextButton(onClick = {
-                                        feedback?.trigger(HapticEvent.TAP)
-                                        onDismissError()
-                                    }) {
-                                        Text("Close", color = p.textMuted)
-                                    }
+                                    ExpressiveTextAction(
+                                        label = "Close",
+                                        color = p.textMuted,
+                                        onClick = onDismissError
+                                    )
                                 }
                             }
                         }
 
                         UpdateDialogPhase.ERROR -> {
                             Surface(
-                                shape = RoundedCornerShape(16.dp),
+                                shape = FakeFrameShapes.medium,
                                 color = p.surfaceHighest,
-                                border = BorderStroke(1.dp, p.pink.copy(alpha = 0.65f))
+                                border = BorderStroke(1.dp, p.dangerText.copy(alpha = 0.65f))
                             ) {
                                 Text(
                                     text = updateState.errorMessage.ifBlank { "Download failed, try again" },
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = p.softPink,
+                                    color = p.dangerText,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(14.dp)
+                                        .padding(Spacing.lg)
                                 )
                             }
                             ExpressivePrimaryButton(
@@ -322,12 +345,11 @@ fun AppUpdateDialog(
                             )
                             if (!manifest.mandatory) {
                                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                                    TextButton(onClick = {
-                                        feedback?.trigger(HapticEvent.TAP)
-                                        onLater()
-                                    }) {
-                                        Text("Later", color = p.textMuted)
-                                    }
+                                    ExpressiveTextAction(
+                                        label = "Later",
+                                        color = p.textMuted,
+                                        onClick = onLater
+                                    )
                                 }
                             }
                         }

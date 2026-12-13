@@ -32,16 +32,16 @@ class WordModeUiTest {
     fun wordRoundReachesResultsAndScoreboard() {
         rule.onNodeWithText("Word Impostor").performScrollTo().performClick()
         rule.onNodeWithText("Jobs").performScrollTo().performClick()
-        rule.onNodeWithText("Roll the reel").performScrollTo().performClick()
+        rule.onNodeWithText("Roll the reel").performClick()
         repeat(4) {
-            rule.onNodeWithText("Reveal my card").performScrollTo().performClick()
-            rule.onNodeWithText("Hide & pass").performScrollTo().performClick()
+            rule.onNodeWithText("Reveal my card").performClick()
+            rule.onNodeWithText("Hide & pass").performClick()
         }
         rule.onNodeWithText("FIRST TO SPEAK").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("starts first", substring = true).performScrollTo().assertIsDisplayed()
-        rule.onNodeWithText("Start secret voting").performScrollTo().performClick()
+        rule.onNodeWithText("Start secret voting").performClick()
         listOf("Player 2", "Player 1", "Player 2", "Player 2").forEach { target ->
-            rule.onNodeWithText("Show voting choices").performScrollTo().performClick()
+            rule.onNodeWithText("Show voting choices").performClick()
             rule.onNodeWithText(target).performScrollTo().performClick()
         }
         rule.onNodeWithText("THE SECRET WORD").performScrollTo().assertIsDisplayed()

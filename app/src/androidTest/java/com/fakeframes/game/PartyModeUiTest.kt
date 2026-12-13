@@ -35,7 +35,7 @@ class PartyModeUiTest {
     @Test
     fun customTruthAndDareDeckSpinDrawAndPassWorkOffline() {
         rule.onNodeWithText("Truth or Dare").performScrollTo().performClick()
-        rule.onNodeWithText("Start Spotlight Shuffle").performScrollTo().performClick()
+        rule.onNodeWithText("Start Spill or Thrill").performClick()
         rule.onNodeWithText("Truths: 0 (0 unused) · Dares: 0 (0 unused)").assertExists()
 
         rule.onNodeWithText("Write a prompt").performScrollTo().performTextInput("What is your favourite snack?")

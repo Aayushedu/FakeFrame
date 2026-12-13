@@ -8,34 +8,34 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -109,17 +109,17 @@ fun RoundTimerBar(
 ) {
     val p = LocalFakeFramePalette.current
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = FakeFrameShapes.card,
         color = p.surface,
-        border = BorderStroke(1.dp, if (timer.isExpired) p.pink else p.outline.copy(alpha = 0.25f)),
+        border = BorderStroke(1.dp, if (timer.isExpired) p.dangerText else p.outline.copy(alpha = 0.25f)),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+                .padding(horizontal = Spacing.lg, vertical = Spacing.md),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
             CountdownRing(
                 secondsLeft = timer.remainingSeconds,
@@ -136,7 +136,7 @@ fun RoundTimerBar(
                         else -> "Ready"
                     },
                     style = MaterialTheme.typography.titleSmall,
-                    color = if (timer.isExpired) p.pink else p.text
+                    color = if (timer.isExpired) p.dangerText else p.text
                 )
                 Text(
                     text = if (timer.isPaused) "Tap Resume when ready." else "Tap Pause any time.",
@@ -172,24 +172,26 @@ fun HandoffPrivacyCard(
     onReveal: () -> Unit
 ) {
     val p = LocalFakeFramePalette.current
-    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
         ExpressiveHeroCard(
             cornerIndex = 0,
             containerColor = p.surfaceHigh,
-            blobColor = accentColor
+            blobColor = accentColor,
+            animationsOn = animationsOn,
+            onClick = onReveal
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(Spacing.xl),
+                verticalArrangement = Arrangement.spacedBy(Spacing.md)
             ) {
-                Surface(shape = CircleShape, color = accentColor) {
+                Surface(shape = FakeFrameShapes.pill, color = accentColor) {
                     Text(
                         text = badgeLabel,
                         color = onAccentColor,
                         style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 2.dp)
                     )
                 }
                 Text(
@@ -224,8 +226,8 @@ fun ArcadeDurationChips(
     onSelect: (Int) -> Unit
 ) {
     FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
     ) {
         options.forEach { sec ->
             val p = LocalFakeFramePalette.current
@@ -251,18 +253,18 @@ fun MovieFilterSelectors(
     onDecadeSelected: (Int) -> Unit
 ) {
     val p = LocalFakeFramePalette.current
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("LANGUAGE", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+        SectionLabel("LANGUAGE")
         LanguagePicker(
             langs = supportedLanguages,
             selected = language,
             countFor = null,
             change = onLanguageSelected
         )
-        Text("RELEASE ERA", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+        SectionLabel("RELEASE ERA")
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm)
         ) {
             listOf(
                 0 to "Any year",
@@ -293,13 +295,13 @@ fun ModeHeaderActions(
 ) {
     val p = LocalFakeFramePalette.current
     val feedback = LocalFeedback.current
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
         Surface(
-            shape = CircleShape,
+            shape = FakeFrameShapes.pill,
             color = p.surface,
             modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
+                .size(SizeTokens.iconControl)
+                .clip(FakeFrameShapes.pill)
                 .clickable {
                     feedback?.trigger(HapticEvent.TAP)
                     onShowHelp()
@@ -307,15 +309,15 @@ fun ModeHeaderActions(
                 .semantics { contentDescription = "How to play" }
         ) {
             Box(contentAlignment = Alignment.Center) {
-                HelpQuestionIcon(tint = p.text, modifier = Modifier.size(20.dp))
+                HelpQuestionIcon(tint = p.text, modifier = Modifier.size(Spacing.gutter))
             }
         }
         Surface(
-            shape = CircleShape,
+            shape = FakeFrameShapes.pill,
             color = p.surface,
             modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
+                .size(SizeTokens.iconControl)
+                .clip(FakeFrameShapes.pill)
                 .clickable {
                     feedback?.trigger(HapticEvent.TAP)
                     onHome()
@@ -323,7 +325,7 @@ fun ModeHeaderActions(
                 .semantics { contentDescription = "Go Home" }
         ) {
             Box(contentAlignment = Alignment.Center) {
-                HomeIcon(tint = p.text, modifier = Modifier.size(20.dp))
+                HomeIcon(tint = p.text, modifier = Modifier.size(Spacing.gutter))
             }
         }
     }
@@ -348,7 +350,7 @@ fun ActionFeedbackBanner(kind: String, animationsOn: Boolean) {
         animationSpec = if (animationsOn) tween(MotionTokens.DURATION_FAST, easing = MotionTokens.easeStandard) else tween(0),
         label = "feedbackFlash"
     )
-    Surface(shape = CircleShape, color = animBg) {
+    Surface(shape = FakeFrameShapes.pill, color = animBg) {
         Text(
             text = when (kind) {
                 "correct" -> "Point scored! (+1)"
@@ -357,7 +359,7 @@ fun ActionFeedbackBanner(kind: String, animationsOn: Boolean) {
             },
             color = fg,
             style = MaterialTheme.typography.labelMedium,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+            modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 2.dp)
         )
     }
 }
@@ -373,7 +375,7 @@ fun PartyPackHubScreen(
     val p = LocalFakeFramePalette.current
     val feedback = LocalFeedback.current
 
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    PinnedScreenScaffold {
         ScreenHeader(
             title = "Party Pack",
             backDescription = "Back to Home",
@@ -406,7 +408,7 @@ fun PartyPackHubScreen(
                 bg = p.coral,
                 fg = p.onCoral,
                 blob = p.softCoral,
-                icon = { ClapperIcon(tint = p.coral, modifier = Modifier.size(24.dp)) }
+                icon = { ClapperIcon(tint = p.coral, modifier = Modifier.size(Spacing.xl)) }
             ),
             HubGameEntry(
                 id = "forehead",
@@ -416,7 +418,7 @@ fun PartyPackHubScreen(
                 bg = p.mint,
                 fg = p.onMint,
                 blob = p.sky,
-                icon = { ForeheadCardIcon(tint = p.mint, modifier = Modifier.size(24.dp)) }
+                icon = { ForeheadCardIcon(tint = p.mint, modifier = Modifier.size(Spacing.xl)) }
             ),
             HubGameEntry(
                 id = "forbidden",
@@ -426,7 +428,7 @@ fun PartyPackHubScreen(
                 bg = p.lemon,
                 fg = p.onLemon,
                 blob = p.softCoral,
-                icon = { BanSlashIcon(tint = p.lemon, modifier = Modifier.size(24.dp)) }
+                icon = { BanSlashIcon(tint = p.lemon, modifier = Modifier.size(Spacing.xl)) }
             ),
             HubGameEntry(
                 id = "likely",
@@ -436,7 +438,7 @@ fun PartyPackHubScreen(
                 bg = p.sky,
                 fg = p.onSky,
                 blob = p.mint,
-                icon = { CrownIcon(tint = p.sky, modifier = Modifier.size(24.dp)) }
+                icon = { CrownIcon(tint = p.sky, modifier = Modifier.size(Spacing.xl)) }
             ),
             HubGameEntry(
                 id = "categories",
@@ -446,66 +448,67 @@ fun PartyPackHubScreen(
                 bg = p.pink,
                 fg = p.onPink,
                 blob = p.softPink,
-                icon = { WordSparkleIcon(tint = p.pink, modifier = Modifier.size(24.dp)) }
+                icon = { WordSparkleIcon(tint = p.pink, modifier = Modifier.size(Spacing.xl)) }
             )
         )
 
         entries.forEachIndexed { idx, item ->
             androidx.compose.runtime.key(item.id) {
                 StaggeredEntry(index = idx, animationsOn = animationsOn) {
-                ExpressiveHeroCard(
-                    cornerIndex = idx,
-                    containerColor = item.bg,
-                    blobColor = item.blob,
-                    onClick = { s.navigateTo(item.id) }
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 18.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ExpressiveHeroCard(
+                        cornerIndex = idx,
+                        containerColor = item.bg,
+                        blobColor = item.blob,
+                        animationsOn = animationsOn,
+                        onClick = { s.navigateTo(item.id) }
                     ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
+                        Row(
                             modifier = Modifier
-                                .size(50.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFF140D24).copy(alpha = 0.88f))
+                                .fillMaxWidth()
+                                .padding(Spacing.gutter),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.md)
                         ) {
-                            item.icon()
-                        }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Surface(shape = CircleShape, color = item.fg.copy(alpha = 0.14f)) {
-                                Text(
-                                    text = item.pill,
-                                    color = item.fg,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                                )
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(SizeTokens.avatarDefault)
+                                    .clip(FakeFrameShapes.pill)
+                                    .background(Color(0xFF140D24).copy(alpha = 0.88f))
+                            ) {
+                                item.icon()
                             }
-                            Text(item.title, style = MaterialTheme.typography.headlineSmall, color = item.fg)
-                            Text(item.pitch, style = MaterialTheme.typography.bodySmall, color = item.fg.copy(alpha = 0.88f))
-                        }
-                        Surface(
-                            shape = CircleShape,
-                            color = item.fg.copy(alpha = 0.16f),
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .clickable {
-                                    feedback?.trigger(HapticEvent.TAP)
-                                    onShowHelp(item.id)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                                Surface(shape = FakeFrameShapes.pill, color = item.fg.copy(alpha = 0.14f)) {
+                                    Text(
+                                        text = item.pill,
+                                        color = item.fg,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        modifier = Modifier.padding(horizontal = Spacing.sm, vertical = 3.dp)
+                                    )
                                 }
-                                .semantics { contentDescription = "How to play ${item.title}" }
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                HelpQuestionIcon(tint = item.fg, modifier = Modifier.size(20.dp))
+                                Text(item.title, style = MaterialTheme.typography.headlineSmall, color = item.fg)
+                                Text(item.pitch, style = MaterialTheme.typography.bodySmall, color = item.fg.copy(alpha = 0.88f))
+                            }
+                            Surface(
+                                shape = FakeFrameShapes.pill,
+                                color = item.fg.copy(alpha = 0.16f),
+                                modifier = Modifier
+                                    .size(SizeTokens.iconControl)
+                                    .clip(FakeFrameShapes.pill)
+                                    .clickable {
+                                        feedback?.trigger(HapticEvent.TAP)
+                                        onShowHelp(item.id)
+                                    }
+                                    .semantics { contentDescription = "How to play ${item.title}" }
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    HelpQuestionIcon(tint = item.fg, modifier = Modifier.size(Spacing.gutter))
+                                }
                             }
                         }
                     }
                 }
-            }
             }
         }
     }
@@ -550,7 +553,7 @@ fun MovieCharadesScreen(
         }.name
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    PinnedScreenScaffold {
         ScreenHeader(
             title = "Movie Charades",
             backDescription = "Back",
@@ -573,8 +576,8 @@ fun MovieCharadesScreen(
         when (session.phase) {
             CharadesPhase.SETUP -> {
                 ExpressiveHeroCard(cornerIndex = 0, containerColor = p.surfaceHigh, blobColor = p.coral) {
-                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("HOW TO PLAY", style = MaterialTheme.typography.labelMedium, color = p.lemon)
+                    Column(Modifier.fillMaxWidth().padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        SectionLabel("HOW TO PLAY", color = p.accentText)
                         Text(
                             "One player acts out a secret movie silently while their team guesses before the timer ends.",
                             style = MaterialTheme.typography.bodyMedium,
@@ -591,15 +594,21 @@ fun MovieCharadesScreen(
                     onCheckedChange = { session.useTeams = it }
                 )
 
-                Surface(shape = RoundedCornerShape(18.dp), color = p.surface) {
+                Surface(shape = FakeFrameShapes.card, color = p.surface) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.md),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
-                            Text("NEXT TURN", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
-                            Text(actorLabel, style = MaterialTheme.typography.titleMedium, color = p.text)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            SectionLabel("NEXT TURN")
+                            Text(
+                                text = actorLabel,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = p.text,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                         ExpressiveSecondaryButton(
                             label = "Switch actor",
@@ -609,7 +618,7 @@ fun MovieCharadesScreen(
                     }
                 }
 
-                Text("ROUND TIMER", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+                SectionLabel("ROUND TIMER")
                 ArcadeDurationChips(listOf(45, 60, 90), session.durationSeconds, animationsOn) {
                     session.durationSeconds = it
                 }
@@ -625,7 +634,7 @@ fun MovieCharadesScreen(
                 Text(
                     text = if (s.arcadeDeckLoading) "Loading movie pool..." else "${s.arcadeDeckItems.size} movies ready offline.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (s.arcadeDeckItems.isNotEmpty()) p.lemon else p.pink
+                    color = if (s.arcadeDeckItems.isNotEmpty()) p.accentText else p.dangerText
                 )
                 if (!s.arcadeDeckLoading && s.arcadeDeckItems.isEmpty()) {
                     Text(
@@ -661,13 +670,15 @@ fun MovieCharadesScreen(
             CharadesPhase.PLAYING -> {
                 RoundTimerBar(timer = session.timer, animationsOn = animationsOn, feedback = feedback)
 
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Surface(shape = CircleShape, color = p.surfaceHigh) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    Surface(shape = FakeFrameShapes.pill, color = p.surfaceHigh) {
                         Text(
                             "$actorLabel · ${session.roundScore} pts",
-                            style = MaterialTheme.typography.labelLarge,
+                            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                             color = p.text,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 2.dp)
                         )
                     }
                     ActionFeedbackBanner(session.lastActionFeedback, animationsOn)
@@ -675,11 +686,11 @@ fun MovieCharadesScreen(
 
                 ExpressiveHeroCard(cornerIndex = 1, containerColor = p.surfaceHighest, blobColor = p.coral) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(24.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth().padding(Spacing.xl),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.sm),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Text("ACT OUT THIS MOVIE SILENTLY", style = MaterialTheme.typography.labelMedium, color = p.lemon)
+                        SectionLabel("ACT OUT THIS MOVIE SILENTLY", color = p.accentText)
                         Text(
                             text = session.currentPrompt.orEmpty(),
                             style = MaterialTheme.typography.displaySmall,
@@ -689,7 +700,7 @@ fun MovieCharadesScreen(
                     }
                 }
 
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                     ExpressiveSecondaryButton(
                         label = "Skip",
                         containerColor = p.surfaceHigh,
@@ -720,9 +731,9 @@ fun MovieCharadesScreen(
                             s.playerSlots.getOrNull(playerIdx)?.let { s.awardPoints(listOf(it.id), pts) }
                         }
                     },
-                    shape = CircleShape,
+                    shape = FakeFrameShapes.pill,
                     border = BorderStroke(1.dp, p.outline),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = SizeTokens.buttonSecondaryHeight)
                 ) {
                     Text("End round", color = p.text)
                 }
@@ -731,8 +742,8 @@ fun MovieCharadesScreen(
             CharadesPhase.SUMMARY -> {
                 if (session.roundScore > 0) ConfettiOverlay(animationsOn = animationsOn)
                 ExpressiveHeroCard(cornerIndex = 2, containerColor = p.surfaceHigh, blobColor = p.mint) {
-                    Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("$actorLabel SUMMARY", style = MaterialTheme.typography.labelMedium, color = p.lemon)
+                    Column(Modifier.fillMaxWidth().padding(Spacing.gutter), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                        SectionLabel("$actorLabel SUMMARY", color = p.accentText)
                         Text(
                             "${session.correctTitles.size} correct · ${session.skippedTitles.size} skipped",
                             style = MaterialTheme.typography.headlineMedium,
@@ -741,8 +752,8 @@ fun MovieCharadesScreen(
                         if (session.useTeams) {
                             Text(
                                 "Team A: ${session.teamScores["Team A"] ?: 0} pts · Team B: ${session.teamScores["Team B"] ?: 0} pts",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = p.mint
+                                style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                                color = p.successText
                             )
                         }
                         if (session.outcomes.isNotEmpty()) {
@@ -750,7 +761,7 @@ fun MovieCharadesScreen(
                                 Text(
                                     text = "${if (item.guessedCorrectly) "[+1]" else "[Skip]"} ${item.prompt}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = if (item.guessedCorrectly) p.mint else p.textMuted
+                                    color = if (item.guessedCorrectly) p.successText else p.textMuted
                                 )
                             }
                         }
@@ -821,7 +832,7 @@ fun ForeheadGuessScreen(
         PlayerSlot(1, "Player 1")
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    PinnedScreenScaffold {
         ScreenHeader(
             title = "Forehead Guess",
             backDescription = "Back",
@@ -844,8 +855,8 @@ fun ForeheadGuessScreen(
         when (session.phase) {
             ForeheadPhase.SETUP -> {
                 ExpressiveHeroCard(cornerIndex = 1, containerColor = p.surfaceHigh, blobColor = p.mint) {
-                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("HOW TO PLAY", style = MaterialTheme.typography.labelMedium, color = p.mint)
+                    Column(Modifier.fillMaxWidth().padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        SectionLabel("HOW TO PLAY", color = p.successText)
                         Text(
                             "Hold the phone up facing away from you so everyone else can see the big prompt and shout clues.",
                             style = MaterialTheme.typography.bodyMedium,
@@ -854,8 +865,8 @@ fun ForeheadGuessScreen(
                     }
                 }
 
-                Text("DECK (MOVIES DEFAULT)", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionLabel("DECK (MOVIES DEFAULT)")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     ForeheadDeckType.entries.forEach { dtype ->
                         ExpressiveChip(
                             label = dtype.label,
@@ -868,15 +879,21 @@ fun ForeheadGuessScreen(
                     }
                 }
 
-                Surface(shape = RoundedCornerShape(18.dp), color = p.surface) {
+                Surface(shape = FakeFrameShapes.card, color = p.surface) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.md),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
-                            Text("GUESSING PLAYER", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
-                            Text(guesser.name, style = MaterialTheme.typography.titleMedium, color = p.text)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            SectionLabel("GUESSING PLAYER")
+                            Text(
+                                text = guesser.name,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = p.text,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                         ExpressiveSecondaryButton(
                             label = "Next player",
@@ -886,7 +903,7 @@ fun ForeheadGuessScreen(
                     }
                 }
 
-                Text("ROUND TIMER", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+                SectionLabel("ROUND TIMER")
                 ArcadeDurationChips(listOf(45, 60, 90), session.durationSeconds, animationsOn) {
                     session.durationSeconds = it
                 }
@@ -902,7 +919,7 @@ fun ForeheadGuessScreen(
                 Text(
                     text = if (s.arcadeDeckLoading) "Checking ${session.deckType.label.lowercase()} deck..." else "${s.arcadeDeckItems.size} ${session.deckType.label.lowercase()} prompts ready.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (s.arcadeDeckItems.isNotEmpty()) p.lemon else p.pink
+                    color = if (s.arcadeDeckItems.isNotEmpty()) p.accentText else p.dangerText
                 )
                 if (!s.arcadeDeckLoading && s.arcadeDeckItems.isEmpty()) {
                     Text(
@@ -924,13 +941,13 @@ fun ForeheadGuessScreen(
 
             ForeheadPhase.HOLD_READY -> {
                 ExpressiveHeroCard(cornerIndex = 2, containerColor = p.surfaceHigh, blobColor = p.sky) {
-                    Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Surface(shape = CircleShape, color = p.sky) {
+                    Column(Modifier.fillMaxWidth().padding(Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                        Surface(shape = FakeFrameShapes.pill, color = p.sky) {
                             Text(
                                 "${guesser.name} HOLDS PHONE",
                                 color = p.onSky,
                                 style = MaterialTheme.typography.labelMedium,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 2.dp)
                             )
                         }
                         Text(
@@ -958,13 +975,13 @@ fun ForeheadGuessScreen(
             ForeheadPhase.PLAYING -> {
                 RoundTimerBar(timer = session.timer, animationsOn = animationsOn, feedback = feedback)
 
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Surface(shape = CircleShape, color = p.surfaceHigh) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    Surface(shape = FakeFrameShapes.pill, color = p.surfaceHigh) {
                         Text(
                             "${session.deckType.label} · ${session.correctCount} guessed",
-                            style = MaterialTheme.typography.labelLarge,
+                            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                             color = p.text,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 2.dp)
                         )
                     }
                     ActionFeedbackBanner(session.lastActionFeedback, animationsOn)
@@ -976,7 +993,7 @@ fun ForeheadGuessScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 190.dp)
-                            .padding(horizontal = 20.dp, vertical = 28.dp)
+                            .padding(horizontal = Spacing.gutter, vertical = Spacing.xl)
                     ) {
                         Text(
                             text = session.currentPrompt.orEmpty(),
@@ -990,7 +1007,7 @@ fun ForeheadGuessScreen(
                     }
                 }
 
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                     ExpressiveSecondaryButton(
                         label = "Skip",
                         animationsOn = animationsOn,
@@ -1019,9 +1036,9 @@ fun ForeheadGuessScreen(
                             s.playerSlots.getOrNull(playerIdx)?.let { s.awardPoints(listOf(it.id), pts) }
                         }
                     },
-                    shape = CircleShape,
+                    shape = FakeFrameShapes.pill,
                     border = BorderStroke(1.dp, p.outline),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = SizeTokens.buttonSecondaryHeight)
                 ) {
                     Text("End round", color = p.text)
                 }
@@ -1030,8 +1047,8 @@ fun ForeheadGuessScreen(
             ForeheadPhase.SUMMARY -> {
                 if (session.correctCount > 0) ConfettiOverlay(animationsOn = animationsOn)
                 ExpressiveHeroCard(cornerIndex = 3, containerColor = p.surfaceHigh, blobColor = p.mint) {
-                    Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("${guesser.name} RESULT", style = MaterialTheme.typography.labelMedium, color = p.mint)
+                    Column(Modifier.fillMaxWidth().padding(Spacing.gutter), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                        SectionLabel("${guesser.name} RESULT", color = p.successText)
                         Text(
                             "${session.correctCount} guessed · ${session.skipCount} skipped",
                             style = MaterialTheme.typography.headlineMedium,
@@ -1041,7 +1058,7 @@ fun ForeheadGuessScreen(
                             Text(
                                 text = "${if (outcome.guessedCorrectly) "[+1]" else "[Skip]"} ${outcome.prompt}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = if (outcome.guessedCorrectly) p.mint else p.textMuted
+                                color = if (outcome.guessedCorrectly) p.successText else p.textMuted
                             )
                         }
                     }
@@ -1099,7 +1116,7 @@ fun ForbiddenWordsScreen(
         }.name
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    PinnedScreenScaffold {
         ScreenHeader(
             title = "Forbidden Words",
             backDescription = "Back",
@@ -1122,8 +1139,8 @@ fun ForbiddenWordsScreen(
         when (session.phase) {
             ForbiddenPhase.SETUP -> {
                 ExpressiveHeroCard(cornerIndex = 2, containerColor = p.surfaceHigh, blobColor = p.lemon) {
-                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("HOW TO PLAY & SCORING", style = MaterialTheme.typography.labelMedium, color = p.lemon)
+                    Column(Modifier.fillMaxWidth().padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        SectionLabel("HOW TO PLAY & SCORING", color = p.accentText)
                         Text(
                             "Describe the target word to your team without speaking any of its forbidden words. Correct = +1 pt · Skip = 0 pts · Forbidden word used = 0 pts.",
                             style = MaterialTheme.typography.bodyMedium,
@@ -1140,17 +1157,17 @@ fun ForbiddenWordsScreen(
                     onCheckedChange = { session.useTeams = it }
                 )
 
-                Text("ROUND TIMER", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+                SectionLabel("ROUND TIMER")
                 ArcadeDurationChips(listOf(45, 60, 90), session.durationSeconds, animationsOn) {
                     session.durationSeconds = it
                 }
 
-                Surface(shape = RoundedCornerShape(18.dp), color = p.surface) {
-                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Surface(shape = FakeFrameShapes.card, color = p.surface) {
+                    Column(Modifier.fillMaxWidth().padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                         Text(
                             "${s.forbiddenDeck.totalCount()} curated cards offline (general & verified cinema)",
                             style = MaterialTheme.typography.titleSmall,
-                            color = p.lemon
+                            color = p.accentText
                         )
                         Text(
                             FORBIDDEN_CUSTOM_FORMAT_NOTE,
@@ -1184,16 +1201,18 @@ fun ForbiddenWordsScreen(
             }
 
             ForbiddenPhase.PLAYING -> {
-                val card = session.currentCard ?: return
+                val card = session.currentCard ?: return@PinnedScreenScaffold
                 RoundTimerBar(timer = session.timer, animationsOn = animationsOn, feedback = feedback)
 
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Surface(shape = CircleShape, color = p.surfaceHigh) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    Surface(shape = FakeFrameShapes.pill, color = p.surfaceHigh) {
                         Text(
                             "$turnLabel · ${session.score} pts",
-                            style = MaterialTheme.typography.labelLarge,
+                            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                             color = p.text,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 2.dp)
                         )
                     }
                     ActionFeedbackBanner(session.lastActionFeedback, animationsOn)
@@ -1201,19 +1220,19 @@ fun ForbiddenWordsScreen(
 
                 ExpressiveHeroCard(cornerIndex = 0, containerColor = p.surfaceHighest, blobColor = p.lemon) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(22.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                        modifier = Modifier.fillMaxWidth().padding(Spacing.xl),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.md)
                     ) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Surface(shape = CircleShape, color = p.lemon) {
+                            Surface(shape = FakeFrameShapes.pill, color = p.lemon) {
                                 Text(
                                     card.category.uppercase(),
                                     color = p.onLemon,
                                     style = MaterialTheme.typography.labelMedium,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs)
                                 )
                             }
-                            BanSlashIcon(tint = p.pink, modifier = Modifier.size(22.dp))
+                            BanSlashIcon(tint = p.dangerText, modifier = Modifier.size(22.dp))
                         }
 
                         Text(
@@ -1222,19 +1241,19 @@ fun ForbiddenWordsScreen(
                             color = p.text
                         )
 
-                        Text("DO NOT SAY", style = MaterialTheme.typography.labelMedium, color = p.pink)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SectionLabel("DO NOT SAY", color = p.dangerText)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                             card.forbidden.forEach { taboo ->
                                 Surface(
-                                    shape = CircleShape,
+                                    shape = FakeFrameShapes.pill,
                                     color = p.surface,
-                                    border = BorderStroke(1.dp, p.pink.copy(alpha = 0.7f))
+                                    border = BorderStroke(1.dp, p.dangerText.copy(alpha = 0.7f))
                                 ) {
                                     Text(
                                         text = taboo,
                                         color = p.text,
                                         style = MaterialTheme.typography.labelLarge,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                        modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 2.dp)
                                     )
                                 }
                             }
@@ -1242,7 +1261,7 @@ fun ForbiddenWordsScreen(
                     }
                 }
 
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                     ExpressiveSecondaryButton(
                         label = "Skip (0)",
                         animationsOn = animationsOn,
@@ -1283,9 +1302,9 @@ fun ForbiddenWordsScreen(
                             s.playerSlots.getOrNull(playerIdx)?.let { s.awardPoints(listOf(it.id), pts) }
                         }
                     },
-                    shape = CircleShape,
+                    shape = FakeFrameShapes.pill,
                     border = BorderStroke(1.dp, p.outline),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    modifier = Modifier.fillMaxWidth().heightIn(min = SizeTokens.buttonSecondaryHeight)
                 ) {
                     Text("End round", color = p.text)
                 }
@@ -1294,8 +1313,8 @@ fun ForbiddenWordsScreen(
             ForbiddenPhase.SUMMARY -> {
                 if (session.score > 0) ConfettiOverlay(animationsOn = animationsOn)
                 ExpressiveHeroCard(cornerIndex = 3, containerColor = p.surfaceHigh, blobColor = p.lemon) {
-                    Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("$turnLabel SUMMARY", style = MaterialTheme.typography.labelMedium, color = p.lemon)
+                    Column(Modifier.fillMaxWidth().padding(Spacing.gutter), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                        SectionLabel("$turnLabel SUMMARY", color = p.accentText)
                         Text(
                             "${session.correctCards.size} correct · ${session.skippedCards.size} skipped · ${session.violationCards.size} violations",
                             style = MaterialTheme.typography.headlineSmall,
@@ -1304,8 +1323,8 @@ fun ForbiddenWordsScreen(
                         if (session.useTeams) {
                             Text(
                                 "Team A: ${session.teamScores["Team A"] ?: 0} pts · Team B: ${session.teamScores["Team B"] ?: 0} pts",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = p.mint
+                                style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                                color = p.successText
                             )
                         }
                         session.outcomes.forEach { outcome ->
@@ -1318,8 +1337,8 @@ fun ForbiddenWordsScreen(
                                 text = "$tag ${outcome.prompt}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = when {
-                                    outcome.violation -> p.pink
-                                    outcome.guessedCorrectly -> p.mint
+                                    outcome.violation -> p.dangerText
+                                    outcome.guessedCorrectly -> p.successText
                                     else -> p.textMuted
                                 }
                             )
@@ -1475,7 +1494,7 @@ fun MostLikelyToScreen(
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    PinnedScreenScaffold {
         ScreenHeader(
             title = "Most Likely To",
             backDescription = "Back",
@@ -1498,8 +1517,8 @@ fun MostLikelyToScreen(
         when (session.phase) {
             MostLikelyPhase.PROMPT_PREVIEW -> {
                 ExpressiveHeroCard(cornerIndex = 0, containerColor = p.sky, blobColor = p.mint) {
-                    Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("PROMPT PREVIEW", style = MaterialTheme.typography.labelMedium, color = p.onSky)
+                    Column(Modifier.fillMaxWidth().padding(Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                        SectionLabel("PROMPT PREVIEW", color = p.onSky)
                         Text(
                             text = if (activePool.isEmpty()) "No prompts selected yet." else session.currentPrompt,
                             style = MaterialTheme.typography.headlineMedium,
@@ -1508,12 +1527,12 @@ fun MostLikelyToScreen(
                         Text(
                             text = "Everyone privately votes for who fits best. Ties stay friendly!",
                             style = MaterialTheme.typography.bodySmall,
-                            color = p.onSky.copy(alpha = 0.85f)
+                            color = p.onSky.copy(alpha = 0.88f)
                         )
                     }
                 }
 
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                     ExpressiveSecondaryButton(
                         label = "Skip prompt",
                         enabled = activePool.isNotEmpty(),
@@ -1539,7 +1558,7 @@ fun MostLikelyToScreen(
                     Text(
                         "No custom prompts available. Add one below or turn off Custom only.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = p.pink
+                        color = p.dangerText
                     )
                 }
 
@@ -1559,29 +1578,37 @@ fun MostLikelyToScreen(
                     onCheckedChange = { session.customOnly = it }
                 )
 
-                Surface(shape = RoundedCornerShape(20.dp), color = p.surface) {
-                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Surface(shape = FakeFrameShapes.card, color = p.surface) {
+                    Column(Modifier.fillMaxWidth().padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                         Text(
                             "Custom prompts saved: ${customPrompts.size}" +
                                 if (compatibleSpotlightPrompts.isNotEmpty()) " (+${compatibleSpotlightPrompts.size} Truth prompts compatible)" else "",
                             style = MaterialTheme.typography.labelLarge,
                             color = p.text
                         )
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            OutlinedTextField(
+                        var draftFocused by remember { mutableStateOf(false) }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                            TextField(
                                 value = promptDraft,
                                 onValueChange = { promptDraft = it },
                                 singleLine = true,
-                                placeholder = { Text("Add a 'Who is most likely to...' prompt") },
+                                placeholder = { Text("Add a 'Who is most likely to...' prompt", color = p.textMuted) },
+                                shape = FakeFrameShapes.medium,
                                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                                 keyboardActions = KeyboardActions(onDone = { submitCustomPrompt() }),
-                                colors = OutlinedTextFieldDefaults.colors(
+                                colors = TextFieldDefaults.colors(
                                     focusedTextColor = p.text,
                                     unfocusedTextColor = p.text,
-                                    focusedBorderColor = p.lemon,
-                                    unfocusedBorderColor = p.outline.copy(alpha = 0.4f)
+                                    focusedContainerColor = p.surfaceHigh,
+                                    unfocusedContainerColor = p.surfaceHigh,
+                                    cursorColor = p.coral,
+                                    focusedIndicatorColor = Color.Transparent,
+                                    unfocusedIndicatorColor = Color.Transparent
                                 ),
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .onFocusChanged { draftFocused = it.isFocused }
+                                    .then(if (draftFocused) Modifier.border(1.5.dp, p.lemon, FakeFrameShapes.medium) else Modifier)
                             )
                             ExpressiveSecondaryButton(
                                 label = "Add prompt",
@@ -1596,23 +1623,26 @@ fun MostLikelyToScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
                         if (deckNotice.isNotBlank()) {
-                            Text(deckNotice, style = MaterialTheme.typography.bodySmall, color = p.lemon)
+                            Text(deckNotice, style = MaterialTheme.typography.bodySmall, color = p.accentText)
                         }
                     }
                 }
             }
 
             MostLikelyPhase.VOTE_HANDOFF -> {
-                val voter = s.playerSlots.getOrNull(session.voterIndex) ?: return
+                val voter = s.playerSlots.getOrNull(session.voterIndex) ?: return@PinnedScreenScaffold
                 LinearProgressIndicator(
                     progress = { (session.voterIndex + 1).toFloat() / s.playerSlots.size.coerceAtLeast(1) },
                     color = p.sky,
                     trackColor = p.surfaceHigh,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(Spacing.sm - 2.dp)
+                        .clip(FakeFrameShapes.pill)
                 )
                 Text(
                     "Vote ${session.voterIndex + 1} of ${s.playerSlots.size}",
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                     color = p.textMuted
                 )
                 if (!session.revealChoices) {
@@ -1628,12 +1658,13 @@ fun MostLikelyToScreen(
                     )
                 } else {
                     Text(session.currentPrompt, style = MaterialTheme.typography.titleMedium, color = p.text)
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                         s.playerSlots.chunked(2).forEach { pair ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                                 pair.forEach { target ->
                                     val targetIdx = s.playerSlots.indexOfFirst { it.id == target.id }
                                     val spec = palette[target.colorIndex.mod(palette.size)]
+                                    val interactionSource = remember { MutableInteractionSource() }
                                     Surface(
                                         onClick = {
                                             feedback?.trigger(HapticEvent.SELECT)
@@ -1642,21 +1673,28 @@ fun MostLikelyToScreen(
                                                 s.awardPoints(ids, 1)
                                             }
                                         },
+                                        interactionSource = interactionSource,
                                         shape = expressiveCardShape(targetIdx),
                                         color = spec.fill,
-                                        modifier = Modifier.weight(1f).heightIn(min = 64.dp)
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .heightIn(min = 64.dp)
+                                            .pressScale(interactionSource, animationsOn)
                                     ) {
                                         Row(
-                                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                                            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.md),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                                         ) {
-                                            PlayerAvatar(player = target, index = targetIdx, size = 34.dp)
+                                            PlayerAvatar(player = target, index = targetIdx, size = SizeTokens.avatarSmall)
                                             Text(
                                                 text = target.name,
                                                 color = spec.onFill,
                                                 style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.Bold
+                                                fontWeight = FontWeight.Bold,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f)
                                             )
                                         }
                                     }
@@ -1678,7 +1716,7 @@ fun MostLikelyToScreen(
                     containerColor = p.surfaceHigh,
                     blobColor = if (session.isTie) p.lemon else p.sky
                 ) {
-                    Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(Spacing.gutter), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                         Text(session.currentPrompt, style = MaterialTheme.typography.titleMedium, color = p.textMuted)
                         Text(
                             text = when {
@@ -1696,36 +1734,38 @@ fun MostLikelyToScreen(
                                 "Casual mode · Conversation starter (no score points changed)."
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = p.lemon
+                            color = p.accentText
                         )
                     }
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     s.playerSlots.forEachIndexed { idx, slot ->
                         val count = session.voteCounts[idx] ?: 0
                         val spec = palette[slot.colorIndex.mod(palette.size)]
                         Surface(
-                            shape = CircleShape,
+                            shape = FakeFrameShapes.pill,
                             color = if (idx in session.winnerIndices) spec.fill else p.surface,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.md),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.md)
                             ) {
-                                PlayerAvatar(player = slot, index = idx, size = 34.dp)
+                                PlayerAvatar(player = slot, index = idx, size = SizeTokens.avatarSmall)
                                 Text(
                                     slot.name,
                                     color = if (idx in session.winnerIndices) spec.onFill else p.text,
                                     style = MaterialTheme.typography.titleSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
                                 )
                                 Text(
                                     text = if (count == 1) "1 vote" else "$count votes",
                                     color = if (idx in session.winnerIndices) spec.onFill else p.textMuted,
-                                    style = MaterialTheme.typography.labelLarge
+                                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum")
                                 )
                             }
                         }
@@ -1775,7 +1815,7 @@ fun CategoriesCountdownScreen(
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    PinnedScreenScaffold {
         ScreenHeader(
             title = "Categories Countdown",
             backDescription = "Back",
@@ -1798,8 +1838,8 @@ fun CategoriesCountdownScreen(
         when (session.phase) {
             CategoriesPhase.SETUP -> {
                 ExpressiveHeroCard(cornerIndex = 3, containerColor = p.surfaceHigh, blobColor = p.pink) {
-                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("HOW TO PLAY", style = MaterialTheme.typography.labelMedium, color = p.pink)
+                    Column(Modifier.fillMaxWidth().padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        SectionLabel("HOW TO PLAY", color = p.dangerText)
                         Text(
                             "Take turns naming something in the category before time runs out. The group judges spoken answers: host taps Valid answer / Next player or Out.",
                             style = MaterialTheme.typography.bodyMedium,
@@ -1809,12 +1849,14 @@ fun CategoriesCountdownScreen(
                 }
 
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("CHOOSE CATEGORY", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
-                    TextButton(onClick = { session.selectedCategory = categoriesCountdownDeck.random(rng) }) {
-                        Text("Random", color = p.lemon)
-                    }
+                    SectionLabel("CHOOSE CATEGORY")
+                    ExpressiveTextAction(
+                        label = "Random",
+                        color = p.accentText,
+                        onClick = { session.selectedCategory = categoriesCountdownDeck.random(rng) }
+                    )
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     categoriesCountdownDeck.forEach { cat ->
                         ExpressiveChip(
                             label = cat.title,
@@ -1827,7 +1869,7 @@ fun CategoriesCountdownScreen(
                     }
                 }
 
-                Text("SECONDS PER TURN", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+                SectionLabel("SECONDS PER TURN")
                 ArcadeDurationChips(listOf(10, 15, 20, 30), session.turnSeconds, animationsOn) {
                     session.turnSeconds = it
                 }
@@ -1863,37 +1905,43 @@ fun CategoriesCountdownScreen(
                 RoundTimerBar(timer = session.timer, animationsOn = animationsOn, feedback = feedback)
 
                 if (session.timer.isExpired) {
-                    Surface(shape = RoundedCornerShape(16.dp), color = p.pink) {
+                    Surface(shape = FakeFrameShapes.medium, color = p.pink) {
                         Text(
                             text = "Time's up for ${activePlayer.name}! Tap Out or pass if they beat the buzzer.",
                             color = p.onPink,
                             style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.md)
                         )
                     }
                 }
 
                 ExpressiveHeroCard(cornerIndex = 1, containerColor = p.surfaceHighest, blobColor = p.pink) {
-                    Column(Modifier.fillMaxWidth().padding(22.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Surface(shape = CircleShape, color = p.pink) {
+                    Column(Modifier.fillMaxWidth().padding(Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                        Surface(shape = FakeFrameShapes.pill, color = p.pink) {
                             Text(
                                 "${session.selectedCategory.group.uppercase()} · ${session.activePlayerIndices.size} of ${s.playerSlots.size} players in",
                                 color = p.onPink,
                                 style = MaterialTheme.typography.labelMedium,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 1.dp)
                             )
                         }
                         Text(session.selectedCategory.title, style = MaterialTheme.typography.displaySmall, color = p.text)
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            PlayerAvatar(player = activePlayer, index = currentIdx, size = 46.dp)
-                            Column {
-                                Text("CURRENT TURN", style = MaterialTheme.typography.labelMedium, color = p.lemon)
-                                Text(activePlayer.name, style = MaterialTheme.typography.headlineMedium, color = p.text)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                            PlayerAvatar(player = activePlayer, index = currentIdx, size = SizeTokens.avatarDefault)
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                SectionLabel("CURRENT TURN", color = p.accentText)
+                                Text(
+                                    text = activePlayer.name,
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = p.text,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                         Text(
                             "${session.roundAnswersCount} accepted answer(s) this round",
-                            style = MaterialTheme.typography.bodySmall,
+                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                             color = p.textMuted
                         )
                     }
@@ -1901,14 +1949,14 @@ fun CategoriesCountdownScreen(
 
                 Row(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                 ) {
                     s.playerSlots.forEachIndexed { idx, slot ->
                         val isIn = idx in session.activePlayerIndices
                         val isCurrent = idx == currentIdx
                         val spec = palette[slot.colorIndex.mod(palette.size)]
                         Surface(
-                            shape = CircleShape,
+                            shape = FakeFrameShapes.pill,
                             color = if (isIn) spec.fill else p.surface,
                             border = if (isCurrent) BorderStroke(2.5.dp, p.lemon) else null
                         ) {
@@ -1916,7 +1964,9 @@ fun CategoriesCountdownScreen(
                                 text = if (isIn) slot.name else "${slot.name} (Out)",
                                 color = if (isIn) spec.onFill else p.textMuted.copy(alpha = 0.6f),
                                 style = MaterialTheme.typography.labelMedium,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm)
                             )
                         }
                     }
@@ -1933,7 +1983,7 @@ fun CategoriesCountdownScreen(
                     }
                 )
 
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
                     ExpressiveSecondaryButton(
                         label = "Out",
                         containerColor = p.pink,
@@ -1949,9 +1999,9 @@ fun CategoriesCountdownScreen(
                     )
                     OutlinedButton(
                         onClick = { session.endRoundEarly() },
-                        shape = CircleShape,
+                        shape = FakeFrameShapes.pill,
                         border = BorderStroke(1.dp, p.outline),
-                        modifier = Modifier.weight(1f).heightIn(min = 52.dp)
+                        modifier = Modifier.weight(1f).heightIn(min = SizeTokens.buttonSecondaryHeight)
                     ) {
                         Text("End round early", color = p.text)
                     }
@@ -1966,7 +2016,7 @@ fun CategoriesCountdownScreen(
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    verticalArrangement = Arrangement.spacedBy(Spacing.lg)
                 ) {
                     if (winner != null && !session.endedEarly) {
                         val wSpec = palette[winner.colorIndex.mod(palette.size)]
@@ -1988,12 +2038,12 @@ fun CategoriesCountdownScreen(
                             color = p.text
                         )
                     }
-                    Surface(shape = RoundedCornerShape(18.dp), color = p.surface) {
-                        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("CATEGORY: ${session.selectedCategory.title}", style = MaterialTheme.typography.labelMedium, color = p.lemon)
+                    Surface(shape = FakeFrameShapes.card, color = p.surface) {
+                        Column(Modifier.fillMaxWidth().padding(Spacing.gutter), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                            SectionLabel("CATEGORY: ${session.selectedCategory.title}", color = p.accentText)
                             Text("${session.roundAnswersCount} accepted answer(s)", style = MaterialTheme.typography.bodyLarge, color = p.text)
                             if (session.keepScore && winner != null && !session.endedEarly) {
-                                Text("+1 scoreboard point awarded to ${winner.name}.", style = MaterialTheme.typography.bodySmall, color = p.mint)
+                                Text("+1 scoreboard point awarded to ${winner.name}.", style = MaterialTheme.typography.bodySmall, color = p.successText)
                             }
                         }
                     }

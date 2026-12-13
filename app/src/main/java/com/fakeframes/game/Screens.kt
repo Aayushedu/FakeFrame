@@ -1,17 +1,17 @@
 package com.fakeframes.game
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -21,6 +21,7 @@ import kotlin.math.sin
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -33,16 +34,15 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -50,12 +50,11 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -74,18 +73,12 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.layout.offset
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -108,14 +101,14 @@ fun ScreenHeader(
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md)
     ) {
         Surface(
-            shape = CircleShape,
+            shape = FakeFrameShapes.pill,
             color = p.surface,
             modifier = Modifier
-                .size(48.dp)
-                .clip(CircleShape)
+                .size(SizeTokens.iconControl)
+                .clip(FakeFrameShapes.pill)
                 .clickable {
                     feedback?.trigger(HapticEvent.TAP)
                     onBack()
@@ -153,21 +146,21 @@ fun HomeScreen(
     val p = LocalFakeFramePalette.current
     val feedback = LocalFeedback.current
 
-    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        // Top header: Lemon logo badge + Fake Frame wordmark + Theme quick button
+    PinnedScreenScaffold(hasOuterBottomNav = true) {
+        // Top header: Lemon logo badge + Fake Frame wordmark + Settings gear button
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(42.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .size(SizeTokens.avatarDefault)
+                    .clip(FakeFrameShapes.medium)
                     .background(p.lemon)
             ) {
-                FramePlayLogoIcon(tint = p.onLemon, modifier = Modifier.size(24.dp))
+                FramePlayLogoIcon(tint = p.onLemon, modifier = Modifier.size(Spacing.xl))
             }
             Text(
                 text = "Fake Frame",
@@ -177,11 +170,11 @@ fun HomeScreen(
                 modifier = Modifier.weight(1f)
             )
             Surface(
-                shape = CircleShape,
+                shape = FakeFrameShapes.pill,
                 color = p.surface,
                 modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
+                    .size(SizeTokens.iconControl)
+                    .clip(FakeFrameShapes.pill)
                     .clickable {
                         feedback?.trigger(HapticEvent.TAP)
                         s.navigateTo("settings")
@@ -194,7 +187,7 @@ fun HomeScreen(
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Text(
                 text = "One phone · Pass and play",
                 style = MaterialTheme.typography.bodyMedium,
@@ -211,12 +204,13 @@ fun HomeScreen(
             )
         }
 
-        // Card 1: Movie Impostor (Coral hero card matching 01-home.png)
+        // Card 1: Movie Impostor
         StaggeredEntry(index = 0, animationsOn = animationsOn) {
             ExpressiveHeroCard(
                 cornerIndex = 0,
                 containerColor = p.coral,
                 blobColor = p.softCoral,
+                animationsOn = animationsOn,
                 onClick = {
                     s.gameMode = "movie"
                     s.navigateTo("setup")
@@ -225,35 +219,35 @@ fun HomeScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(22.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                        .padding(Spacing.xl),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.lg)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Top
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Surface(
-                                shape = CircleShape,
+                                shape = FakeFrameShapes.pill,
                                 color = Color(0xFF1D0C0B).copy(alpha = 0.85f)
                             ) {
                                 Text(
                                     text = "3 to 20 players",
                                     color = Color.White,
                                     style = MaterialTheme.typography.labelMedium,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 2.dp)
                                 )
                             }
                             Surface(
-                                shape = CircleShape,
+                                shape = FakeFrameShapes.pill,
                                 color = p.onCoral.copy(alpha = 0.14f),
                                 modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(CircleShape)
+                                    .size(SizeTokens.iconControl)
+                                    .clip(FakeFrameShapes.pill)
                                     .clickable {
                                         feedback?.trigger(HapticEvent.TAP)
                                         onShowHelp("movie")
@@ -261,22 +255,22 @@ fun HomeScreen(
                                     .semantics { contentDescription = "How to play Movie Impostor" }
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    HelpQuestionIcon(tint = p.onCoral, modifier = Modifier.size(20.dp))
+                                    HelpQuestionIcon(tint = p.onCoral, modifier = Modifier.size(Spacing.gutter))
                                 }
                             }
                         }
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
-                                .size(54.dp)
-                                .clip(CircleShape)
+                                .size(SizeTokens.avatarLarge)
+                                .clip(FakeFrameShapes.pill)
                                 .background(Color(0xFF1D0C0B).copy(alpha = 0.88f))
                         ) {
-                            SolidPlayTriangleIcon(tint = p.lemon, modifier = Modifier.size(26.dp))
+                            SolidPlayTriangleIcon(tint = p.lemon, modifier = Modifier.size(Spacing.xl))
                         }
                     }
 
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                         Text(
                             text = "Movie Impostor",
                             style = MaterialTheme.typography.displaySmall,
@@ -292,12 +286,13 @@ fun HomeScreen(
             }
         }
 
-        // Card 2: Word Impostor (Retained offline mode styled in matching Expressive card language)
+        // Card 2: Word Impostor
         StaggeredEntry(index = 1, animationsOn = animationsOn) {
             ExpressiveHeroCard(
                 cornerIndex = 1,
                 containerColor = p.mint,
                 blobColor = p.sky,
+                animationsOn = animationsOn,
                 onClick = {
                     s.gameMode = "word"
                     s.navigateTo("setup")
@@ -306,33 +301,33 @@ fun HomeScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 22.dp, vertical = 20.dp),
+                        .padding(horizontal = Spacing.gutter, vertical = Spacing.gutter),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.md)
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(50.dp)
-                            .clip(CircleShape)
+                            .size(SizeTokens.avatarDefault)
+                            .clip(FakeFrameShapes.pill)
                             .background(Color(0xFF06251A).copy(alpha = 0.90f))
                     ) {
-                        WordSparkleIcon(tint = p.mint, modifier = Modifier.size(24.dp))
+                        WordSparkleIcon(tint = p.mint, modifier = Modifier.size(Spacing.xl))
                     }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                         Text("Word Impostor", style = MaterialTheme.typography.headlineSmall, color = p.onMint)
                         Text(
                             "Offline word pack, optional category hints, quick bluffing.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = p.onMint.copy(alpha = 0.85f)
+                            color = p.onMint.copy(alpha = 0.88f)
                         )
                     }
                     Surface(
-                        shape = CircleShape,
+                        shape = FakeFrameShapes.pill,
                         color = p.onMint.copy(alpha = 0.14f),
                         modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
+                            .size(SizeTokens.iconControl)
+                            .clip(FakeFrameShapes.pill)
                             .clickable {
                                 feedback?.trigger(HapticEvent.TAP)
                                 onShowHelp("word")
@@ -340,19 +335,20 @@ fun HomeScreen(
                             .semantics { contentDescription = "How to play Word Impostor" }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            HelpQuestionIcon(tint = p.onMint, modifier = Modifier.size(20.dp))
+                            HelpQuestionIcon(tint = p.onMint, modifier = Modifier.size(Spacing.gutter))
                         }
                     }
                 }
             }
         }
 
-        // Card 3: Spotlight Shuffle / Truth or Dare (Lemon card matching 01-home.png bottom card)
+        // Card 3: Spill or Thrill / Truth or Dare
         StaggeredEntry(index = 2, animationsOn = animationsOn) {
             ExpressiveHeroCard(
                 cornerIndex = 2,
                 containerColor = p.lemon,
                 blobColor = p.softCoral,
+                animationsOn = animationsOn,
                 onClick = {
                     s.gameMode = "party"
                     s.navigateTo("setup")
@@ -361,33 +357,33 @@ fun HomeScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 22.dp, vertical = 20.dp),
+                        .padding(horizontal = Spacing.gutter, vertical = Spacing.gutter),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.md)
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(54.dp)
-                            .clip(CircleShape)
+                            .size(SizeTokens.avatarDefault)
+                            .clip(FakeFrameShapes.pill)
                             .background(Color(0xFF2B2100).copy(alpha = 0.90f))
                     ) {
-                        FlameIcon(tint = p.lemon, modifier = Modifier.size(26.dp))
+                        FlameIcon(tint = p.lemon, modifier = Modifier.size(Spacing.xl))
                     }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                         Text("Truth or Dare", style = MaterialTheme.typography.headlineSmall, color = p.onLemon)
                         Text(
-                            "Spotlight Shuffle · Your custom deck & wheel spin.",
+                            "Spill or Thrill · Your custom deck & wheel spin.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = p.onLemon.copy(alpha = 0.86f)
+                            color = p.onLemon.copy(alpha = 0.88f)
                         )
                     }
                     Surface(
-                        shape = CircleShape,
+                        shape = FakeFrameShapes.pill,
                         color = p.onLemon.copy(alpha = 0.14f),
                         modifier = Modifier
-                            .size(48.dp)
-                            .clip(CircleShape)
+                            .size(SizeTokens.iconControl)
+                            .clip(FakeFrameShapes.pill)
                             .clickable {
                                 feedback?.trigger(HapticEvent.TAP)
                                 onShowHelp("party")
@@ -395,69 +391,66 @@ fun HomeScreen(
                             .semantics { contentDescription = "How to play Truth or Dare" }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
-                            HelpQuestionIcon(tint = p.onLemon, modifier = Modifier.size(20.dp))
+                            HelpQuestionIcon(tint = p.onLemon, modifier = Modifier.size(Spacing.gutter))
                         }
                     }
                 }
             }
         }
 
-        // Card 4: Party Pack Hub (5 additional pass-and-play games)
+        // Card 4: Party Pack Hub
         StaggeredEntry(index = 3, animationsOn = animationsOn) {
             ExpressiveHeroCard(
                 cornerIndex = 3,
                 containerColor = p.sky,
                 blobColor = p.mint,
+                animationsOn = animationsOn,
                 onClick = { s.navigateTo("party_hub") }
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 22.dp, vertical = 18.dp),
+                        .padding(horizontal = Spacing.gutter, vertical = Spacing.gutter),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.md)
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(50.dp)
-                            .clip(CircleShape)
+                            .size(SizeTokens.avatarDefault)
+                            .clip(FakeFrameShapes.pill)
                             .background(Color(0xFF06203F).copy(alpha = 0.90f))
                     ) {
-                        ArcadeGridIcon(tint = p.sky, modifier = Modifier.size(24.dp))
+                        ArcadeGridIcon(tint = p.sky, modifier = Modifier.size(Spacing.xl))
                     }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                         Text("Party Pack", style = MaterialTheme.typography.headlineSmall, color = p.onSky)
                         Text(
                             "5 more games · Charades, Forehead, Forbidden, Likely & Categories.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = p.onSky.copy(alpha = 0.86f)
+                            color = p.onSky.copy(alpha = 0.88f)
                         )
                     }
-                    Surface(shape = CircleShape, color = Color(0xFF06203F).copy(alpha = 0.86f)) {
+                    Surface(shape = FakeFrameShapes.pill, color = Color(0xFF06203F).copy(alpha = 0.88f)) {
                         Text(
                             text = "5 GAMES",
                             color = Color.White,
                             style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 2.dp)
                         )
                     }
                 }
             }
         }
 
-        // TONIGHT'S SQUAD avatar row matching 01-home.png
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                text = "TONIGHT'S SQUAD",
-                style = MaterialTheme.typography.labelMedium,
-                color = p.textMuted
-            )
+        // TONIGHT'S SQUAD avatar row
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            SectionLabel("TONIGHT'S SQUAD")
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 s.playerSlots.forEachIndexed { idx, slot ->
@@ -465,20 +458,20 @@ fun HomeScreen(
                         PlayerAvatar(
                             player = slot,
                             index = idx,
-                            size = 48.dp,
-                            modifier = Modifier
-                                .clickable {
-                                    feedback?.trigger(HapticEvent.TAP)
-                                    s.navigateTo("players")
-                                }
+                            size = SizeTokens.avatarDefault,
+                            animationsOn = animationsOn,
+                            onClick = {
+                                feedback?.trigger(HapticEvent.TAP)
+                                s.navigateTo("players")
+                            }
                         )
                     }
                 }
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
+                        .size(SizeTokens.avatarDefault)
+                        .clip(FakeFrameShapes.pill)
                         .clickable {
                             feedback?.trigger(HapticEvent.TAP)
                             s.navigateTo("players")
@@ -504,72 +497,123 @@ fun HomeScreen(
 // ---------------------------- Squad Editor & Game Setup ("Set the stage") ----------------------------
 
 @Composable
-fun SquadEditorSection(s: GameState, animationsOn: Boolean) {
+fun SquadEditorSection(
+    s: GameState,
+    animationsOn: Boolean,
+    minPlayers: Int = 2,
+    minExplanation: String = "Need at least 2 players · Impostor modes require 3+ players."
+) {
     val p = LocalFakeFramePalette.current
     val feedback = LocalFeedback.current
+    val showSnackbar = LocalShowSnackbar.current
     val palette = remember(p) { playerColorPalette(p) }
-    val validPlayers = s.hasValidPlayers()
+    val validPlayers = s.hasValidPlayers(minPlayers)
+    val canRemoveAny = s.playerSlots.size > minPlayers
 
-    Text("PLAYERS (${s.playerSlots.size}/20)", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+    SectionLabel("PLAYERS (${s.playerSlots.size}/20)")
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
         s.playerSlots.forEachIndexed { i, slot ->
             androidx.compose.runtime.key(slot.id) {
                 val spec = palette[slot.colorIndex.mod(palette.size)]
+                var nameFocused by remember { mutableStateOf(false) }
                 Surface(
-                    shape = CircleShape,
+                    shape = FakeFrameShapes.card,
                     color = p.surface,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = SizeTokens.rosterRowMinHeight)
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                            .padding(horizontal = Spacing.lg, vertical = Spacing.md),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.md)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .clip(avatarShapeForIndex(i))
-                                .clickable {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+                        ) {
+                            PlayerAvatar(
+                                player = slot,
+                                index = i,
+                                size = SizeTokens.avatarDefault,
+                                animationsOn = animationsOn,
+                                contentDescription = "Change color for ${slot.name}",
+                                onClick = {
                                     feedback?.trigger(HapticEvent.SELECT)
                                     s.cyclePlayerColor(i)
                                 }
-                                .semantics {
-                                    contentDescription = "Change color for ${slot.name}"
-                                }
-                        ) {
-                            PlayerAvatar(player = slot, index = i, size = 44.dp)
+                            )
+                            Surface(
+                                shape = FakeFrameShapes.pill,
+                                color = p.surfaceHigh
+                            ) {
+                                Text(
+                                    text = spec.name,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = p.textMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = Spacing.sm, vertical = 2.dp)
+                                )
+                            }
                         }
-                        OutlinedTextField(
+
+                        TextField(
                             value = slot.name,
                             onValueChange = { s.updatePlayer(i, it) },
                             singleLine = true,
-                            placeholder = { Text("Player ${i + 1}") },
-                            colors = OutlinedTextFieldDefaults.colors(
+                            placeholder = { Text("Player ${i + 1}", color = p.textMuted) },
+                            shape = FakeFrameShapes.medium,
+                            keyboardOptions = KeyboardOptions(
+                                imeAction = if (i == s.playerSlots.lastIndex) ImeAction.Done else ImeAction.Next
+                            ),
+                            colors = TextFieldDefaults.colors(
                                 focusedTextColor = p.text,
                                 unfocusedTextColor = p.text,
-                                focusedBorderColor = p.lemon,
-                                unfocusedBorderColor = p.outline.copy(alpha = 0.35f)
+                                focusedContainerColor = p.surfaceHigh,
+                                unfocusedContainerColor = p.surfaceHigh,
+                                cursorColor = p.coral,
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent,
+                                disabledIndicatorColor = Color.Transparent
                             ),
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier
+                                .weight(1f)
+                                .onFocusChanged { nameFocused = it.isFocused }
+                                .then(
+                                    if (nameFocused) {
+                                        Modifier.border(1.5.dp, p.lemon, FakeFrameShapes.medium)
+                                    } else {
+                                        Modifier
+                                    }
+                                )
                         )
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(
-                                text = spec.name,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = p.textMuted
-                            )
-                            TextButton(
-                                onClick = {
-                                    feedback?.trigger(HapticEvent.TAP)
-                                    s.removePlayerAt(i)
-                                },
-                                enabled = s.playerSlots.size > 2,
-                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
-                                modifier = Modifier.heightIn(min = 36.dp)
-                            ) {
-                                Text("Remove", color = if (s.playerSlots.size > 2) p.pink else p.textMuted.copy(alpha = 0.45f))
+
+                        Surface(
+                            onClick = {
+                                feedback?.trigger(HapticEvent.TAP)
+                                val removed = s.removePlayerAt(i, minPlayers = minPlayers)
+                                if (removed != null) {
+                                    showSnackbar?.invoke("Removed ${removed.name}", "Undo") {
+                                        s.restorePlayerAt(i, removed)
+                                    }
+                                }
+                            },
+                            enabled = canRemoveAny,
+                            shape = FakeFrameShapes.pill,
+                            color = if (canRemoveAny) p.surfaceHigh else p.surfaceHigh.copy(alpha = 0.45f),
+                            modifier = Modifier
+                                .size(SizeTokens.minTouchTarget)
+                                .semantics { contentDescription = "Remove ${slot.name}" }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                TrashRemoveIcon(
+                                    tint = if (canRemoveAny) p.dangerText else p.textMuted.copy(alpha = 0.40f),
+                                    modifier = Modifier.size(Spacing.gutter)
+                                )
                             }
                         }
                     }
@@ -579,27 +623,35 @@ fun SquadEditorSection(s: GameState, animationsOn: Boolean) {
     }
 
     Text(
-        "Tap any avatar badge to cycle player color (${avatarShapeNameForIndex(0)} / ${avatarShapeNameForIndex(1)} shapes alternate automatically).",
+        "Tap the avatar to change the color (${avatarShapeNameForIndex(0)} / ${avatarShapeNameForIndex(1)} shapes alternate automatically).",
         style = MaterialTheme.typography.bodySmall,
         color = p.textMuted
     )
 
+    if (!canRemoveAny || s.playerSlots.size < 3) {
+        Text(
+            text = minExplanation,
+            style = MaterialTheme.typography.bodySmall,
+            color = p.accentText
+        )
+    }
+
     if (!validPlayers) {
         Text(
             "Player names must be non-empty and unique.",
-            color = p.pink,
+            color = p.dangerText,
             style = MaterialTheme.typography.bodySmall
         )
     }
 
-    // Dashed "+ Add player" pill matching 02-game-setup.png
+    // Dashed "+ Add player" pill
     val dashColor = p.outline
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 54.dp)
-            .clip(CircleShape)
+            .heightIn(min = SizeTokens.buttonPrimaryHeight)
+            .clip(FakeFrameShapes.pill)
             .clickable(enabled = s.playerSlots.size < 20) {
                 feedback?.trigger(HapticEvent.SELECT)
                 s.addPlayer()
@@ -626,8 +678,8 @@ fun SquadEditorSection(s: GameState, animationsOn: Boolean) {
 @Composable
 fun PlayersScreen(s: GameState, animationsOn: Boolean) {
     val p = LocalFakeFramePalette.current
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    PinnedScreenScaffold(hasOuterBottomNav = true) {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Text("Squad roster", style = MaterialTheme.typography.displaySmall, color = p.text)
             Text(
                 "Customize 2–20 players (3+ for Impostor modes). Saved locally.",
@@ -635,7 +687,16 @@ fun PlayersScreen(s: GameState, animationsOn: Boolean) {
                 color = p.textMuted
             )
         }
-        SquadEditorSection(s, animationsOn)
+        SquadEditorSection(
+            s = s,
+            animationsOn = animationsOn,
+            minPlayers = 2,
+            minExplanation = if (s.playerSlots.size <= 2) {
+                "Minimum 2 players reached · Impostor modes need 3+ players."
+            } else {
+                "Party Pack & Spill or Thrill work with 2+ · Impostor modes need 3+."
+            }
+        )
     }
 }
 
@@ -652,18 +713,47 @@ fun SetupScreen(
     val validPlayers = s.hasValidPlayers(minRequired)
     val matchingCount = s.availableMatchCount
 
-    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    PinnedScreenScaffold(
+        bottomBar = {
+            if (s.gameMode == "party") {
+                ExpressivePrimaryButton(
+                    label = "Start Spill or Thrill",
+                    containerColor = p.lemon,
+                    contentColor = p.onLemon,
+                    enabled = validPlayers,
+                    animationsOn = animationsOn,
+                    onClick = { s.navigateTo("party") }
+                )
+            } else {
+                ExpressivePrimaryButton(
+                    label = if (s.isStartingRound) "Picking movie…" else "Roll the reel",
+                    containerColor = p.coral,
+                    contentColor = p.onCoral,
+                    enabled = validPlayers && !s.isStartingRound && (s.gameMode == "word" || matchingCount > 0),
+                    animationsOn = animationsOn,
+                    leadingIcon = { SolidPlayTriangleIcon(tint = p.onCoral, modifier = Modifier.size(18.dp)) },
+                    onClick = {
+                        if (s.gameMode == "movie" && matchingCount == 0) {
+                            feedback?.trigger(HapticEvent.ERROR)
+                        } else {
+                            s.start()
+                        }
+                    }
+                )
+            }
+        }
+    ) {
         ScreenHeader(
             title = "Set the stage",
             backDescription = "Back to Home",
             onBack = { s.navigateTo("home") },
             trailing = {
                 Surface(
-                    shape = CircleShape,
+                    shape = FakeFrameShapes.pill,
                     color = p.surface,
                     modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
+                        .size(SizeTokens.iconControl)
+                        .clip(FakeFrameShapes.pill)
                         .clickable {
                             feedback?.trigger(HapticEvent.TAP)
                             onShowHelp(s.gameMode)
@@ -677,194 +767,171 @@ fun SetupScreen(
             }
         )
 
-        SquadEditorSection(s, animationsOn)
+        SquadEditorSection(
+            s = s,
+            animationsOn = animationsOn,
+            minPlayers = minRequired,
+            minExplanation = when (s.gameMode) {
+                "movie" -> "Minimum 3 players required for Movie Impostor."
+                "word" -> "Minimum 3 players required for Word Impostor."
+                else -> "Spill or Thrill supports 2+ players (Impostor modes need 3+)."
+            }
+        )
 
         if (s.playerSlots.size < minRequired) {
             Text(
                 "Add at least $minRequired players to play this mode.",
-                color = p.pink,
+                color = p.dangerText,
                 style = MaterialTheme.typography.bodySmall
             )
         }
 
-        if (s.gameMode == "party") {
-            ExpressivePrimaryButton(
-                label = "Start Spotlight Shuffle",
-                containerColor = p.lemon,
-                contentColor = p.onLemon,
-                enabled = validPlayers,
-                animationsOn = animationsOn,
-                onClick = { s.navigateTo("party") }
-            )
-            return
-        }
+        if (s.gameMode != "party") {
+            StepperRow(
+                label = "Impostors",
+                value = s.impostorCount,
+                min = 1,
+                max = ((s.playerSlots.size - 1) / 2).coerceAtLeast(1),
+                animationsOn = animationsOn
+            ) {
+                s.impostorCount = it
+            }
 
-        StepperRow(
-            label = "Impostors",
-            value = s.impostorCount,
-            min = 1,
-            max = ((s.playerSlots.size - 1) / 2).coerceAtLeast(1),
-            animationsOn = animationsOn
-        ) {
-            s.impostorCount = it
-        }
-
-        if (s.gameMode == "word") {
-            Text("WORD CATEGORY", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                wordCategories.forEach { category ->
-                    ExpressiveChip(
-                        label = category,
-                        selected = s.wordCategory == category,
-                        selectedColor = p.lemon,
-                        selectedContentColor = p.onLemon,
-                        animationsOn = animationsOn,
-                        onClick = { s.wordCategory = category }
-                    )
+            if (s.gameMode == "word") {
+                SectionLabel("WORD CATEGORY")
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+                ) {
+                    wordCategories.forEach { category ->
+                        ExpressiveChip(
+                            label = category,
+                            selected = s.wordCategory == category,
+                            selectedColor = p.lemon,
+                            selectedContentColor = p.onLemon,
+                            animationsOn = animationsOn,
+                            onClick = { s.wordCategory = category }
+                        )
+                    }
                 }
-            }
-            ExpressiveSwitchRow(
-                title = "Hint for impostor",
-                subtitle = "Give impostors the broad word category",
-                checked = s.wordHint,
-                animationsOn = animationsOn,
-                onCheckedChange = { s.wordHint = it }
-            )
-            Text(
-                "Word pack works completely offline · ${wordDeck.size} curated words.",
-                style = MaterialTheme.typography.bodySmall,
-                color = p.textMuted
-            )
-        } else {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("RELEASE ERA", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
-                Text(
-                    "$matchingCount movies match",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (matchingCount > 0) p.lemon else p.pink
+                ExpressiveSwitchRow(
+                    title = "Hint for impostor",
+                    subtitle = "Give impostors the broad word category",
+                    checked = s.wordHint,
+                    animationsOn = animationsOn,
+                    onCheckedChange = { s.wordHint = it }
                 )
-            }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                val decadeOptions = listOf(
-                    0 to "Any year",
-                    -1 to "Classics",
-                    1980 to "1980s",
-                    1990 to "1990s",
-                    2000 to "2000s",
-                    2010 to "2010s",
-                    2020 to "2020s"
-                )
-                decadeOptions.forEach { (decade, label) ->
-                    ExpressiveChip(
-                        label = label,
-                        selected = s.releaseDecade == decade,
-                        selectedColor = p.lemon,
-                        selectedContentColor = p.onLemon,
-                        animationsOn = animationsOn,
-                        onClick = { s.selectDecade(decade) }
-                    )
-                }
-            }
-            if (s.releaseDecade != 0) {
                 Text(
-                    "Films without a known release year are excluded cleanly.",
+                    "Word pack works completely offline · ${wordDeck.size} curated words.",
                     style = MaterialTheme.typography.bodySmall,
                     color = p.textMuted
                 )
-            }
-
-            LanguagePicker(
-                langs = supportedLanguages,
-                selected = s.language,
-                countFor = { code -> s.languageCounts[code] ?: s.availableMovies(lang = code).size }
-            ) { code -> s.selectLanguage(code) }
-
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = p.bg.copy(alpha = 0.65f),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    SectionLabel("RELEASE ERA")
                     Text(
-                        "CLUE & ROLE RULES",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = p.textMuted
+                        "$matchingCount movies match",
+                        style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+                        color = if (matchingCount > 0) p.accentText else p.dangerText
                     )
-                    Text(
-                        "Impostor receives the movie's genre and main actor only.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = p.text
+                }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+                ) {
+                    val decadeOptions = listOf(
+                        0 to "Any year",
+                        -1 to "Classics",
+                        1980 to "1980s",
+                        1990 to "1990s",
+                        2000 to "2000s",
+                        2010 to "2010s",
+                        2020 to "2020s"
                     )
+                    decadeOptions.forEach { (decade, label) ->
+                        ExpressiveChip(
+                            label = label,
+                            selected = s.releaseDecade == decade,
+                            selectedColor = p.lemon,
+                            selectedContentColor = p.onLemon,
+                            animationsOn = animationsOn,
+                            onClick = { s.selectDecade(decade) }
+                        )
+                    }
+                }
+                if (s.releaseDecade != 0) {
                     Text(
-                        "Crew sees title, release year, cast, director, and genres.",
+                        "Films without a known release year are excluded cleanly.",
                         style = MaterialTheme.typography.bodySmall,
                         color = p.textMuted
                     )
                 }
-            }
 
-            Text(
-                if (s.bundledTotalCount > 0) {
-                    "$matchingCount playable movie(s) (${s.bundledTotalCount} offline DB + ${s.cached.size} cached + ${demoMovies.size} starter)."
-                } else {
-                    "$matchingCount playable movie(s) (${s.cached.size} cached + ${demoMovies.size} offline starter)."
-                },
-                style = MaterialTheme.typography.bodySmall,
-                color = p.textMuted
-            )
+                LanguagePicker(
+                    langs = supportedLanguages,
+                    selected = s.language,
+                    countFor = { code -> s.languageCounts[code] ?: s.availableMovies(lang = code).size }
+                ) { code -> s.selectLanguage(code) }
 
-            if (matchingCount == 0) {
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = p.surfaceHighest,
-                    border = BorderStroke(1.dp, p.pink)
+                    shape = FakeFrameShapes.medium,
+                    color = p.surface,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        "No playable movies match these filters. Pick 'Any year' / another language, or download more from Wikidata.",
-                        color = p.softPink,
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(14.dp)
-                    )
+                    Column(
+                        modifier = Modifier.padding(Spacing.lg),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+                    ) {
+                        SectionLabel("CLUE & ROLE RULES")
+                        Text(
+                            "Impostor receives the movie's genre and main actor only.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = p.text
+                        )
+                        Text(
+                            "Crew sees title, release year, cast, director, and genres.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = p.textMuted
+                        )
+                    }
                 }
-            }
-        }
 
-        ExpressivePrimaryButton(
-            label = if (s.isStartingRound) "Picking movie…" else "Roll the reel",
-            containerColor = p.coral,
-            contentColor = p.onCoral,
-            enabled = validPlayers && !s.isStartingRound && (s.gameMode == "word" || matchingCount > 0),
-            animationsOn = animationsOn,
-            leadingIcon = { SolidPlayTriangleIcon(tint = p.onCoral, modifier = Modifier.size(18.dp)) },
-            onClick = {
-                if (s.gameMode == "movie" && matchingCount == 0) {
-                    feedback?.trigger(HapticEvent.ERROR)
-                } else {
-                    s.start()
+                Text(
+                    if (s.bundledTotalCount > 0) {
+                        "$matchingCount playable movie(s) (${s.bundledTotalCount} offline DB + ${s.cached.size} cached + ${demoMovies.size} starter)."
+                    } else {
+                        "$matchingCount playable movie(s) (${s.cached.size} cached + ${demoMovies.size} offline starter)."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = p.textMuted
+                )
+
+                if (matchingCount == 0) {
+                    Surface(
+                        shape = FakeFrameShapes.medium,
+                        color = p.surfaceHighest,
+                        border = BorderStroke(1.dp, p.dangerText)
+                    ) {
+                        Text(
+                            "No playable movies match these filters. Pick 'Any year' / another language, or download more from Wikidata.",
+                            color = p.dangerText,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(Spacing.lg)
+                        )
+                    }
                 }
-            }
-        )
 
-        if (s.gameMode == "movie") {
-            ExpressiveSecondaryButton(
-                label = "Wikidata movie library (${s.cached.size} cached)",
-                animationsOn = animationsOn,
-                onClick = { s.openLibraryFrom("setup") },
-                modifier = Modifier.fillMaxWidth()
-            )
+                ExpressiveSecondaryButton(
+                    label = "Wikidata movie library (${s.cached.size} cached)",
+                    animationsOn = animationsOn,
+                    onClick = { s.openLibraryFrom("setup") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         }
     }
 }
@@ -885,19 +952,34 @@ fun LibraryScreen(s: GameState, animationsOn: Boolean) {
             title = { Text("Clear downloaded movies?") },
             text = { Text("Downloaded Wikidata movies will be removed from this device. Offline starter and bundled Malayalam movies remain available.") },
             confirmButton = {
-                TextButton(onClick = { s.clearDownloadedMovies(); confirmClear = false }) {
-                    Text("Clear cache", color = p.pink)
-                }
+                ExpressiveTextAction(
+                    label = "Clear cache",
+                    color = p.dangerText,
+                    onClick = { s.clearDownloadedMovies(); confirmClear = false }
+                )
             },
             dismissButton = {
-                TextButton(onClick = { confirmClear = false }) {
-                    Text("Cancel", color = p.text)
-                }
+                ExpressiveTextAction(
+                    label = "Cancel",
+                    color = p.text,
+                    onClick = { confirmClear = false }
+                )
             }
         )
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    PinnedScreenScaffold(
+        bottomBar = {
+            ExpressivePrimaryButton(
+                label = if (s.isSyncing) "Downloading from Wikidata…" else "Sync movies from Wikidata",
+                containerColor = p.lemon,
+                contentColor = p.onLemon,
+                enabled = s.cacheLoaded && !s.cacheError && !s.isSyncing,
+                animationsOn = animationsOn,
+                onClick = { s.syncMovies() }
+            )
+        }
+    ) {
         ScreenHeader(
             title = "Movie library",
             backDescription = if (s.libraryReturnScreen == "settings") "Back to Settings" else "Back to setup",
@@ -909,7 +991,7 @@ fun LibraryScreen(s: GameState, animationsOn: Boolean) {
             color = p.surface,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.padding(Spacing.gutter), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 Text(
                     if (s.bundledTotalCount > 0) {
                         "${s.bundledTotalCount} offline Malayalam DB · ${s.cached.size} synced · ${demoMovies.size} starter"
@@ -932,14 +1014,14 @@ fun LibraryScreen(s: GameState, animationsOn: Boolean) {
         }
         if (s.cacheError) {
             Surface(
-                shape = RoundedCornerShape(20.dp),
+                shape = FakeFrameShapes.card,
                 color = p.surfaceHighest,
-                border = BorderStroke(1.5.dp, p.pink)
+                border = BorderStroke(1.5.dp, p.dangerText)
             ) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     Text(
                         "Movie cache could not be read. Existing file preserved; downloads are paused until cleared.",
-                        color = p.softPink,
+                        color = p.dangerText,
                         style = MaterialTheme.typography.bodySmall
                     )
                     ExpressiveSecondaryButton(
@@ -967,15 +1049,6 @@ fun LibraryScreen(s: GameState, animationsOn: Boolean) {
             animationsOn = animationsOn
         ) { s.libraryPage = it }
 
-        ExpressivePrimaryButton(
-            label = if (s.isSyncing) "Downloading from Wikidata…" else "Sync movies from Wikidata",
-            containerColor = p.lemon,
-            contentColor = p.onLemon,
-            enabled = s.cacheLoaded && !s.cacheError && !s.isSyncing,
-            animationsOn = animationsOn,
-            onClick = { s.syncMovies() }
-        )
-
         if (s.cached.isNotEmpty()) {
             ExpressiveSecondaryButton(
                 label = "Refresh cached movies",
@@ -997,78 +1070,80 @@ fun LibraryScreen(s: GameState, animationsOn: Boolean) {
             LinearProgressIndicator(
                 color = p.lemon,
                 trackColor = p.surfaceHigh,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(FakeFrameShapes.pill)
             )
         }
 
         Surface(
-            shape = RoundedCornerShape(18.dp),
+            shape = FakeFrameShapes.medium,
             color = p.surfaceHigh
         ) {
             Text(
                 "Movie metadata combines non-commercial IMDb datasets verified via Wikidata original spoken language (P364) with optional live Wikidata downloads (CC0 1.0 Public Domain Dedication). Missing fields are shown honestly and films without safe clues are skipped.",
                 style = MaterialTheme.typography.bodySmall,
                 color = p.textMuted,
-                modifier = Modifier.padding(14.dp)
+                modifier = Modifier.padding(Spacing.lg)
             )
         }
 
-        Text("AVAILABLE TITLES PREVIEW", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+        SectionLabel("AVAILABLE TITLES PREVIEW")
         s.previewMovies.forEach { m ->
             androidx.compose.runtime.key(m.id) {
                 val eligibleCount = s.eligibleClues(m).size
-            val yearLabel = m.year.ifBlank { "Year unknown" }
-            val langLabel = supportedLanguages[m.language] ?: "Language unknown"
-            val (badgeLabel, badgeBg, badgeInk) = when {
-                m.id <= BUNDLED_MOVIE_ID_THRESHOLD -> Triple("Offline DB", p.sky, p.onSky)
-                m.id < 0 -> Triple("Starter", p.mint, p.onMint)
-                else -> Triple("Wikidata", p.lemon, p.onLemon)
-            }
-            val metaLine = buildList {
-                if (m.directors.isNotEmpty()) add("Dir. ${m.directors.take(2).joinToString(", ")}")
-                m.rating?.let { add("IMDb ${"%.1f".format(Locale.US, it)}") }
-                m.runtimeMinutes?.let { add("${it}m") }
-            }.joinToString(" · ")
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = p.surface,
-                border = BorderStroke(1.dp, p.outline.copy(alpha = 0.25f))
-            ) {
-                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = m.title,
-                            style = MaterialTheme.typography.titleSmall,
-                            color = p.text,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Surface(shape = CircleShape, color = badgeBg) {
+                val yearLabel = m.year.ifBlank { "Year unknown" }
+                val langLabel = supportedLanguages[m.language] ?: "Language unknown"
+                val (badgeLabel, badgeBg, badgeInk) = when {
+                    m.id <= BUNDLED_MOVIE_ID_THRESHOLD -> Triple("Offline DB", p.sky, p.onSky)
+                    m.id < 0 -> Triple("Starter", p.mint, p.onMint)
+                    else -> Triple("Wikidata", p.lemon, p.onLemon)
+                }
+                val metaLine = buildList {
+                    if (m.directors.isNotEmpty()) add("Dir. ${m.directors.take(2).joinToString(", ")}")
+                    m.rating?.let { add("IMDb ${"%.1f".format(Locale.US, it)}") }
+                    m.runtimeMinutes?.let { add("${it}m") }
+                }.joinToString(" · ")
+                Surface(
+                    shape = FakeFrameShapes.medium,
+                    color = p.surface,
+                    border = BorderStroke(1.dp, p.outline.copy(alpha = 0.25f))
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Text(
-                                text = badgeLabel,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = badgeInk,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                text = m.title,
+                                style = MaterialTheme.typography.titleSmall,
+                                color = p.text,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Surface(shape = FakeFrameShapes.pill, color = badgeBg) {
+                                Text(
+                                    text = badgeLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = badgeInk,
+                                    modifier = Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.xs)
+                                )
+                            }
+                        }
+                        Text(
+                            "$yearLabel · $langLabel · $eligibleCount eligible clue(s)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = p.textMuted
+                        )
+                        if (metaLine.isNotBlank()) {
+                            Text(
+                                metaLine,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = p.textMuted
                             )
                         }
                     }
-                    Text(
-                        "$yearLabel · $langLabel · $eligibleCount eligible clue(s)",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = p.textMuted
-                    )
-                    if (metaLine.isNotBlank()) {
-                        Text(
-                            metaLine,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = p.textMuted.copy(alpha = 0.85f)
-                        )
-                    }
                 }
-            }
             }
         }
     }
@@ -1087,91 +1162,119 @@ fun RevealScreen(
     val feedback = LocalFeedback.current
     val activePlayer = s.playerSlots.getOrNull(s.index) ?: return
     val currentMovie = s.movie ?: return
+    val isImpostor = s.index in s.impostors
+    val density = LocalDensity.current.density
 
-    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        ScreenHeader(
-            title = "Player ${s.index + 1} of ${s.playerSlots.size}",
-            backDescription = "Leave round",
-            isClose = true,
-            onBack = onRequestLeave
-        )
-
-        LinearProgressIndicator(
-            progress = { (s.index + 1).toFloat() / s.playerSlots.size.coerceAtLeast(1) },
-            color = p.mint,
-            trackColor = p.surfaceHigh,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(6.dp)
-                .clip(CircleShape)
-        )
-
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            PlayerAvatar(player = activePlayer, index = s.index, size = 54.dp)
-            Column {
-                Text("Private card", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
-                Text(activePlayer.name, style = MaterialTheme.typography.headlineMedium, color = p.text)
+    androidx.compose.runtime.key(s.index, isImpostor) {
+        val flipRotation = remember { Animatable(if (s.reveal) 180f else 0f) }
+        val entryProgress = remember { Animatable(if (animationsOn && !s.reveal) 0.94f else 1f) }
+        LaunchedEffect(s.index) {
+            if (animationsOn && !s.reveal) {
+                entryProgress.animateTo(1f, MotionTokens.bouncySpring())
+            }
+        }
+        LaunchedEffect(s.reveal) {
+            if (s.reveal) {
+                if (flipRotation.value < 180f) {
+                    feedback?.trigger(HapticEvent.CARD_FLIP)
+                    if (animationsOn) {
+                        flipRotation.animateTo(
+                            targetValue = 180f,
+                            animationSpec = tween(
+                                durationMillis = MotionTokens.DURATION_FLIP,
+                                easing = MotionTokens.easeFlip
+                            )
+                        )
+                    } else {
+                        flipRotation.snapTo(180f)
+                    }
+                    feedback?.trigger(if (isImpostor) HapticEvent.BUZZ else HapticEvent.CONFIRM)
+                }
+            } else if (flipRotation.value != 0f) {
+                flipRotation.snapTo(0f)
             }
         }
 
-        val isImpostor = s.index in s.impostors
-        val density = LocalDensity.current.density
-        androidx.compose.runtime.key(s.index, isImpostor) {
-            val flipRotation = remember { Animatable(if (s.reveal) 180f else 0f) }
-            val entryProgress = remember { Animatable(if (animationsOn && !s.reveal) 0.94f else 1f) }
-            LaunchedEffect(s.index) {
-                if (animationsOn && !s.reveal) {
-                    entryProgress.animateTo(1f, MotionTokens.bouncySpring())
-                }
+        val showBackFace = flipRotation.value >= 90f
+        val lifecycleOwner = LocalLifecycleOwner.current
+        var lifecycleStarted by remember(lifecycleOwner) {
+            mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+        }
+        DisposableEffect(lifecycleOwner) {
+            val observer = LifecycleEventObserver { _, _ ->
+                lifecycleStarted = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
             }
-            LaunchedEffect(s.reveal) {
-                if (s.reveal) {
-                    if (flipRotation.value < 180f) {
-                        feedback?.trigger(HapticEvent.CARD_FLIP)
-                        if (animationsOn) {
-                            flipRotation.animateTo(
-                                targetValue = 180f,
-                                animationSpec = tween(
-                                    durationMillis = MotionTokens.DURATION_FLIP,
-                                    easing = MotionTokens.easeFlip
-                                )
-                            )
-                        } else {
-                            flipRotation.snapTo(180f)
-                        }
-                        feedback?.trigger(if (isImpostor) HapticEvent.BUZZ else HapticEvent.CONFIRM)
-                    }
-                } else if (flipRotation.value != 0f) {
-                    flipRotation.snapTo(0f)
-                }
-            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+        }
+        val badgePulse = if (!showBackFace && animationsOn && lifecycleStarted) {
+            val inf = rememberInfiniteTransition(label = "revealPromptPulse")
+            val v by inf.animateFloat(
+                initialValue = 1f,
+                targetValue = 1.05f,
+                animationSpec = infiniteRepeatable(tween(950), RepeatMode.Reverse),
+                label = "revealPromptScale"
+            )
+            v
+        } else {
+            1f
+        }
 
-            val showBackFace = flipRotation.value >= 90f
-            val lifecycleOwner = LocalLifecycleOwner.current
-            var lifecycleStarted by remember(lifecycleOwner) {
-                mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
-            }
-            DisposableEffect(lifecycleOwner) {
-                val observer = LifecycleEventObserver { _, _ ->
-                    lifecycleStarted = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        PinnedScreenScaffold(
+            bottomBar = {
+                if (!showBackFace) {
+                    ExpressivePrimaryButton(
+                        label = "Reveal my card",
+                        containerColor = p.coral,
+                        contentColor = p.onCoral,
+                        animationsOn = animationsOn,
+                        onClick = { s.reveal = true }
+                    )
+                } else {
+                    ExpressivePrimaryButton(
+                        label = "Hide & pass",
+                        containerColor = p.coral,
+                        contentColor = p.onCoral,
+                        animationsOn = animationsOn,
+                        onClick = { s.next() }
+                    )
                 }
-                lifecycleOwner.lifecycle.addObserver(observer)
-                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
             }
-            val badgePulse = if (!showBackFace && animationsOn && lifecycleStarted) {
-                val inf = rememberInfiniteTransition(label = "revealPromptPulse")
-                val v by inf.animateFloat(
-                    initialValue = 1f,
-                    targetValue = 1.05f,
-                    animationSpec = infiniteRepeatable(tween(950), RepeatMode.Reverse),
-                    label = "revealPromptScale"
-                )
-                v
-            } else {
-                1f
+        ) {
+            ScreenHeader(
+                title = "Player ${s.index + 1} of ${s.playerSlots.size}",
+                backDescription = "Leave round",
+                isClose = true,
+                onBack = onRequestLeave
+            )
+
+            LinearProgressIndicator(
+                progress = { (s.index + 1).toFloat() / s.playerSlots.size.coerceAtLeast(1) },
+                color = p.mint,
+                trackColor = p.surfaceHigh,
+                gapSize = 0.dp,
+                drawStopIndicator = {},
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(Spacing.sm - 2.dp)
+                    .clip(FakeFrameShapes.pill)
+            )
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+            ) {
+                PlayerAvatar(player = activePlayer, index = s.index, size = SizeTokens.avatarLarge)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Private card", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+                    Text(
+                        text = activePlayer.name,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = p.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
 
             Box(
@@ -1203,11 +1306,11 @@ fun RevealScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(26.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                                .padding(Spacing.xl),
+                            verticalArrangement = Arrangement.spacedBy(Spacing.md)
                         ) {
                             Surface(
-                                shape = CircleShape,
+                                shape = FakeFrameShapes.pill,
                                 color = p.lemon,
                                 modifier = Modifier.graphicsLayer {
                                     scaleX = badgePulse
@@ -1218,7 +1321,9 @@ fun RevealScreen(
                                     text = "Pass phone cleanly",
                                     color = p.onLemon,
                                     style = MaterialTheme.typography.labelMedium,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 2.dp)
                                 )
                             }
                             Text(
@@ -1242,8 +1347,8 @@ fun RevealScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(26.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                                .padding(Spacing.xl),
+                            verticalArrangement = Arrangement.spacedBy(Spacing.md)
                         ) {
                             if (isImpostor) {
                                 val devilBounce = remember(s.index) { Animatable(if (animationsOn) 0f else 1f) }
@@ -1263,12 +1368,14 @@ fun RevealScreen(
                                 ) {
                                     DevilMascotMark(accent = p.pink, ink = p.onPink)
                                 }
-                                Surface(shape = CircleShape, color = p.pink) {
+                                Surface(shape = FakeFrameShapes.pill, color = p.pink) {
                                     Text(
                                         text = "IMPOSTOR",
                                         color = p.onPink,
                                         style = MaterialTheme.typography.labelMedium,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 1.dp)
                                     )
                                 }
                                 Text(
@@ -1277,18 +1384,18 @@ fun RevealScreen(
                                     color = p.text
                                 )
                                 if (s.hints.isNotEmpty()) {
-                                    Text("YOUR CLUES", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+                                    SectionLabel("YOUR CLUES")
                                     FlowRow(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                                        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                                     ) {
                                         s.hints.forEach { hintText ->
-                                            Surface(shape = CircleShape, color = p.surface) {
+                                            Surface(shape = FakeFrameShapes.pill, color = p.surface) {
                                                 Text(
                                                     text = hintText,
                                                     color = p.text,
                                                     style = MaterialTheme.typography.titleSmall,
-                                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                                                    modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm)
                                                 )
                                             }
                                         }
@@ -1297,7 +1404,7 @@ fun RevealScreen(
                                     Text(
                                         text = "No hint this round. Listen carefully and blend in!",
                                         style = MaterialTheme.typography.bodyLarge,
-                                        color = p.lemon
+                                        color = p.accentText
                                     )
                                 }
                                 Text(
@@ -1306,12 +1413,12 @@ fun RevealScreen(
                                     color = p.textMuted
                                 )
                             } else {
-                                Surface(shape = CircleShape, color = p.mint) {
+                                Surface(shape = FakeFrameShapes.pill, color = p.mint) {
                                     Text(
                                         text = if (s.gameMode == "word") "SECRET WORD" else "SECRET MOVIE",
                                         color = p.onMint,
                                         style = MaterialTheme.typography.labelMedium,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                        modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 1.dp)
                                     )
                                 }
                                 Text(
@@ -1324,70 +1431,70 @@ fun RevealScreen(
                                         .filter { it.startsWith("Actor: ") }
                                         .map { it.removePrefix("Actor: ").trim() }
                                     if (actors.isNotEmpty()) {
-                                        Text("STARRING", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+                                        SectionLabel("STARRING")
                                         FlowRow(
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                                            verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                                         ) {
                                             actors.take(3).forEach { actor ->
-                                                Surface(shape = CircleShape, color = p.bg.copy(alpha = 0.72f)) {
+                                                Surface(shape = FakeFrameShapes.pill, color = p.surface) {
                                                     Text(
                                                         text = actor,
                                                         color = p.text,
                                                         style = MaterialTheme.typography.labelLarge,
-                                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                                        modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm)
                                                     )
                                                 }
                                             }
                                         }
                                     }
                                     if (currentMovie.directors.isNotEmpty()) {
-                                        Text("DIRECTOR", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+                                        SectionLabel("DIRECTOR")
                                         FlowRow(
-                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                                            verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                                         ) {
                                             currentMovie.directors.take(2).forEach { director ->
-                                                Surface(shape = CircleShape, color = p.bg.copy(alpha = 0.72f)) {
+                                                Surface(shape = FakeFrameShapes.pill, color = p.surface) {
                                                     Text(
                                                         text = director,
                                                         color = p.text,
                                                         style = MaterialTheme.typography.labelLarge,
-                                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                                        modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm)
                                                     )
                                                 }
                                             }
                                         }
                                     }
                                     FlowRow(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                                        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                                     ) {
                                         if (currentMovie.year.isNotBlank()) {
                                             Surface(
-                                                shape = CircleShape,
-                                                border = BorderStroke(1.dp, p.lemon.copy(alpha = 0.65f)),
-                                                color = Color.Transparent
+                                                shape = FakeFrameShapes.pill,
+                                                border = BorderStroke(1.dp, p.outline),
+                                                color = p.surface
                                             ) {
                                                 Text(
                                                     text = "Released in ${currentMovie.year}",
-                                                    color = p.lemon,
+                                                    color = p.accentText,
                                                     style = MaterialTheme.typography.labelLarge,
-                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                                    modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm)
                                                 )
                                             }
                                         }
                                         currentMovie.genres.take(2).forEach { genre ->
                                             Surface(
-                                                shape = CircleShape,
+                                                shape = FakeFrameShapes.pill,
                                                 border = BorderStroke(1.dp, p.outline),
                                                 color = Color.Transparent
                                             ) {
                                                 Text(
                                                     text = genre,
-                                                    color = p.textMuted,
+                                                    color = p.text,
                                                     style = MaterialTheme.typography.labelLarge,
-                                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                                    modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm)
                                                 )
                                             }
                                         }
@@ -1396,31 +1503,13 @@ fun RevealScreen(
                                     Text(
                                         text = "Category: ${currentMovie.language}",
                                         style = MaterialTheme.typography.bodyLarge,
-                                        color = p.lemon
+                                        color = p.accentText
                                     )
                                 }
                             }
                         }
                     }
                 }
-            }
-
-            if (!showBackFace) {
-                ExpressivePrimaryButton(
-                    label = "Reveal my card",
-                    containerColor = p.coral,
-                    contentColor = p.onCoral,
-                    animationsOn = animationsOn,
-                    onClick = { s.reveal = true }
-                )
-            } else {
-                ExpressivePrimaryButton(
-                    label = "Hide & pass",
-                    containerColor = p.coral,
-                    contentColor = p.onCoral,
-                    animationsOn = animationsOn,
-                    onClick = { s.next() }
-                )
             }
         }
     }
@@ -1447,78 +1536,61 @@ fun DiscussionScreen(
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    var shuffleHighlight by remember(s.roundsPlayed, s.startingPlayerIndex) { mutableIntStateOf(-1) }
+    LaunchedEffect(s.roundsPlayed, s.startingPlayerIndex, animationsOn) {
+        if (animationsOn && s.startingPlayerIndex in s.playerSlots.indices && s.playerSlots.size >= 2) {
+            val count = s.playerSlots.size
+            for (step in 0..2) {
+                shuffleHighlight = (s.startingPlayerIndex + step + 1) % count
+                delay(70L)
+            }
+            shuffleHighlight = s.startingPlayerIndex
+            delay(220L)
+        }
+        shuffleHighlight = -1
+    }
+
+    PinnedScreenScaffold(
+        bottomBar = {
+            ExpressivePrimaryButton(
+                label = "Start secret voting",
+                containerColor = p.coral,
+                contentColor = p.onCoral,
+                animationsOn = animationsOn,
+                onClick = { s.beginVoting() }
+            )
+        }
+    ) {
         ScreenHeader(
             title = "Round ${s.roundsPlayed + 1}",
             backDescription = "Leave round",
             isClose = true,
             onBack = onRequestLeave,
             trailing = {
-                val lifecycleOwner = LocalLifecycleOwner.current
-                var lifecycleStarted by remember(lifecycleOwner) {
-                    mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
-                }
-                DisposableEffect(lifecycleOwner) {
-                    val observer = LifecycleEventObserver { _, _ ->
-                        lifecycleStarted = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
-                    }
-                    lifecycleOwner.lifecycle.addObserver(observer)
-                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-                }
-                val livePulseAlpha = if (timerRunning && secondsLeft > 0 && animationsOn && lifecycleStarted) {
-                    val inf = rememberInfiniteTransition(label = "timerLiveDot")
-                    val a by inf.animateFloat(
-                        initialValue = 1f,
-                        targetValue = 0.25f,
-                        animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse),
-                        label = "timerLiveDotAlpha"
-                    )
-                    a
-                } else {
-                    1f
-                }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                CountdownRing(
+                    secondsLeft = secondsLeft,
+                    totalSeconds = 60,
+                    animationsOn = animationsOn,
                     modifier = Modifier
-                        .clip(CircleShape)
+                        .clip(FakeFrameShapes.pill)
                         .clickable {
                             timerRunning = !timerRunning
                             feedback?.trigger(HapticEvent.TAP)
                         }
-                        .padding(start = 6.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .graphicsLayer { alpha = livePulseAlpha }
-                            .background(if (timerRunning && secondsLeft > 0) p.mint else p.textMuted)
-                    )
-                    CountdownRing(secondsLeft = secondsLeft, totalSeconds = 60, animationsOn = animationsOn)
-                }
+                        .semantics {
+                            contentDescription = if (timerRunning) "Pause timer" else "Resume timer"
+                        }
+                )
             }
         )
 
-        // Score tiles row matching 03-clue-round.png
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            s.playerSlots.forEachIndexed { idx, slot ->
-                androidx.compose.runtime.key(slot.id) {
-                    ScoreTile(
-                        player = slot,
-                        index = idx,
-                        score = s.scores[slot.id] ?: 0,
-                        pulse = idx in s.lastWinnerIndices,
-                        animationsOn = animationsOn
-                    )
-                }
-            }
-        }
+        val tileHighlights = if (shuffleHighlight >= 0) setOf(shuffleHighlight) else s.lastWinnerIndices
+        EqualScoreboardGrid(
+            playerSlots = s.playerSlots,
+            scores = s.scores,
+            highlightedIndices = tileHighlights,
+            animationsOn = animationsOn
+        )
 
         val starterPlayer = s.playerSlots.getOrNull(s.startingPlayerIndex)
         if (starterPlayer != null) {
@@ -1531,7 +1603,7 @@ fun DiscussionScreen(
                 }
             }
             Surface(
-                shape = RoundedCornerShape(22.dp),
+                shape = FakeFrameShapes.card,
                 color = p.surface,
                 border = BorderStroke(1.5.dp, p.mint.copy(alpha = 0.55f)),
                 modifier = Modifier
@@ -1547,25 +1619,29 @@ fun DiscussionScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                        .padding(Spacing.lg),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.md)
                 ) {
-                    PlayerAvatar(player = starterPlayer, index = s.startingPlayerIndex, size = 46.dp)
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Surface(shape = CircleShape, color = p.mint) {
+                    PlayerAvatar(player = starterPlayer, index = s.startingPlayerIndex, size = SizeTokens.avatarDefault)
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                        Surface(shape = FakeFrameShapes.pill, color = p.mint) {
                             Text(
                                 text = "FIRST TO SPEAK",
                                 color = p.onMint,
                                 style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = Spacing.sm + 2.dp, vertical = Spacing.xs)
                             )
                         }
                         Text(
                             text = "${starterPlayer.name} starts first",
                             style = MaterialTheme.typography.titleMedium,
                             color = p.text,
-                            fontWeight = FontWeight.ExtraBold
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             text = "Start the discussion, then go clockwise.",
@@ -1585,15 +1661,17 @@ fun DiscussionScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(Spacing.xl),
+                verticalArrangement = Arrangement.spacedBy(Spacing.md)
             ) {
-                Surface(shape = CircleShape, color = p.lemon) {
+                Surface(shape = FakeFrameShapes.pill, color = p.lemon) {
                     Text(
                         text = "${s.impostorCount} impostor${if (s.impostorCount == 1) "" else "s"} hidden",
                         color = p.onLemon,
                         style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 2.dp)
                     )
                 }
                 Text(
@@ -1616,19 +1694,11 @@ fun DiscussionScreen(
                     } else {
                         "Voting rule: No self-votes. Top ${s.impostorCount} vote-getters are accused; ties at the cutoff award 0 points."
                     },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = p.lemon
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = p.accentText
                 )
             }
         }
-
-        ExpressivePrimaryButton(
-            label = "Start secret voting",
-            containerColor = p.coral,
-            contentColor = p.onCoral,
-            animationsOn = animationsOn,
-            onClick = { s.beginVoting() }
-        )
     }
 }
 
@@ -1643,7 +1713,22 @@ fun VoteScreen(
     val activePlayer = s.playerSlots.getOrNull(s.index) ?: return
     val palette = remember(p) { playerColorPalette(p) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    PinnedScreenScaffold(
+        bottomBar = if (!s.reveal) {
+            {
+                ExpressivePrimaryButton(
+                    label = "Show voting choices",
+                    containerColor = p.lemon,
+                    contentColor = p.onLemon,
+                    animationsOn = animationsOn,
+                    onClick = {
+                        feedback?.trigger(HapticEvent.CARD_FLIP)
+                        s.reveal = true
+                    }
+                )
+            }
+        } else null
+    ) {
         ScreenHeader(
             title = "Vote ${s.index + 1} of ${s.playerSlots.size}",
             backDescription = "Leave round",
@@ -1655,20 +1740,28 @@ fun VoteScreen(
             progress = { (s.index + 1).toFloat() / s.playerSlots.size.coerceAtLeast(1) },
             color = p.coral,
             trackColor = p.surfaceHigh,
+            gapSize = 0.dp,
+            drawStopIndicator = {},
             modifier = Modifier
                 .fillMaxWidth()
-                .height(6.dp)
-                .clip(CircleShape)
+                .height(Spacing.sm - 2.dp)
+                .clip(FakeFrameShapes.pill)
         )
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
-            PlayerAvatar(player = activePlayer, index = s.index, size = 52.dp)
-            Column {
+            PlayerAvatar(player = activePlayer, index = s.index, size = SizeTokens.avatarLarge)
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("Secret ballot", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
-                Text(activePlayer.name, style = MaterialTheme.typography.headlineMedium, color = p.text)
+                Text(
+                    text = activePlayer.name,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = p.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
 
@@ -1676,14 +1769,50 @@ fun VoteScreen(
             ExpressiveHeroCard(
                 cornerIndex = 0,
                 containerColor = p.surface,
-                blobColor = p.surfaceHigh
+                blobColor = p.surfaceHigh,
+                animationsOn = animationsOn,
+                onClick = {
+                    feedback?.trigger(HapticEvent.CARD_FLIP)
+                    s.reveal = true
+                }
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                        .padding(Spacing.xl),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.md)
                 ) {
+                    if (s.index > 0) {
+                        val badgeReveal = remember(s.index) { Animatable(if (animationsOn) 0f else 1f) }
+                        LaunchedEffect(s.index, animationsOn) {
+                            if (animationsOn) {
+                                badgeReveal.snapTo(0.84f)
+                                badgeReveal.animateTo(1f, MotionTokens.bouncySpring())
+                            }
+                        }
+                        Surface(
+                            shape = FakeFrameShapes.pill,
+                            color = p.mint.copy(alpha = 0.22f),
+                            modifier = Modifier.graphicsLayer {
+                                val sc = badgeReveal.value
+                                scaleX = sc
+                                scaleY = sc
+                            }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+                            ) {
+                                CheckmarkIcon(tint = p.successText, modifier = Modifier.size(Spacing.lg))
+                                Text(
+                                    text = "Vote ${s.index} sealed",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = p.successText
+                                )
+                            }
+                        }
+                    }
                     Text(
                         text = "Pass the phone to ${activePlayer.name}.",
                         style = MaterialTheme.typography.headlineMedium,
@@ -1696,17 +1825,6 @@ fun VoteScreen(
                     )
                 }
             }
-
-            ExpressivePrimaryButton(
-                label = "Show voting choices",
-                containerColor = p.lemon,
-                contentColor = p.onLemon,
-                animationsOn = animationsOn,
-                onClick = {
-                    feedback?.trigger(HapticEvent.CARD_FLIP)
-                    s.reveal = true
-                }
-            )
         } else {
             val ballotReveal = remember(s.index) { Animatable(if (animationsOn) 0f else 1f) }
             LaunchedEffect(s.index, s.reveal) {
@@ -1715,7 +1833,7 @@ fun VoteScreen(
                 }
             }
             Column(
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(Spacing.md),
                 modifier = Modifier.graphicsLayer {
                     val v = ballotReveal.value
                     alpha = v
@@ -1724,77 +1842,90 @@ fun VoteScreen(
                     scaleY = sc
                 }
             ) {
-            Text("WHO DO YOU SUSPECT?", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+                SectionLabel("WHO DO YOU SUSPECT?")
 
-            // 2-column colored player suspect buttons matching 03-clue-round.png buzz grid
-            val candidates = s.playerSlots.mapIndexedNotNull { idx, slot ->
-                if (idx == s.index) null else idx to slot
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                candidates.chunked(2).forEach { pair ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        pair.forEach { (idx, suspect) ->
-                            val spec = palette[suspect.colorIndex.mod(palette.size)]
-                            val interactionSource = remember { MutableInteractionSource() }
-                            Surface(
-                                onClick = {
-                                    feedback?.trigger(HapticEvent.BUZZ)
-                                    s.vote(idx)
-                                },
-                                interactionSource = interactionSource,
-                                shape = expressiveCardShape(idx),
-                                color = spec.fill,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 66.dp)
-                                    .pressScale(interactionSource, animationsOn)
-                            ) {
-                                Row(
+                val candidates = s.playerSlots.mapIndexedNotNull { idx, slot ->
+                    if (idx == s.index) null else idx to slot
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                    candidates.chunked(2).forEach { pair ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+                        ) {
+                            pair.forEach { (idx, suspect) ->
+                                val spec = palette[suspect.colorIndex.mod(palette.size)]
+                                val interactionSource = remember(s.index, idx) { MutableInteractionSource() }
+                                val isPressed by interactionSource.collectIsPressedAsState()
+                                val liftScale by animateFloatAsState(
+                                    targetValue = if (isPressed && animationsOn) 1.03f else 1f,
+                                    animationSpec = MotionTokens.bouncySpring(),
+                                    label = "votePickScale"
+                                )
+                                Surface(
+                                    onClick = {
+                                        feedback?.trigger(HapticEvent.BUZZ)
+                                        s.vote(idx)
+                                    },
+                                    interactionSource = interactionSource,
+                                    shape = expressiveCardShape(idx),
+                                    color = spec.fill,
+                                    border = if (isPressed) BorderStroke(2.5.dp, spec.onFill) else null,
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                        .weight(1f)
+                                        .heightIn(min = 64.dp)
+                                        .graphicsLayer {
+                                            scaleX = liftScale
+                                            scaleY = liftScale
+                                        }
                                 ) {
-                                    Box(
-                                        contentAlignment = Alignment.Center,
+                                    Row(
                                         modifier = Modifier
-                                            .size(32.dp)
-                                            .clip(avatarShapeForIndex(idx))
-                                            .background(spec.onFill.copy(alpha = 0.16f))
+                                            .fillMaxWidth()
+                                            .padding(horizontal = Spacing.lg, vertical = Spacing.md),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                                     ) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier
+                                                .size(SizeTokens.avatarSmall)
+                                                .clip(avatarShapeForIndex(idx))
+                                                .background(spec.onFill.copy(alpha = 0.16f))
+                                        ) {
+                                            if (isPressed) {
+                                                CheckmarkIcon(tint = spec.onFill, modifier = Modifier.size(18.dp))
+                                            } else {
+                                                Text(
+                                                    text = suspect.name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?",
+                                                    color = spec.onFill,
+                                                    style = MaterialTheme.typography.titleSmall,
+                                                    fontWeight = FontWeight.ExtraBold
+                                                )
+                                            }
+                                        }
                                         Text(
-                                            text = suspect.name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?",
+                                            text = suspect.name,
                                             color = spec.onFill,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.ExtraBold
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
                                         )
                                     }
-                                    Text(
-                                        text = suspect.name,
-                                        color = spec.onFill,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
-                                    )
                                 }
                             }
+                            if (pair.size == 1) Spacer(Modifier.weight(1f))
                         }
-                        if (pair.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
-            }
             }
         }
     }
 }
 
-// ---------------------------- Result & Session Scoreboard ("Winner" 04-winner.png) ----------------------------
+// ---------------------------- Result & Session Scoreboard ("Winner") ----------------------------
 
 @Composable
 fun ResultScreen(s: GameState, animationsOn: Boolean) {
@@ -1810,14 +1941,18 @@ fun ResultScreen(s: GameState, animationsOn: Boolean) {
             title = { Text("Reset the scoreboard?") },
             text = { Text("All points in this session will be cleared to zero.") },
             confirmButton = {
-                TextButton(onClick = { s.resetScores(); confirmReset = false }) {
-                    Text("Reset", color = p.pink)
-                }
+                ExpressiveTextAction(
+                    label = "Reset",
+                    color = p.dangerText,
+                    onClick = { s.resetScores(); confirmReset = false }
+                )
             },
             dismissButton = {
-                TextButton(onClick = { confirmReset = false }) {
-                    Text("Cancel", color = p.text)
-                }
+                ExpressiveTextAction(
+                    label = "Cancel",
+                    color = p.text,
+                    onClick = { confirmReset = false }
+                )
             }
         )
     }
@@ -1840,144 +1975,155 @@ fun ResultScreen(s: GameState, animationsOn: Boolean) {
         else -> heroLeadPlayer?.name?.trim()?.firstOrNull()?.uppercaseChar()?.toString() ?: "!"
     }
 
-    Box(Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Surface(shape = CircleShape, color = p.surface) {
-                Text(
-                    text = "Round ${s.roundsPlayed} done",
-                    color = p.lemon,
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp)
+    val revealCardScale = remember(s.roundsPlayed) { Animatable(if (animationsOn) 0.94f else 1f) }
+    LaunchedEffect(s.roundsPlayed) {
+        if (animationsOn) {
+            revealCardScale.animateTo(1f, MotionTokens.bouncySpring())
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        PinnedScreenScaffold(
+            bottomBar = {
+                ExpressivePrimaryButton(
+                    label = "Play again",
+                    containerColor = p.coral,
+                    contentColor = p.onCoral,
+                    animationsOn = animationsOn,
+                    onClick = { s.start() }
                 )
             }
-
-            WinnerBlobHero(
-                initial = heroInitial,
-                accentColor = heroAccent,
-                animationsOn = animationsOn
-            )
-
-            Text(
-                text = when {
-                    tie -> "It's a tie!"
-                    crewWin -> "Crew wins!"
-                    else -> "Impostors win!"
-                },
-                style = MaterialTheme.typography.displayLarge,
-                color = p.text
-            )
-            Text(
-                text = when {
-                    tie -> "Votes tied at the cutoff · No points awarded this round."
-                    crewWin -> "+1 point to every crew member!"
-                    else -> "+1 point to every impostor!"
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = p.textMuted
-            )
-
-            // Reveal movie/word + impostors + vote tally
-            Surface(
-                shape = expressiveCardShape(0),
-                color = p.surface,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = if (s.gameMode == "word") "THE SECRET WORD" else "THE SECRET MOVIE",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = p.textMuted
-                    )
-                    Text(
-                        text = formatMovieTitleYear(currentMovie),
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = p.text
-                    )
-                    if (s.gameMode == "movie" && currentMovie.year.isBlank()) {
-                        Text("Release year unknown", style = MaterialTheme.typography.bodySmall, color = p.textMuted)
-                    }
-                    Text(
-                        text = "Impostors: ${s.impostors.sorted().joinToString { s.playerSlots[it].name }}",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = p.pink
-                    )
-                    Text(
-                        text = "Most votes: ${s.eliminated.sorted().joinToString { s.playerSlots[it].name }}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = p.text
-                    )
-                    val tallyText = s.playerSlots.indices
-                        .sortedByDescending { counts[it] ?: 0 }
-                        .joinToString(" · ") { "${s.playerSlots[it].name}: ${counts[it] ?: 0}" }
-                    Text("Vote tally: $tallyText", style = MaterialTheme.typography.bodySmall, color = p.textMuted)
-                }
-            }
-
-            // Session Scoreboard matching 04-winner.png colored ranked rows
-            Row(
+        ) {
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(Spacing.lg)
             ) {
+                Surface(shape = FakeFrameShapes.pill, color = p.surface) {
+                    Text(
+                        text = "Round ${s.roundsPlayed} done",
+                        color = p.accentText,
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs + 2.dp)
+                    )
+                }
+
+                WinnerBlobHero(
+                    initial = heroInitial,
+                    accentColor = heroAccent,
+                    animationsOn = animationsOn
+                )
+
                 Text(
-                    if (s.roundsPlayed == 1) "Scoreboard · 1 round" else "Scoreboard · ${s.roundsPlayed} rounds",
-                    style = MaterialTheme.typography.titleLarge,
+                    text = when {
+                        tie -> "It's a tie!"
+                        crewWin -> "Crew wins!"
+                        else -> "Impostors win!"
+                    },
+                    style = MaterialTheme.typography.displayLarge,
                     color = p.text
                 )
-                TextButton(onClick = { confirmReset = true }) {
-                    Text("Reset scores", color = p.lemon)
-                }
-            }
+                Text(
+                    text = when {
+                        tie -> "Votes tied at the cutoff · No points awarded this round."
+                        crewWin -> "+1 point to every crew member!"
+                        else -> "+1 point to every impostor!"
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = p.textMuted
+                )
 
-            val ranked = s.playerSlots.mapIndexed { idx, slot -> idx to slot }
-                .sortedByDescending { (_, slot) -> s.scores[slot.id] ?: 0 }
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ranked.forEachIndexed { rankIdx, (playerIdx, slot) ->
-                    androidx.compose.runtime.key(slot.id) {
-                        StaggeredEntry(index = rankIdx, animationsOn = animationsOn) {
-                            RankedScoreRow(
-                                rank = rankIdx + 1,
-                                player = slot,
-                                playerIndex = playerIdx,
-                                score = s.scores[slot.id] ?: 0,
-                                animationsOn = animationsOn
-                            )
+                Surface(
+                    shape = expressiveCardShape(0),
+                    color = p.surface,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer {
+                            scaleX = revealCardScale.value
+                            scaleY = revealCardScale.value
+                        }
+                ) {
+                    Column(Modifier.padding(Spacing.gutter), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        SectionLabel(if (s.gameMode == "word") "THE SECRET WORD" else "THE SECRET MOVIE")
+                        Text(
+                            text = formatMovieTitleYear(currentMovie),
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = p.text
+                        )
+                        if (s.gameMode == "movie" && currentMovie.year.isBlank()) {
+                            Text("Release year unknown", style = MaterialTheme.typography.bodySmall, color = p.textMuted)
+                        }
+                        Text(
+                            text = "Impostors: ${s.impostors.sorted().joinToString { s.playerSlots[it].name }}",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = p.dangerText
+                        )
+                        Text(
+                            text = "Most votes: ${s.eliminated.sorted().joinToString { s.playerSlots[it].name }}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = p.text
+                        )
+                        val tallyText = s.playerSlots.indices
+                            .sortedByDescending { counts[it] ?: 0 }
+                            .joinToString(" · ") { "${s.playerSlots[it].name}: ${counts[it] ?: 0}" }
+                        Text("Vote tally: $tallyText", style = MaterialTheme.typography.bodySmall, color = p.textMuted)
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        if (s.roundsPlayed == 1) "Scoreboard · 1 round" else "Scoreboard · ${s.roundsPlayed} rounds",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = p.text,
+                        modifier = Modifier.weight(1f)
+                    )
+                    ExpressiveTextAction(
+                        label = "Reset scores",
+                        color = p.accentText,
+                        onClick = { confirmReset = true }
+                    )
+                }
+
+                val ranked = s.playerSlots.mapIndexed { idx, slot -> idx to slot }
+                    .sortedByDescending { (_, slot) -> s.scores[slot.id] ?: 0 }
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    ranked.forEachIndexed { rankIdx, (playerIdx, slot) ->
+                        androidx.compose.runtime.key(slot.id) {
+                            StaggeredEntry(index = rankIdx, animationsOn = animationsOn) {
+                                RankedScoreRow(
+                                    rank = rankIdx + 1,
+                                    player = slot,
+                                    playerIndex = playerIdx,
+                                    score = s.scores[slot.id] ?: 0,
+                                    animationsOn = animationsOn
+                                )
+                            }
                         }
                     }
                 }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+                ) {
+                    ExpressiveSecondaryButton(
+                        label = "Home",
+                        animationsOn = animationsOn,
+                        onClick = { s.navigateTo("home") },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ExpressiveSecondaryButton(
+                        label = "Change setup",
+                        animationsOn = animationsOn,
+                        onClick = { s.navigateTo("setup") },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
-
-            Spacer(Modifier.height(4.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                ExpressiveSecondaryButton(
-                    label = "Home",
-                    animationsOn = animationsOn,
-                    onClick = { s.navigateTo("home") },
-                    modifier = Modifier.weight(1f)
-                )
-                ExpressiveSecondaryButton(
-                    label = "Change setup",
-                    animationsOn = animationsOn,
-                    onClick = { s.navigateTo("setup") },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            ExpressivePrimaryButton(
-                label = "Play again",
-                containerColor = p.coral,
-                contentColor = p.onCoral,
-                animationsOn = animationsOn,
-                onClick = { s.start() }
-            )
         }
 
         if (!tie) {
@@ -2013,15 +2159,14 @@ fun ThemesAndSettingsScreen(
         mutableStateOf(themeMode == "custom_light" || themeMode == "custom_dark")
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+    PinnedScreenScaffold {
         ScreenHeader(
             title = "Settings",
             backDescription = "Back to Home",
             onBack = onBack
         )
 
-        // Card 1: Appearance & Theme
-        Text("APPEARANCE", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+        SectionLabel("APPEARANCE")
 
         Surface(
             shape = expressiveCardShape(0),
@@ -2032,22 +2177,22 @@ fun ThemesAndSettingsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(Spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(Spacing.md)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.md)
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
+                            .size(SizeTokens.avatarSmall)
+                            .clip(FakeFrameShapes.pill)
                             .background(p.surfaceHigh)
                     ) {
-                        ThemeContrastIcon(tint = p.lemon, modifier = Modifier.size(18.dp))
+                        ThemeContrastIcon(tint = p.accentText, modifier = Modifier.size(18.dp))
                     }
                     Text(
                         text = "Theme",
@@ -2055,12 +2200,12 @@ fun ThemesAndSettingsScreen(
                         color = p.text,
                         modifier = Modifier.weight(1f)
                     )
-                    Surface(shape = CircleShape, color = p.surfaceHigh) {
+                    Surface(shape = FakeFrameShapes.pill, color = p.surfaceHigh) {
                         Text(
                             text = if (themeMode == "system") "Device · ${p.label}" else p.label,
                             style = MaterialTheme.typography.labelMedium,
-                            color = p.lemon,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                            color = p.accentText,
+                            modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs)
                         )
                     }
                 }
@@ -2076,7 +2221,7 @@ fun ThemesAndSettingsScreen(
                 gridThemes.chunked(2).forEach { rowItems ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                     ) {
                         rowItems.forEach { pal ->
                             androidx.compose.runtime.key(pal.id) {
@@ -2100,26 +2245,22 @@ fun ThemesAndSettingsScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                TextButton(
-                    onClick = { showCustomControls = !showCustomControls },
-                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = if (showCustomControls) "Hide Follow device & custom hue" else "Follow device & custom hue wheel",
-                        color = p.lemon
-                    )
-                }
+                ExpressiveTextAction(
+                    label = if (showCustomControls) "Hide Follow device & custom hue" else "Follow device & custom hue wheel",
+                    color = p.accentText,
+                    onClick = { showCustomControls = !showCustomControls }
+                )
 
                 if (showCustomControls) {
                     Surface(
-                        shape = RoundedCornerShape(20.dp),
+                        shape = FakeFrameShapes.card,
                         color = p.surfaceHigh,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
                             FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                             ) {
                                 ExpressiveChip(
                                     label = "Follow device",
@@ -2174,8 +2315,7 @@ fun ThemesAndSettingsScreen(
             }
         }
 
-        // Card 2: Gameplay & Feedback
-        Text("GAMEPLAY & FEEDBACK", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+        SectionLabel("GAMEPLAY & FEEDBACK")
 
         Surface(
             shape = expressiveCardShape(1),
@@ -2184,46 +2324,48 @@ fun ThemesAndSettingsScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
-                SettingsSwitchRow(
+                ExpressiveSwitchRow(
                     title = "Animations",
                     subtitle = "Respects your device's reduced motion setting",
                     checked = animationsPreference,
                     animationsOn = animationsOn,
+                    containerColor = Color.Transparent,
                     onCheckedChange = onAnimationsChange
                 )
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp)
+                        .padding(horizontal = Spacing.lg)
                         .height(1.dp)
                         .background(p.outline.copy(alpha = 0.16f))
                 )
-                SettingsSwitchRow(
+                ExpressiveSwitchRow(
                     title = "Sound effects",
                     subtitle = "Subtle audio feedback on spins and reveals",
                     checked = soundEffectsPreference,
                     animationsOn = animationsOn,
+                    containerColor = Color.Transparent,
                     onCheckedChange = onSoundEffectsChange
                 )
                 Box(
                     Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp)
+                        .padding(horizontal = Spacing.lg)
                         .height(1.dp)
                         .background(p.outline.copy(alpha = 0.16f))
                 )
-                SettingsSwitchRow(
+                ExpressiveSwitchRow(
                     title = "Haptic buzz",
                     subtitle = "Tactile taps, wheel ticks, and win pulse",
                     checked = hapticsPreference,
                     animationsOn = animationsOn,
+                    containerColor = Color.Transparent,
                     onCheckedChange = onHapticsChange
                 )
             }
         }
 
-        // Card 3: App Updates
-        Text("APP UPDATES", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+        SectionLabel("APP UPDATES")
 
         Surface(
             shape = expressiveCardShape(2),
@@ -2234,22 +2376,22 @@ fun ThemesAndSettingsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(Spacing.gutter),
+                verticalArrangement = Arrangement.spacedBy(Spacing.md)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.md)
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
+                            .size(SizeTokens.avatarSmall)
+                            .clip(FakeFrameShapes.pill)
                             .background(p.surfaceHigh)
                     ) {
-                        UpdateArrowIcon(tint = p.mint, modifier = Modifier.size(18.dp))
+                        UpdateArrowIcon(tint = p.successText, modifier = Modifier.size(18.dp))
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text("Fake Frame Updates", style = MaterialTheme.typography.titleMedium, color = p.text)
@@ -2259,12 +2401,12 @@ fun ThemesAndSettingsScreen(
                             color = p.textMuted
                         )
                     }
-                    Surface(shape = CircleShape, color = p.lemon) {
+                    Surface(shape = FakeFrameShapes.pill, color = p.lemon) {
                         Text(
                             text = "v${BuildConfig.VERSION_NAME}",
                             style = MaterialTheme.typography.labelMedium,
                             color = p.onLemon,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs)
                         )
                     }
                 }
@@ -2289,8 +2431,7 @@ fun ThemesAndSettingsScreen(
             }
         }
 
-        // Card 4: Movie Data & About (miscellaneous moved cleanly here)
-        Text("MOVIE DATA & ABOUT", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
+        SectionLabel("MOVIE DATA & ABOUT")
 
         Surface(
             shape = expressiveCardShape(3),
@@ -2301,8 +2442,8 @@ fun ThemesAndSettingsScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(Spacing.gutter),
+                verticalArrangement = Arrangement.spacedBy(Spacing.md)
             ) {
                 Text(
                     text = "Offline movie library · ${s.cached.size} cached (${s.totalKnownLibraryCount()} total)",
@@ -2334,67 +2475,6 @@ fun ThemesAndSettingsScreen(
                     color = p.textMuted
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun SettingsSwitchRow(
-    title: String,
-    subtitle: String? = null,
-    checked: Boolean,
-    animationsOn: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    val p = LocalFakeFramePalette.current
-    val feedback = LocalFeedback.current
-    val trackColor = if (checked) p.mint else p.toggleOffTrack
-    val thumbOffset by animateDpAsState(
-        targetValue = if (checked) 24.dp else 4.dp,
-        animationSpec = if (animationsOn) MotionTokens.bouncySpring() else tween(0),
-        label = "settingsToggleThumb"
-    )
-    val thumbColor = if (checked) p.onMint else Color.White
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .defaultMinSize(minHeight = 62.dp)
-            .clickable(
-                role = Role.Switch,
-                onClickLabel = title
-            ) {
-                feedback?.trigger(HapticEvent.SELECT)
-                onCheckedChange(!checked)
-            }
-            .semantics {
-                contentDescription = title
-                stateDescription = if (checked) "On" else "Off"
-            }
-            .padding(horizontal = 18.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = p.text)
-            if (!subtitle.isNullOrBlank()) {
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = p.textMuted)
-            }
-        }
-        Box(
-            modifier = Modifier
-                .size(width = 52.dp, height = 30.dp)
-                .clip(CircleShape)
-                .background(trackColor),
-            contentAlignment = Alignment.CenterStart
-        ) {
-            Box(
-                modifier = Modifier
-                    .offset { IntOffset(thumbOffset.roundToPx(), 0) }
-                    .size(22.dp)
-                    .clip(CircleShape)
-                    .background(thumbColor)
-            )
         }
     }
 }
@@ -2448,33 +2528,33 @@ fun StepperRow(
     val p = LocalFakeFramePalette.current
     val feedback = LocalFeedback.current
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = FakeFrameShapes.card,
         color = p.surface,
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(horizontal = Spacing.lg, vertical = Spacing.md),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(label, style = MaterialTheme.typography.titleMedium, color = p.text, modifier = Modifier.weight(1f))
             FilledTonalButton(
                 onClick = { feedback?.trigger(HapticEvent.TAP); onChange(value - 1) },
                 enabled = enabled && value > min,
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier.size(SizeTokens.minTouchTarget),
                 contentPadding = PaddingValues(0.dp)
             ) { Text("−", style = MaterialTheme.typography.titleLarge) }
             Text(
                 text = "$value",
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
                 color = p.text,
-                modifier = Modifier.padding(horizontal = 14.dp)
+                modifier = Modifier.padding(horizontal = Spacing.lg)
             )
             FilledTonalButton(
                 onClick = { feedback?.trigger(HapticEvent.TAP); onChange(value + 1) },
                 enabled = enabled && value < max,
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier.size(SizeTokens.minTouchTarget),
                 contentPadding = PaddingValues(0.dp)
             ) { Text("+", style = MaterialTheme.typography.titleLarge) }
         }
@@ -2498,11 +2578,11 @@ fun LanguagePicker(
         OutlinedButton(
             onClick = { expanded = true },
             enabled = enabled,
-            shape = CircleShape,
+            shape = FakeFrameShapes.pill,
             border = BorderStroke(1.dp, p.outline),
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 50.dp)
+                .heightIn(min = SizeTokens.buttonSecondaryHeight)
         ) {
             Text(labelFor(selected, langs[selected] ?: selected), color = p.text)
         }

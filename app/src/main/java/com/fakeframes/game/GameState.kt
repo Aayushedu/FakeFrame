@@ -340,11 +340,20 @@ class GameState(
         savePlayers()
     }
 
-    fun removePlayerAt(i: Int) {
-        if (playerSlots.size <= 2 || i !in playerSlots.indices) return
-        playerSlots.removeAt(i)
+    fun removePlayerAt(i: Int, minPlayers: Int = 2): PlayerSlot? {
+        if (playerSlots.size <= minPlayers || i !in playerSlots.indices) return null
+        val removed = playerSlots.removeAt(i)
         savePlayers()
         impostorCount = impostorCount.coerceIn(1, ((playerSlots.size - 1) / 2).coerceAtLeast(1))
+        return removed
+    }
+
+    fun restorePlayerAt(i: Int, slot: PlayerSlot) {
+        if (playerSlots.size >= 20) return
+        val targetIdx = i.coerceIn(0, playerSlots.size)
+        if (playerSlots.any { it.id == slot.id }) return
+        playerSlots.add(targetIdx, slot)
+        savePlayers()
     }
 
     fun updatePlayer(i: Int, name: String) {

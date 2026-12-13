@@ -82,7 +82,7 @@ class FakeFramesUiTest {
 
         // Enter active round and verify leave-round guard on back
         composeRule.onNodeWithText("Movie Impostor").performScrollTo().performClick()
-        composeRule.onNodeWithText("Roll the reel").performScrollTo().performClick()
+        composeRule.onNodeWithText("Roll the reel").performClick()
         composeRule.onNodeWithContentDescription("Leave round").performClick()
         composeRule.onNodeWithText("Leave this round?").assertIsDisplayed()
         composeRule.onNodeWithText("Keep playing").performClick()
@@ -102,7 +102,7 @@ class FakeFramesUiTest {
         composeRule.onNodeWithText("+").performScrollTo().performClick()
 
         // Start round
-        composeRule.onNodeWithText("Roll the reel").performScrollTo().performClick()
+        composeRule.onNodeWithText("Roll the reel").performClick()
 
         // Reveal for all 5 players, testing activity recreation mid-reveal on Player 1
         // and direct card-tap 3D flip on Player 2
@@ -111,15 +111,15 @@ class FakeFramesUiTest {
             if (p == 2) {
                 composeRule.onNodeWithText("Pass phone cleanly").performScrollTo().performClick()
             } else {
-                composeRule.onNodeWithText("Reveal my card").performScrollTo().performClick()
+                composeRule.onNodeWithText("Reveal my card").performClick()
             }
             if (p == 1) {
                 composeRule.activityRule.scenario.recreate()
                 composeRule.waitForIdle()
                 composeRule.onNodeWithText("Player 1 of 5").assertIsDisplayed()
-                composeRule.onNodeWithText("Hide & pass").performScrollTo().assertExists()
+                composeRule.onNodeWithText("Hide & pass").assertExists()
             }
-            composeRule.onNodeWithText("Hide & pass").performScrollTo().performClick()
+            composeRule.onNodeWithText("Hide & pass").performClick()
         }
 
         // Discussion -> verify neutral starter card (no "non-impostor" leak), then Secret voting
@@ -127,13 +127,13 @@ class FakeFramesUiTest {
         composeRule.onNodeWithText("starts first", substring = true).performScrollTo().assertIsDisplayed()
         composeRule.onAllNodesWithText("Non-impostor", substring = true, ignoreCase = true).assertCountEquals(0)
         composeRule.onNodeWithText("Let the bluff begin.").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Start secret voting").performScrollTo().performClick()
+        composeRule.onNodeWithText("Start secret voting").performClick()
 
         // Force a cutoff tie across 5 players with 2 impostors
         val tieVotes = listOf("Player 2", "Player 1", "Player 1", "Player 3", "Player 4")
         tieVotes.forEachIndexed { idx, target ->
             composeRule.onNodeWithText("Vote ${idx + 1} of 5").assertIsDisplayed()
-            composeRule.onNodeWithText("Show voting choices").performScrollTo().performClick()
+            composeRule.onNodeWithText("Show voting choices").performClick()
             composeRule.onAllNodesWithText("Player ${idx + 1}").assertCountEquals(1)
             composeRule.onNodeWithText(target).performScrollTo().performClick()
         }
@@ -142,18 +142,18 @@ class FakeFramesUiTest {
         composeRule.onNodeWithText("Vote tally:", substring = true).performScrollTo().assertExists()
 
         // Play another round with decisive top-2 votes -> winner -> scoreboard
-        composeRule.onNodeWithText("Play again").performScrollTo().performClick()
+        composeRule.onNodeWithText("Play again").performClick()
         for (p in 1..5) {
             composeRule.onNodeWithText("Player $p of 5").assertIsDisplayed()
-            composeRule.onNodeWithText("Reveal my card").performScrollTo().performClick()
-            composeRule.onNodeWithText("Hide & pass").performScrollTo().performClick()
+            composeRule.onNodeWithText("Reveal my card").performClick()
+            composeRule.onNodeWithText("Hide & pass").performClick()
         }
-        composeRule.onNodeWithText("Start secret voting").performScrollTo().performClick()
+        composeRule.onNodeWithText("Start secret voting").performClick()
 
         val decisiveVotes = listOf("Player 2", "Player 1", "Player 1", "Player 2", "Player 3")
         decisiveVotes.forEachIndexed { idx, target ->
             composeRule.onNodeWithText("Vote ${idx + 1} of 5").assertIsDisplayed()
-            composeRule.onNodeWithText("Show voting choices").performScrollTo().performClick()
+            composeRule.onNodeWithText("Show voting choices").performClick()
             composeRule.onNodeWithText(target).performScrollTo().performClick()
         }
 
@@ -193,7 +193,7 @@ class FakeFramesUiTest {
         }
         composeRule.onNodeWithText("0 movies match", substring = true).performScrollTo().assertExists()
         composeRule.onNodeWithText("No playable movies match", substring = true).performScrollTo().assertExists()
-        composeRule.onNodeWithText("Roll the reel").performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithText("Roll the reel").assertIsNotEnabled()
 
         // Switch to Malayalam (2 starter + 669 unique bundled = 671) -> starts cleanly
         composeRule.onNodeWithText("Tamil (0)").performScrollTo().performClick()
@@ -201,7 +201,7 @@ class FakeFramesUiTest {
         composeRule.waitUntil(8_000) {
             composeRule.onAllNodesWithText("671 movies match", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Roll the reel").performScrollTo().performClick()
+        composeRule.onNodeWithText("Roll the reel").performClick()
         composeRule.waitUntil(8_000) {
             composeRule.onAllNodesWithText("Player 1 of 4").fetchSemanticsNodes().isNotEmpty()
         }
@@ -238,10 +238,10 @@ class FakeFramesUiTest {
 
             composeRule.onNodeWithText("Movie Impostor").performScrollTo().assertIsDisplayed().performClick()
             composeRule.onNodeWithText("Set the stage").assertIsDisplayed()
-            composeRule.onNodeWithText("Roll the reel").performScrollTo().assertIsDisplayed().performClick()
+            composeRule.onNodeWithText("Roll the reel").assertIsDisplayed().performClick()
 
             composeRule.onNodeWithText("Player 1 of 4").assertIsDisplayed()
-            composeRule.onNodeWithText("Reveal my card").performScrollTo().performClick()
+            composeRule.onNodeWithText("Reveal my card").performClick()
             uiAutomation.setRotation(portraitFreeze)
             composeRule.waitUntil(8_000) {
                 runCatching {
@@ -250,7 +250,7 @@ class FakeFramesUiTest {
             }
             composeRule.waitForIdle()
             composeRule.onNodeWithText("Player 1 of 4").performScrollTo().assertIsDisplayed()
-            composeRule.onNodeWithText("Hide & pass").performScrollTo().assertIsDisplayed()
+            composeRule.onNodeWithText("Hide & pass").assertIsDisplayed()
 
             uiAutomation.setRotation(landscapeFreeze)
             composeRule.waitUntil(8_000) {
@@ -260,7 +260,7 @@ class FakeFramesUiTest {
             }
             composeRule.waitForIdle()
             composeRule.onNodeWithText("Player 1 of 4").performScrollTo().assertIsDisplayed()
-            composeRule.onNodeWithText("Hide & pass").performScrollTo().assertIsDisplayed()
+            composeRule.onNodeWithText("Hide & pass").assertIsDisplayed()
         } finally {
             uiAutomation.setRotation(UiAutomation.ROTATION_UNFREEZE)
         }
@@ -333,7 +333,7 @@ class FakeFramesControlledSyncOfflineTest {
 
         composeRule.onNodeWithContentDescription("Settings").performClick()
         composeRule.onNodeWithText("Open Movie library").performScrollTo().performClick()
-        composeRule.onNodeWithText("Sync movies from Wikidata").performScrollTo().performClick()
+        composeRule.onNodeWithText("Sync movies from Wikidata").performClick()
 
         composeRule.waitUntil(5_000) {
             composeRule.onAllNodesWithText("1 downloaded ·", substring = true).fetchSemanticsNodes().isNotEmpty()
@@ -377,7 +377,7 @@ class FakeFramesControlledSyncOfflineTest {
         composeRule.onNodeWithContentDescription("Settings").performClick()
         composeRule.onNodeWithText("Open Movie library").performScrollTo().performClick()
         composeRule.onNodeWithText("Clear unreadable cache").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Sync movies from Wikidata").performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithText("Sync movies from Wikidata").assertIsNotEnabled()
         assertEquals("{not valid json", file.readText())
 
         composeRule.onNodeWithText("Clear unreadable cache").performScrollTo().performClick()

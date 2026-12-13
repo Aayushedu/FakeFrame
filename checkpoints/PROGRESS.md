@@ -1,8 +1,8 @@
 # Fake Frame — Offline Malayalam Database Progress
 
-- **Updated (UTC):** 2026-12-12T13:45:38Z
+- **Updated (UTC):** 2026-12-13T05:38:40Z
 - **Paused:** `False`
-- **Git:** branch=`main`, commit=`de2995a`, dirty=`True`
+- **Git:** branch=`main`, commit=`cd58b42`, dirty=`True`
 
 ## Checkpoints
 
@@ -370,6 +370,19 @@
   - lintDebug: 0 errors; lintVitalRelease: PASS
   - FakeFrames_Test (emulator-5554) connectedDebugAndroidTest: 22/22 passed; StrictMode FakeFrame violations: 0
   - Signed release APK interactive walkthrough (card-tap 3D flip, neutral starter screen, wheel spin): PASS
+
+### CP26 — UI bug fix, design consistency, WCAG contrast, responsive layout, and GPU micro-animations `[DONE]` (completed)
+- **Last update:** 2026-12-13T05:38:40Z
+- **Completed:**
+  - Added Spacing/SizeTokens/FakeFrameShapes and WCAG >=4.5:1 ensureReadableText tokens across all themes
+  - Removed outer scroll wrapper in MainActivity, added PinnedScreenScaffold, CountdownRing single-Canvas rewrite, 4-col EqualScoreboardGrid, mode-aware SquadEditorSection with Undo snackbar, and renamed Spotlight Shuffle -> Spill or Thrill
+  - Added lightweight GPU micro-animations respecting animationsOn & reduced motion
+  - Verified 35/35 unit tests, 26/26 instrumentation tests, 0 lint errors, and visually inspected real emulator screenshots
+- **Validation:**
+  - testDebugUnitTest: 35/35 passed
+  - connectedDebugAndroidTest: 26/26 passed
+  - lintDebug: 0 errors
+  - assembleRelease + minifyReleaseWithR8: PASS
 
 ## Metrics
 

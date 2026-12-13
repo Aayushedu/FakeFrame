@@ -30,34 +30,48 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -86,6 +100,8 @@ import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+
+val LocalShowSnackbar = staticCompositionLocalOf<((String, String?, (() -> Unit)?) -> Unit)?> { null }
 
 // ---------------------------- Inline Vector Icons ----------------------------
 
@@ -271,6 +287,28 @@ fun CloseCrossIcon(tint: Color, modifier: Modifier = Modifier) {
         val s = w * 0.095f
         drawLine(tint, Offset(w * 0.28f, h * 0.28f), Offset(w * 0.72f, h * 0.72f), strokeWidth = s, cap = StrokeCap.Round)
         drawLine(tint, Offset(w * 0.72f, h * 0.28f), Offset(w * 0.28f, h * 0.72f), strokeWidth = s, cap = StrokeCap.Round)
+    }
+}
+
+@Composable
+fun TrashRemoveIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width; val h = size.height
+        val sw = w * 0.085f
+        // Lid bar + handle
+        drawLine(tint, Offset(w * 0.22f, h * 0.28f), Offset(w * 0.78f, h * 0.28f), strokeWidth = sw, cap = StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.40f, h * 0.18f), Offset(w * 0.60f, h * 0.18f), strokeWidth = sw, cap = StrokeCap.Round)
+        // Can body
+        val body = Path().apply {
+            moveTo(w * 0.30f, h * 0.28f)
+            lineTo(w * 0.35f, h * 0.80f)
+            lineTo(w * 0.65f, h * 0.80f)
+            lineTo(w * 0.70f, h * 0.28f)
+        }
+        drawPath(body, tint, style = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        // Inner vertical ribs
+        drawLine(tint, Offset(w * 0.44f, h * 0.42f), Offset(w * 0.45f, h * 0.66f), strokeWidth = sw * 0.85f, cap = StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.56f, h * 0.42f), Offset(w * 0.55f, h * 0.66f), strokeWidth = sw * 0.85f, cap = StrokeCap.Round)
     }
 }
 
@@ -511,6 +549,71 @@ fun StaggeredEntry(
 }
 
 @Composable
+fun PinnedScreenScaffold(
+    modifier: Modifier = Modifier,
+    hasOuterBottomNav: Boolean = false,
+    bottomBar: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val p = LocalFakeFramePalette.current
+    val scrollState = rememberScrollState()
+    Column(modifier = modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(scrollState)
+                .padding(horizontal = Spacing.gutter, vertical = Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(Spacing.lg)
+        ) {
+            content()
+            if (bottomBar == null && !hasOuterBottomNav) {
+                Spacer(
+                    Modifier
+                        .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
+                )
+            }
+        }
+        if (bottomBar != null) {
+            Surface(
+                color = p.bg,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
+                        .padding(
+                            start = Spacing.gutter,
+                            end = Spacing.gutter,
+                            top = Spacing.sm,
+                            bottom = Spacing.lg
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+                ) {
+                    bottomBar()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SectionLabel(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = LocalFakeFramePalette.current.textMuted
+) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = color,
+        modifier = modifier
+    )
+}
+
+@Composable
 fun ExpressivePrimaryButton(
     label: String,
     containerColor: Color,
@@ -537,15 +640,15 @@ fun ExpressivePrimaryButton(
             disabledContainerColor = LocalFakeFramePalette.current.surfaceHigh,
             disabledContentColor = LocalFakeFramePalette.current.textMuted
         ),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+        contentPadding = PaddingValues(horizontal = Spacing.gutter, vertical = Spacing.md),
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 60.dp)
+            .heightIn(min = SizeTokens.buttonPrimaryHeight)
             .pressScale(interactionSource, animationsOn)
     ) {
         if (leadingIcon != null) {
             leadingIcon()
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(Spacing.sm))
         }
         Text(
             text = label,
@@ -575,7 +678,7 @@ fun ExpressiveSecondaryButton(
         },
         enabled = enabled,
         interactionSource = interactionSource,
-        shape = CircleShape,
+        shape = FakeFrameShapes.pill,
         border = borderColor?.let { BorderStroke(1.5.dp, it) },
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
@@ -583,13 +686,40 @@ fun ExpressiveSecondaryButton(
             disabledContainerColor = LocalFakeFramePalette.current.surfaceHigh.copy(alpha = 0.72f),
             disabledContentColor = LocalFakeFramePalette.current.textMuted.copy(alpha = 0.75f)
         ),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(horizontal = Spacing.lg, vertical = Spacing.md),
         modifier = modifier
-            .heightIn(min = 52.dp)
+            .heightIn(min = SizeTokens.buttonSecondaryHeight)
             .pressScale(interactionSource, animationsOn)
     ) {
         Text(
             text = label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold
+        )
+    }
+}
+
+@Composable
+fun ExpressiveTextAction(
+    label: String,
+    color: Color = LocalFakeFramePalette.current.accentText,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val feedback = LocalFeedback.current
+    TextButton(
+        onClick = {
+            feedback?.trigger(HapticEvent.TAP)
+            onClick()
+        },
+        enabled = enabled,
+        contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.sm),
+        modifier = modifier.heightIn(min = SizeTokens.minTouchTarget)
+    ) {
+        Text(
+            text = label,
+            color = if (enabled) color else LocalFakeFramePalette.current.textMuted.copy(alpha = 0.6f),
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold
         )
@@ -661,15 +791,17 @@ fun ExpressiveHeroCard(
     val interactionSource = remember { MutableInteractionSource() }
     val inner: @Composable () -> Unit = {
         Box(
-            modifier = Modifier.drawWithCache {
-                val r = size.minDimension * 0.62f
-                val cx = if (cornerIndex % 2 == 0) size.width * 0.92f else size.width * 0.10f
-                val cy = if (cornerIndex % 2 == 0) size.height * 0.25f else size.height * 0.84f
-                val tint = blobColor.copy(alpha = 0.38f)
-                onDrawBehind {
-                    drawCircle(color = tint, radius = r, center = Offset(cx, cy))
+            modifier = Modifier
+                .clip(shape)
+                .drawWithCache {
+                    val r = size.minDimension * 0.62f
+                    val cx = if (cornerIndex % 2 == 0) size.width * 0.92f else size.width * 0.10f
+                    val cy = if (cornerIndex % 2 == 0) size.height * 0.25f else size.height * 0.84f
+                    val tint = blobColor.copy(alpha = 0.28f)
+                    onDrawBehind {
+                        drawCircle(color = tint, radius = r, center = Offset(cx, cy))
+                    }
                 }
-            }
         ) {
             content()
         }
@@ -704,24 +836,50 @@ fun ExpressiveHeroCard(
 fun PlayerAvatar(
     player: PlayerSlot,
     index: Int,
-    size: Dp = 44.dp,
+    size: Dp = SizeTokens.avatarDefault,
+    animationsOn: Boolean = true,
+    onClick: (() -> Unit)? = null,
+    contentDescription: String? = null,
     modifier: Modifier = Modifier
 ) {
     val p = LocalFakeFramePalette.current
     val palette = playerColorPalette(p)
     val spec = palette[player.colorIndex.mod(palette.size)]
     val initial = player.name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "?"
+    val shape = avatarShapeForIndex(index)
+    val interactionSource = remember { MutableInteractionSource() }
+    val boxModifier = if (onClick != null) {
+        modifier
+            .defaultMinSize(minWidth = SizeTokens.minTouchTarget, minHeight = SizeTokens.minTouchTarget)
+            .size(size.coerceAtLeast(SizeTokens.minTouchTarget))
+            .pressScale(interactionSource, animationsOn)
+            .clip(shape)
+            .background(spec.fill)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.foundation.LocalIndication.current,
+                role = Role.Button,
+                onClick = onClick
+            )
+            .then(
+                if (contentDescription != null) {
+                    Modifier.semantics { this.contentDescription = contentDescription }
+                } else Modifier
+            )
+    } else {
+        modifier
+            .size(size)
+            .clip(shape)
+            .background(spec.fill)
+    }
     Box(
         contentAlignment = Alignment.Center,
-        modifier = modifier
-            .size(size)
-            .clip(avatarShapeForIndex(index))
-            .background(spec.fill)
+        modifier = boxModifier
     ) {
         Text(
             text = initial,
             color = spec.onFill,
-            style = if (size >= 60.dp) MaterialTheme.typography.displayLarge else MaterialTheme.typography.titleMedium,
+            style = if (size >= 56.dp) MaterialTheme.typography.displayLarge else MaterialTheme.typography.titleMedium,
             fontWeight = FontWeight.ExtraBold
         )
     }
@@ -738,6 +896,17 @@ fun ScoreTile(
 ) {
     val p = LocalFakeFramePalette.current
     val spec = playerColorPalette(p)[player.colorIndex.mod(20)]
+    var previousScore by remember(player.id) { mutableIntStateOf(score) }
+    val scoreBump = remember(player.id) { Animatable(1f) }
+    LaunchedEffect(score) {
+        if (score != previousScore) {
+            previousScore = score
+            if (animationsOn) {
+                scoreBump.snapTo(1.16f)
+                scoreBump.animateTo(1f, MotionTokens.bouncySpring())
+            }
+        }
+    }
     val animatedScore by animateIntAsState(
         targetValue = score,
         animationSpec = if (animationsOn) tween(MotionTokens.DURATION_BASE) else tween(0),
@@ -749,30 +918,75 @@ fun ScoreTile(
         label = "tilePulse"
     )
     Surface(
-        shape = RoundedCornerShape(18.dp),
+        shape = FakeFrameShapes.medium,
         color = spec.fill,
-        modifier = modifier.graphicsLayer {
-            scaleX = scale
-            scaleY = scale
-        }
+        modifier = modifier
+            .defaultMinSize(minWidth = 64.dp)
+            .graphicsLayer {
+                val sc = scale * scoreBump.value
+                scaleX = sc
+                scaleY = sc
+            }
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.md, vertical = Spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+            horizontalAlignment = Alignment.Start
         ) {
             Text(
                 text = player.name,
                 color = spec.onFill,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = animatedScore.toString(),
                 color = spec.onFill,
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
                 fontWeight = FontWeight.ExtraBold
             )
+        }
+    }
+}
+
+@Composable
+fun EqualScoreboardGrid(
+    playerSlots: List<PlayerSlot>,
+    scores: Map<Int, Int>,
+    highlightedIndices: Set<Int>,
+    animationsOn: Boolean,
+    columns: Int = 4,
+    modifier: Modifier = Modifier
+) {
+    val rows = playerSlots.mapIndexed { idx, slot -> idx to slot }.chunked(columns)
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+    ) {
+        rows.forEach { rowItems ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+            ) {
+                rowItems.forEach { (idx, slot) ->
+                    androidx.compose.runtime.key(slot.id) {
+                        ScoreTile(
+                            player = slot,
+                            index = idx,
+                            score = scores[slot.id] ?: 0,
+                            pulse = idx in highlightedIndices,
+                            animationsOn = animationsOn,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+                repeat((columns - rowItems.size).coerceAtLeast(0)) {
+                    Spacer(Modifier.weight(1f))
+                }
+            }
         }
     }
 }
@@ -783,6 +997,7 @@ fun ExpressiveSwitchRow(
     subtitle: String? = null,
     checked: Boolean,
     animationsOn: Boolean,
+    containerColor: Color = LocalFakeFramePalette.current.surface,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -797,8 +1012,8 @@ fun ExpressiveSwitchRow(
     val thumbColor = if (checked) p.onMint else Color.White
 
     Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = p.surface,
+        shape = FakeFrameShapes.card,
+        color = containerColor,
         modifier = modifier
             .fillMaxWidth()
             .clickable(
@@ -816,10 +1031,10 @@ fun ExpressiveSwitchRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .defaultMinSize(minHeight = 60.dp)
-                .padding(horizontal = 18.dp, vertical = 12.dp),
+                .defaultMinSize(minHeight = 64.dp)
+                .padding(horizontal = Spacing.lg, vertical = Spacing.md),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleSmall, color = p.text)
@@ -916,12 +1131,28 @@ fun CountdownRing(
     modifier: Modifier = Modifier
 ) {
     val p = LocalFakeFramePalette.current
-    val fraction = (secondsLeft.toFloat() / totalSeconds.coerceAtLeast(1)).coerceIn(0f, 1f)
-    val ringColor = when {
-        secondsLeft <= 5 -> p.coral
-        secondsLeft <= 10 -> p.lemon
-        else -> p.mint
+    val targetFraction = (secondsLeft.toFloat() / totalSeconds.coerceAtLeast(1)).coerceIn(0f, 1f)
+    val smoothFraction by animateFloatAsState(
+        targetValue = targetFraction,
+        animationSpec = if (animationsOn) tween(300, easing = LinearEasing) else tween(0),
+        label = "ringSweep"
+    )
+    val inWarning = secondsLeft <= 10
+    val ringColor = if (inWarning) p.coral else p.mint
+    val trackColor = p.outline.copy(alpha = 0.30f)
+
+    var prevSeconds by remember { mutableIntStateOf(secondsLeft) }
+    val zeroShake = remember { Animatable(0f) }
+    LaunchedEffect(secondsLeft) {
+        if (prevSeconds > 0 && secondsLeft == 0 && animationsOn) {
+            val offsets = listOf(-6f, 6f, -4f, 4f, 0f)
+            offsets.forEach { target ->
+                zeroShake.animateTo(target, tween(45, easing = LinearEasing))
+            }
+        }
+        prevSeconds = secondsLeft
     }
+
     val lifecycleOwner = LocalLifecycleOwner.current
     var lifecycleStarted by remember(lifecycleOwner) {
         mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
@@ -933,49 +1164,62 @@ fun CountdownRing(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    val pulseScale = if (secondsLeft in 1..5 && animationsOn && lifecycleStarted) {
+    val pulseScale = if (secondsLeft in 1..10 && animationsOn && lifecycleStarted) {
         val inf = rememberInfiniteTransition(label = "ringPulse")
         val value by inf.animateFloat(
             initialValue = 1f,
-            targetValue = 1.09f,
-            animationSpec = infiniteRepeatable(tween(450), RepeatMode.Reverse),
+            targetValue = 1.07f,
+            animationSpec = infiniteRepeatable(tween(480), RepeatMode.Reverse),
             label = "ringPulseVal"
         )
         value
     } else {
         1f
     }
+    val density = LocalDensity.current.density
     Box(
         contentAlignment = Alignment.Center,
         modifier = modifier
-            .size(48.dp)
+            .requiredSize(SizeTokens.timerRingSize)
+            .testTag("countdown_ring")
             .graphicsLayer {
                 scaleX = pulseScale
                 scaleY = pulseScale
+                translationX = zeroShake.value * density
             }
     ) {
         Canvas(Modifier.fillMaxSize()) {
-            val sw = 4.dp.toPx()
+            val sw = SizeTokens.timerRingStroke.toPx()
+            val inset = sw * 0.5f
+            val arcSize = Size(size.width - sw, size.height - sw)
+            val topLeft = Offset(inset, inset)
             drawArc(
-                color = p.surfaceHighest,
-                startAngle = -90f,
+                color = trackColor,
+                startAngle = 0f,
                 sweepAngle = 360f,
                 useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
                 style = Stroke(width = sw, cap = StrokeCap.Round)
             )
-            drawArc(
-                color = ringColor,
-                startAngle = -90f,
-                sweepAngle = 360f * fraction,
-                useCenter = false,
-                style = Stroke(width = sw, cap = StrokeCap.Round)
-            )
+            if (smoothFraction > 0.001f) {
+                drawArc(
+                    color = ringColor,
+                    startAngle = -90f,
+                    sweepAngle = 360f * smoothFraction,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(width = sw, cap = StrokeCap.Round)
+                )
+            }
         }
         Text(
             text = secondsLeft.toString(),
-            style = MaterialTheme.typography.labelLarge,
-            color = p.text,
-            fontWeight = FontWeight.ExtraBold
+            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+            color = if (inWarning && secondsLeft == 0) p.dangerText else p.text,
+            fontWeight = FontWeight.ExtraBold,
+            maxLines = 1
         )
     }
 }
@@ -1146,11 +1390,30 @@ fun WinnerBlobHero(
             fontWeight = FontWeight.ExtraBold,
             fontSize = 64.sp
         )
+        val crownDrop = remember { Animatable(if (animationsOn) -18f else 0f) }
+        val crownScale = remember { Animatable(if (animationsOn) 0.5f else 1f) }
+        LaunchedEffect(Unit) {
+            if (animationsOn) {
+                delay(120L)
+                crownScale.animateTo(1f, MotionTokens.bouncySpring())
+            }
+        }
+        LaunchedEffect(Unit) {
+            if (animationsOn) {
+                delay(120L)
+                crownDrop.animateTo(0f, MotionTokens.bouncySpring())
+            }
+        }
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .offset(x = (-18).dp, y = 14.dp)
+                .offset(x = (-16).dp, y = 12.dp)
+                .graphicsLayer {
+                    translationY = crownDrop.value
+                    scaleX = crownScale.value
+                    scaleY = crownScale.value
+                }
                 .size(44.dp)
                 .clip(CircleShape)
                 .background(p.lemon)
@@ -1214,7 +1477,7 @@ fun RankedScoreRow(
             Text(
                 text = if (animatedScore == 1) "1 pt" else "$animatedScore pts",
                 color = spec.onFill,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                 fontWeight = FontWeight.ExtraBold
             )
         }
@@ -1237,41 +1500,53 @@ fun FloatingPillBottomNav(
         )
     }
     Surface(
-        shape = CircleShape,
+        shape = FakeFrameShapes.pill,
         color = p.surface,
         border = BorderStroke(1.dp, p.outline.copy(alpha = 0.25f)),
         shadowElevation = 6.dp,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 4.dp)
+        modifier = modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(6.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(Spacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
             verticalAlignment = Alignment.CenterVertically
         ) {
             tabs.forEach { (id, label) ->
                 val selected = activeTab == id
-                val pillBg = if (selected) p.lemon else Color.Transparent
-                val pillFg = if (selected) p.onLemon else p.textMuted
+                val interactionSource = remember { MutableInteractionSource() }
+                val pillBg by animateColorAsState(
+                    targetValue = if (selected) p.lemon else Color.Transparent,
+                    animationSpec = if (animationsOn) tween(MotionTokens.DURATION_FAST) else tween(0),
+                    label = "navPillBg"
+                )
+                val pillFg by animateColorAsState(
+                    targetValue = if (selected) p.onLemon else p.textMuted,
+                    animationSpec = if (animationsOn) tween(MotionTokens.DURATION_FAST) else tween(0),
+                    label = "navPillFg"
+                )
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 48.dp)
-                        .clip(CircleShape)
+                        .heightIn(min = SizeTokens.minTouchTarget)
+                        .pressScale(interactionSource, animationsOn)
+                        .clip(FakeFrameShapes.pill)
                         .background(pillBg)
-                        .clickable(role = Role.Tab) {
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = androidx.compose.foundation.LocalIndication.current,
+                            role = Role.Tab
+                        ) {
                             feedback?.trigger(HapticEvent.TAP)
                             onSelect(id)
                         }
                 ) {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
+                        modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm)
                     ) {
                         if (id == "home" && selected) {
                             HomeIcon(tint = pillFg, modifier = Modifier.size(16.dp))

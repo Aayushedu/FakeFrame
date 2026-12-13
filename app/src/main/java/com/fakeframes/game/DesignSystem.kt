@@ -35,9 +35,42 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
+
+object Spacing {
+    val xs: Dp = 4.dp
+    val sm: Dp = 8.dp
+    val md: Dp = 12.dp
+    val lg: Dp = 16.dp
+    val gutter: Dp = 20.dp
+    val xl: Dp = 24.dp
+    val xxl: Dp = 32.dp
+}
+
+object SizeTokens {
+    val minTouchTarget: Dp = 48.dp
+    val iconControl: Dp = 48.dp
+    val avatarSmall: Dp = 32.dp
+    val avatarDefault: Dp = 48.dp
+    val avatarLarge: Dp = 56.dp
+    val buttonPrimaryHeight: Dp = 56.dp
+    val buttonSecondaryHeight: Dp = 48.dp
+    val timerRingSize: Dp = 56.dp
+    val timerRingStroke: Dp = 5.dp
+    val rosterRowMinHeight: Dp = 72.dp
+    val maxTabletWidth: Dp = 680.dp
+}
+
+object FakeFrameShapes {
+    val small: Shape = RoundedCornerShape(12.dp)
+    val medium: Shape = RoundedCornerShape(16.dp)
+    val card: Shape = RoundedCornerShape(24.dp)
+    val hero: Shape = RoundedCornerShape(32.dp)
+    val pill: Shape = CircleShape
+}
 
 object MotionTokens {
     const val DURATION_FAST = 120
@@ -196,6 +229,59 @@ data class FakeFramePalette(
     val softPink: Color
 ) {
     val dotColors: List<Color> get() = listOf(coral, lemon, mint)
+
+    /** High-contrast warm accent text (>= 4.5:1 against all surface elevations, including Sunny Side & Retro Reel). */
+    val accentText: Color
+        get() = ensureReadableText(
+            preferred = if (isDark) lemon else Color(0xFF7A4E00),
+            surfaces = listOf(bg, surface, surfaceHigh, surfaceHighest),
+            isDark = isDark
+        )
+
+    /** High-contrast positive/mint text (>= 4.5:1 against all surface elevations). */
+    val successText: Color
+        get() = ensureReadableText(
+            preferred = if (isDark) mint else Color(0xFF0A6642),
+            surfaces = listOf(bg, surface, surfaceHigh, surfaceHighest),
+            isDark = isDark
+        )
+
+    /** High-contrast error/warning text (>= 4.5:1 against all surface elevations). */
+    val dangerText: Color
+        get() = ensureReadableText(
+            preferred = if (isDark) softPink else Color(0xFF9F164D),
+            surfaces = listOf(bg, surface, surfaceHigh, surfaceHighest),
+            isDark = isDark
+        )
+
+    /** High-contrast info/sky text (>= 4.5:1 against all surface elevations). */
+    val infoText: Color
+        get() = ensureReadableText(
+            preferred = if (isDark) sky else Color(0xFF0E4FA8),
+            surfaces = listOf(bg, surface, surfaceHigh, surfaceHighest),
+            isDark = isDark
+        )
+}
+
+fun ensureReadableText(
+    preferred: Color,
+    surfaces: List<Color>,
+    isDark: Boolean,
+    minRatio: Float = 4.5f
+): Color {
+    if (surfaces.all { contrastRatio(preferred, it) >= minRatio }) return preferred
+    val fallback = if (isDark) Color.White else Color(0xFF140D24)
+    for (step in 1..20) {
+        val t = step / 20f
+        val blended = Color(
+            red = preferred.red + (fallback.red - preferred.red) * t,
+            green = preferred.green + (fallback.green - preferred.green) * t,
+            blue = preferred.blue + (fallback.blue - preferred.blue) * t,
+            alpha = 1f
+        )
+        if (surfaces.all { contrastRatio(blended, it) >= minRatio }) return blended
+    }
+    return fallback
 }
 
 fun contrastRatio(a: Color, b: Color): Float {
@@ -248,8 +334,8 @@ val SunnySidePalette = FakeFramePalette(
     surfaceHigh = Color(0xFFFFDF85),
     surfaceHighest = Color(0xFFF6CB5C),
     text = Color(0xFF2B1B04),
-    textMuted = Color(0xFF5E431B),
-    outline = Color(0xFF9F7A3E),
+    textMuted = Color(0xFF4E3511),
+    outline = Color(0xFF8C6830),
     toggleOffTrack = Color(0xFFCBB17B),
     coral = Color(0xFFD4431E),
     onCoral = Color(0xFFFFFFFF),
@@ -300,8 +386,8 @@ val RetroReelPalette = FakeFramePalette(
     surfaceHigh = Color(0xFFEBC5A6),
     surfaceHighest = Color(0xFFDFB08A),
     text = Color(0xFF2E1B12),
-    textMuted = Color(0xFF674738),
-    outline = Color(0xFF9C7662),
+    textMuted = Color(0xFF523528),
+    outline = Color(0xFF8A6552),
     toggleOffTrack = Color(0xFFC5A491),
     coral = Color(0xFFB8442B),
     onCoral = Color(0xFFFFFFFF),
@@ -386,6 +472,8 @@ fun buildCustomPalette(hue: Float, dark: Boolean): FakeFramePalette {
             surface = hslColor(h, 0.30f, 0.16f),
             surfaceHigh = hslColor(h, 0.28f, 0.21f),
             surfaceHighest = hslColor(h, 0.26f, 0.28f),
+            text = Color.White,
+            textMuted = hslColor(h, 0.24f, 0.78f),
             outline = hslColor(h, 0.32f, 0.56f),
             coral = accent,
             onCoral = bestInkFor(accent),
@@ -399,7 +487,9 @@ fun buildCustomPalette(hue: Float, dark: Boolean): FakeFramePalette {
             surface = hslColor(h, 0.44f, 0.88f),
             surfaceHigh = hslColor(h, 0.44f, 0.83f),
             surfaceHighest = hslColor(h, 0.42f, 0.76f),
-            outline = hslColor(h, 0.30f, 0.46f),
+            text = Color(0xFF1A1423),
+            textMuted = Color(0xFF3E344D),
+            outline = hslColor(h, 0.30f, 0.44f),
             coral = accent,
             onCoral = bestInkFor(accent),
             softCoral = hslColor(h, 0.65f, 0.62f)

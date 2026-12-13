@@ -1,10 +1,10 @@
 {
   "project": "Fake Frame — Offline Malayalam Movie Database Upgrade",
-  "updated_at": "2026-12-12T13:45:38Z",
+  "updated_at": "2026-12-13T05:38:40Z",
   "paused": false,
   "git": {
     "branch": "main",
-    "commit": "de2995a",
+    "commit": "cd58b42",
     "dirty": true
   },
   "checkpoints": {
@@ -584,6 +584,28 @@
       ],
       "errors": [],
       "next_action": ""
+    },
+    "CP26": {
+      "id": "CP26",
+      "title": "UI bug fix, design consistency, WCAG contrast, responsive layout, and GPU micro-animations",
+      "status": "completed",
+      "updated_at": "2026-12-13T05:38:40Z",
+      "completed_work": [
+        "Added Spacing/SizeTokens/FakeFrameShapes and WCAG >=4.5:1 ensureReadableText tokens across all themes",
+        "Removed outer scroll wrapper in MainActivity, added PinnedScreenScaffold, CountdownRing single-Canvas rewrite, 4-col EqualScoreboardGrid, mode-aware SquadEditorSection with Undo snackbar, and renamed Spotlight Shuffle -> Spill or Thrill",
+        "Added lightweight GPU micro-animations respecting animationsOn & reduced motion",
+        "Verified 35/35 unit tests, 26/26 instrumentation tests, 0 lint errors, and visually inspected real emulator screenshots"
+      ],
+      "remaining_work": [],
+      "artifacts": [],
+      "validation": [
+        "testDebugUnitTest: 35/35 passed",
+        "connectedDebugAndroidTest: 26/26 passed",
+        "lintDebug: 0 errors",
+        "assembleRelease + minifyReleaseWithR8: PASS"
+      ],
+      "errors": [],
+      "next_action": ""
     }
   },
   "metrics": {
@@ -787,6 +809,12 @@
         "app/src/androidTest/java/com/fakeframes/game/FakeFramesUiTest.kt",
         "app/src/androidTest/java/com/fakeframes/game/UpdateAndStarterUiTest.kt"
       ]
+    },
+    {
+      "time": "2026-12-13T05:38:40Z",
+      "cp": "CP26",
+      "summary": "Completed UI bug fix, design token, WCAG contrast, responsive layout, and GPU micro-animation pass (CP26)",
+      "files": []
     }
   ],
   "errors": [

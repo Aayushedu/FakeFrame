@@ -19,21 +19,30 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -289,6 +298,24 @@ fun Game(
 
     var pendingNavigation by remember { mutableStateOf<String?>(null) }
     var helpMode by remember { mutableStateOf<String?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
+    val uiScope = rememberCoroutineScope()
+    LaunchedEffect(s.screen, s.topTab) {
+        snackbarHostState.currentSnackbarData?.dismiss()
+    }
+    val showSnackbar: (String, String?, (() -> Unit)?) -> Unit = { msg, actionLabel, onAction ->
+        uiScope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val result = snackbarHostState.showSnackbar(
+                message = msg,
+                actionLabel = actionLabel,
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                onAction?.invoke()
+            }
+        }
+    }
 
     val navigate: (String) -> Unit = { target ->
         if (s.isActiveRound() || s.screen == "party") {
@@ -310,57 +337,71 @@ fun Game(
         navigate(backTarget)
     }
 
-    CompositionLocalProvider(LocalFeedback provides feedback) {
+    CompositionLocalProvider(
+        LocalFeedback provides feedback,
+        LocalShowSnackbar provides showSnackbar
+    ) {
         Surface(
             color = p.bg,
             contentColor = p.text,
             modifier = Modifier.fillMaxSize()
         ) {
-            BoxWithConstraints(
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .safeDrawingPadding()
-                    .imePadding(),
+                    .windowInsetsPadding(
+                        WindowInsets.statusBars
+                            .union(WindowInsets.displayCutout)
+                            .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                    ),
                 contentAlignment = Alignment.TopCenter
             ) {
-                val horizontalPad = if (maxWidth < 380.dp) 16.dp else 20.dp
                 val showBottomNav = s.screen == "home" || s.screen == "players"
 
-                Column(
+                Box(
                     modifier = Modifier
-                        .widthIn(max = 480.dp)
+                        .widthIn(max = SizeTokens.maxTabletWidth)
                         .fillMaxSize()
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                    ) {
-                        AnimatedContent(
-                            targetState = s.screen,
-                            transitionSpec = {
-                                if (!animationsOn) {
-                                    EnterTransition.None togetherWith ExitTransition.None
-                                } else {
-                                    val isBack = targetState == "home" ||
-                                        (initialState in listOf("reveal", "discussion", "vote", "result") && targetState == "setup")
-                                    val shift = if (isBack) -18 else 18
-                                    (fadeIn(tween(180, easing = MotionTokens.easeStandard)) +
-                                        slideInVertically(tween(180, easing = MotionTokens.easeStandard)) { shift } +
-                                        scaleIn(tween(180, easing = MotionTokens.easeStandard), initialScale = 0.97f)) togetherWith
-                                        fadeOut(tween(100, easing = MotionTokens.easeStandard))
-                                }
-                            },
-                            label = "screenStage"
-                        ) { targetScreen ->
-                            val screenScroll = rememberScrollState()
-                            Column(
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        if (s.message.isNotBlank()) {
+                            Surface(
+                                shape = FakeFrameShapes.medium,
+                                color = p.surfaceHigh,
                                 modifier = Modifier
-                                    .fillMaxSize()
-                                    .verticalScroll(screenScroll)
-                                    .padding(horizontal = horizontalPad, vertical = 14.dp),
-                                verticalArrangement = Arrangement.spacedBy(14.dp)
+                                    .fillMaxWidth()
+                                    .padding(horizontal = Spacing.gutter, vertical = Spacing.xs)
                             ) {
+                                Text(
+                                    text = s.message,
+                                    color = p.accentText,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md)
+                                )
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                        ) {
+                            AnimatedContent(
+                                targetState = s.screen,
+                                transitionSpec = {
+                                    if (!animationsOn) {
+                                        EnterTransition.None togetherWith ExitTransition.None
+                                    } else {
+                                        val isBack = targetState == "home" ||
+                                            (initialState in listOf("reveal", "discussion", "vote", "result") && targetState == "setup")
+                                        val shift = if (isBack) -18 else 18
+                                        (fadeIn(tween(MotionTokens.DURATION_BASE, easing = MotionTokens.easeStandard)) +
+                                            slideInVertically(tween(MotionTokens.DURATION_BASE, easing = MotionTokens.easeStandard)) { shift } +
+                                            scaleIn(tween(MotionTokens.DURATION_BASE, easing = MotionTokens.easeStandard), initialScale = 0.97f)) togetherWith
+                                            fadeOut(tween(MotionTokens.DURATION_FAST, easing = MotionTokens.easeStandard))
+                                    }
+                                },
+                                label = "screenStage"
+                            ) { targetScreen ->
                                 when (targetScreen) {
                                     "home" -> HomeScreen(
                                         s = s,
@@ -449,35 +490,48 @@ fun Game(
                                     )
                                     "result" -> ResultScreen(s = s, animationsOn = animationsOn)
                                 }
+                            }
+                        }
 
-                                if (s.message.isNotBlank()) {
-                                    Text(
-                                        text = s.message,
-                                        color = p.lemon,
-                                        style = MaterialTheme.typography.bodyMedium
-                                    )
-                                }
+                        if (showBottomNav) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
+                                    .padding(horizontal = Spacing.gutter, vertical = Spacing.md)
+                            ) {
+                                FloatingPillBottomNav(
+                                    activeTab = s.topTab,
+                                    animationsOn = animationsOn,
+                                    onSelect = { tab ->
+                                        when (tab) {
+                                            "home" -> s.navigateTo("home")
+                                            "players" -> s.navigateTo("players")
+                                        }
+                                    }
+                                )
                             }
                         }
                     }
 
-                    if (showBottomNav) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = horizontalPad, vertical = 10.dp)
-                        ) {
-                            FloatingPillBottomNav(
-                                activeTab = s.topTab,
-                                animationsOn = animationsOn,
-                                onSelect = { tab ->
-                                    when (tab) {
-                                        "home" -> s.navigateTo("home")
-                                        "players" -> s.navigateTo("players")
-                                    }
-                                }
+                    SnackbarHost(
+                        hostState = snackbarHostState,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
+                            .padding(
+                                start = Spacing.gutter,
+                                end = Spacing.gutter,
+                                bottom = if (showBottomNav) 88.dp else Spacing.gutter
                             )
-                        }
+                    ) { data ->
+                        Snackbar(
+                            snackbarData = data,
+                            shape = FakeFrameShapes.pill,
+                            containerColor = p.surfaceHighest,
+                            contentColor = p.text,
+                            actionColor = p.accentText
+                        )
                     }
                 }
             }
@@ -507,19 +561,21 @@ fun Game(
             title = { Text("Leave this round?") },
             text = { Text("Your current round will be discarded. Saved players and scores stay intact.") },
             confirmButton = {
-                TextButton(
+                ExpressiveTextAction(
+                    label = "Leave round",
+                    color = p.dangerText,
                     onClick = {
                         pendingNavigation?.let { s.navigateTo(it) }
                         pendingNavigation = null
                     }
-                ) {
-                    Text("Leave round", color = p.pink)
-                }
+                )
             },
             dismissButton = {
-                TextButton(onClick = { pendingNavigation = null }) {
-                    Text("Keep playing", color = p.text)
-                }
+                ExpressiveTextAction(
+                    label = "Keep playing",
+                    color = p.text,
+                    onClick = { pendingNavigation = null }
+                )
             }
         )
     }
@@ -541,7 +597,7 @@ fun Game(
                 "Preview a lighthearted prompt (skip or replace freely), then pass the phone privately so everyone votes for one player. Results show winners and ties neutrally, with optional +1 scoring."
             "categories" -> "How to play · Categories Countdown" to
                 "Pick a category and start the shared per-turn countdown. Each player names something fitting the category before time expires. The host taps Valid answer / Next player or Out when someone repeats, blanks, or times out."
-            else -> "How to play · Spotlight Shuffle" to
+            else -> "How to play · Spill or Thrill" to
                 "Add your own Truth and Dare prompts in-app or import a .txt file ('Truth: ...' / 'Dare: ...' lines). Spin the wheel to pick a player uniformly, draw from Truth or Dare without repeats, and skip or pass freely at no penalty."
         }
         AlertDialog(
@@ -552,9 +608,11 @@ fun Game(
             title = { Text(title) },
             text = { Text(body) },
             confirmButton = {
-                TextButton(onClick = { helpMode = null }) {
-                    Text("Got it", color = p.lemon)
-                }
+                ExpressiveTextAction(
+                    label = "Got it",
+                    color = p.accentText,
+                    onClick = { helpMode = null }
+                )
             }
         )
     }

@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,11 +37,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -328,42 +330,35 @@ fun PartyMode(
         )
         val density = LocalDensity.current.density
 
-        val lifecycleOwner = LocalLifecycleOwner.current
-        var lifecycleStarted by remember(lifecycleOwner) {
-            mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
-        }
-        DisposableEffect(lifecycleOwner) {
-            val observer = LifecycleEventObserver { _, _ ->
-                lifecycleStarted = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        PinnedScreenScaffold(
+            bottomBar = {
+                ExpressivePrimaryButton(
+                    label = "Done, next player",
+                    containerColor = p.mint,
+                    contentColor = p.onMint,
+                    animationsOn = animationsOn,
+                    leadingIcon = { CheckmarkIcon(tint = p.onMint, modifier = Modifier.size(18.dp)) },
+                    onClick = {
+                        feedback?.trigger(HapticEvent.SUCCESS)
+                        completedCount++
+                        activePrompt = null
+                        noticeError = false
+                        notice = "Completed! Spin for the next player."
+                    }
+                )
             }
-            lifecycleOwner.lifecycle.addObserver(observer)
-            onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-        }
-        val timerScale = if (optionalTimerEnabled && secondsRemaining in 1..10 && animationsOn && lifecycleStarted) {
-            val inf = rememberInfiniteTransition(label = "timerPulse")
-            val scale by inf.animateFloat(
-                initialValue = 1f,
-                targetValue = 1.06f,
-                animationSpec = infiniteRepeatable(tween(450), RepeatMode.Reverse),
-                label = "timerScale"
-            )
-            scale
-        } else {
-            1f
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Surface(
-                    shape = CircleShape,
+                    shape = FakeFrameShapes.pill,
                     color = p.surface,
                     modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
+                        .size(SizeTokens.iconControl)
+                        .clip(FakeFrameShapes.pill)
                         .clickable {
                             feedback?.trigger(HapticEvent.TAP)
                             activePrompt = null
@@ -375,31 +370,37 @@ fun PartyMode(
                     }
                 }
                 Surface(
-                    shape = CircleShape,
+                    shape = FakeFrameShapes.pill,
                     color = if (isDare) p.pink else p.sky
                 ) {
                     Text(
                         text = if (isDare) "Dare" else "Truth",
                         color = if (isDare) p.onPink else p.onSky,
                         style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                        modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm)
                     )
                 }
                 Text(
                     text = "Passed: $skipsUsed",
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                     color = p.textMuted
                 )
             }
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md)
             ) {
-                PlayerAvatar(player = chosenPlayer, index = player, size = 50.dp)
-                Column {
+                PlayerAvatar(player = chosenPlayer, index = player, size = SizeTokens.avatarDefault)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("Up next", style = MaterialTheme.typography.labelMedium, color = p.textMuted)
-                    Text(chosenPlayer.name, style = MaterialTheme.typography.headlineMedium, color = p.text)
+                    Text(
+                        text = chosenPlayer.name,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = p.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
 
@@ -416,18 +417,18 @@ fun PartyMode(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(24.dp),
-                    verticalArrangement = Arrangement.spacedBy(18.dp)
+                        .padding(Spacing.xl),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.lg)
                 ) {
                     Surface(
-                        shape = CircleShape,
+                        shape = FakeFrameShapes.pill,
                         color = Color(0xFF1E0B24).copy(alpha = 0.85f)
                     ) {
                         Text(
                             text = if (isDare) "DARE" else "TRUTH",
                             color = Color.White,
                             style = MaterialTheme.typography.labelMedium,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                            modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 2.dp)
                         )
                     }
                     Text(
@@ -435,34 +436,57 @@ fun PartyMode(
                         color = cardFg,
                         style = MaterialTheme.typography.displaySmall
                     )
-                    Text(
-                        text = if (optionalTimerEnabled) {
-                            if (secondsRemaining > 0) "Optional timer: ${secondsRemaining}s left · Anyone can pass"
-                            else "Time's up · Optional timer (pass anytime)"
-                        } else {
-                            "Optional prompt · Anyone may pass at no penalty"
-                        },
-                        color = cardFg.copy(alpha = 0.88f),
-                        style = MaterialTheme.typography.labelLarge,
-                        modifier = Modifier.graphicsLayer {
-                            scaleX = timerScale
-                            scaleY = timerScale
+                    if (optionalTimerEnabled) {
+                        Surface(
+                            shape = FakeFrameShapes.card,
+                            color = p.bg.copy(alpha = 0.22f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = Spacing.md, vertical = Spacing.sm),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+                            ) {
+                                CountdownRing(
+                                    secondsLeft = secondsRemaining,
+                                    totalSeconds = 60,
+                                    animationsOn = animationsOn
+                                )
+                                Text(
+                                    text = if (secondsRemaining > 0) {
+                                        "Optional 60s timer · Anyone may pass at no penalty."
+                                    } else {
+                                        "Time's up · Optional timer (pass anytime)"
+                                    },
+                                    color = cardFg,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
                         }
-                    )
+                    } else {
+                        Text(
+                            text = "Optional prompt · Anyone may pass at no penalty",
+                            color = cardFg.copy(alpha = 0.90f),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
                 }
             }
 
             if (notice.isNotBlank()) {
                 Text(
                     text = notice,
-                    color = if (noticeError) p.pink else p.mint,
+                    color = if (noticeError) p.dangerText else p.successText,
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md)
             ) {
                 ExpressiveSecondaryButton(
                     label = if (isDare) "Truth instead" else "Dare instead",
@@ -482,38 +506,23 @@ fun PartyMode(
                     modifier = Modifier.weight(1f)
                 )
             }
-
-            ExpressivePrimaryButton(
-                label = "Done, next player",
-                containerColor = p.mint,
-                contentColor = p.onMint,
-                animationsOn = animationsOn,
-                leadingIcon = { CheckmarkIcon(tint = p.onMint, modifier = Modifier.size(18.dp)) },
-                onClick = {
-                    feedback?.trigger(HapticEvent.SUCCESS)
-                    completedCount++
-                    activePrompt = null
-                    noticeError = false
-                    notice = "Completed! Spin for the next player."
-                }
-            )
         }
         return
     }
 
-    // Main Spotlight Shuffle Wheel + Participant Deck Screen (matches 05-spill-or-thrill-setup.png styling)
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    // Main Spill or Thrill Wheel + Participant Deck Screen
+    PinnedScreenScaffold {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md)
         ) {
             Surface(
-                shape = CircleShape,
+                shape = FakeFrameShapes.pill,
                 color = p.surface,
                 modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
+                    .size(SizeTokens.iconControl)
+                    .clip(FakeFrameShapes.pill)
                     .clickable {
                         feedback?.trigger(HapticEvent.TAP)
                         s.navigateTo("setup")
@@ -525,24 +534,24 @@ fun PartyMode(
                 }
             }
             Column(Modifier.weight(1f)) {
-                Text("Spotlight Shuffle", style = MaterialTheme.typography.headlineLarge, color = p.text)
+                Text("Spill or Thrill", style = MaterialTheme.typography.headlineLarge, color = p.text)
                 Text(
                     "Truths: $totalTruths ($unusedTruths unused) · Dares: $totalDares ($unusedDares unused)",
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                     color = p.textMuted
                 )
             }
             Surface(
-                shape = CircleShape,
+                shape = FakeFrameShapes.pill,
                 color = p.surface,
                 modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
+                    .size(SizeTokens.iconControl)
+                    .clip(FakeFrameShapes.pill)
                     .clickable {
                         feedback?.trigger(HapticEvent.TAP)
                         onShowHelp()
                     }
-                    .semantics { contentDescription = "How to play Spotlight Shuffle" }
+                    .semantics { contentDescription = "How to play Spill or Thrill" }
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     HelpQuestionIcon(tint = p.text, modifier = Modifier.size(22.dp))
@@ -762,6 +771,13 @@ fun PartyMode(
                             activePrompt = null
                             player = -1
                             notice = ""
+                            if (animationsOn) {
+                                // Brief anticipation pull-back before launching into smooth deceleration
+                                wheelAngle.animateTo(
+                                    targetValue = wheelAngle.value - 10f,
+                                    animationSpec = tween(durationMillis = 110, easing = MotionTokens.easeStandard)
+                                )
+                            }
                             spinStartAngle = wheelAngle.value
                             spinTargetAngle = target
                             if (animationsOn) {
@@ -771,6 +787,14 @@ fun PartyMode(
                                         durationMillis = MotionTokens.DURATION_WHEEL_SPIN,
                                         easing = MotionTokens.easeWheelDecel
                                     )
+                                )
+                                wheelAngle.animateTo(
+                                    targetValue = target + 2.5f,
+                                    animationSpec = tween(durationMillis = 90, easing = MotionTokens.easeStandard)
+                                )
+                                wheelAngle.animateTo(
+                                    targetValue = target,
+                                    animationSpec = MotionTokens.bouncySpring()
                                 )
                                 pointerFlick.animateTo(0f, spring(dampingRatio = 0.55f, stiffness = 700f))
                             } else {
@@ -820,7 +844,7 @@ fun PartyMode(
         if (notice.isNotBlank()) {
             Text(
                 text = notice,
-                color = if (noticeError) p.pink else p.mint,
+                color = if (noticeError) p.dangerText else p.successText,
                 style = MaterialTheme.typography.bodyMedium
             )
         }
@@ -840,11 +864,11 @@ fun PartyMode(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
-                modifier = Modifier.padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                modifier = Modifier.padding(Spacing.gutter),
+                verticalArrangement = Arrangement.spacedBy(Spacing.md)
             ) {
                 Text("Build your deck", style = MaterialTheme.typography.titleLarge, color = p.text)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     ExpressiveChip(
                         label = "Truth",
                         selected = !addAsDare,
@@ -885,27 +909,33 @@ fun PartyMode(
                     feedback?.trigger(HapticEvent.SUCCESS)
                 }
 
-                OutlinedTextField(
+                var entryFocused by remember { mutableStateOf(false) }
+                TextField(
                     value = entry,
                     onValueChange = { entry = it.take(PARTY_MAX_PROMPT_CHARS) },
-                    label = { Text("Write a prompt") },
+                    label = { Text("Write a prompt", color = p.textMuted) },
                     singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
+                    shape = FakeFrameShapes.medium,
+                    colors = TextFieldDefaults.colors(
                         focusedTextColor = p.text,
                         unfocusedTextColor = p.text,
-                        focusedBorderColor = p.lemon,
-                        unfocusedBorderColor = p.outline,
-                        focusedLabelColor = p.lemon,
-                        unfocusedLabelColor = p.textMuted
+                        focusedContainerColor = p.surfaceHigh,
+                        unfocusedContainerColor = p.surfaceHigh,
+                        cursorColor = p.coral,
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent
                     ),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { submitDraft() }),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { entryFocused = it.isFocused }
+                        .then(if (entryFocused) Modifier.border(1.5.dp, p.lemon, FakeFrameShapes.medium) else Modifier)
                 )
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.md)
                 ) {
                     ExpressiveSecondaryButton(
                         label = "Add to deck",
@@ -933,57 +963,68 @@ fun PartyMode(
                 if (prompts.isNotEmpty()) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        TextButton(onClick = { showDeckManager = !showDeckManager }) {
-                            Text(if (showDeckManager) "Hide custom deck" else "View deck (${prompts.size})", color = p.lemon)
-                        }
-                        TextButton(onClick = { confirmClearDeck = true }) {
-                            Text("Clear deck", color = p.pink)
-                        }
+                        ExpressiveTextAction(
+                            label = if (showDeckManager) "Hide custom deck" else "View deck (${prompts.size})",
+                            color = p.accentText,
+                            onClick = { showDeckManager = !showDeckManager }
+                        )
+                        ExpressiveTextAction(
+                            label = "Clear deck",
+                            color = p.dangerText,
+                            onClick = { confirmClearDeck = true }
+                        )
                     }
                 }
 
                 if (showDeckManager && prompts.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                         prompts.take(30).forEach { prompt ->
                             androidx.compose.runtime.key(prompt.dare, prompt.text) {
                                 Surface(
-                                shape = RoundedCornerShape(16.dp),
-                                color = p.surfaceHigh,
-                                border = BorderStroke(1.dp, p.outline.copy(alpha = 0.25f))
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    shape = FakeFrameShapes.medium,
+                                    color = p.surfaceHigh,
+                                    border = BorderStroke(1.dp, p.outline.copy(alpha = 0.25f))
                                 ) {
-                                    Text(
-                                        text = if (prompt.dare) "DARE" else "TRUTH",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (prompt.dare) p.pink else p.sky
-                                    )
-                                    Text(
-                                        text = prompt.text,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = p.text,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    TextButton(
-                                        onClick = {
-                                            savePrompts(prompts.filterNot { it == prompt })
-                                            feedback?.trigger(HapticEvent.TAP)
-                                        },
-                                        contentPadding = PaddingValues(horizontal = 8.dp)
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = Spacing.md, vertical = Spacing.sm),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                                     ) {
-                                        Text("Remove", color = p.textMuted)
+                                        Text(
+                                            text = if (prompt.dare) "DARE" else "TRUTH",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (prompt.dare) p.dangerText else p.infoText
+                                        )
+                                        Text(
+                                            text = prompt.text,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = p.text,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Surface(
+                                            onClick = {
+                                                savePrompts(prompts.filterNot { it == prompt })
+                                                feedback?.trigger(HapticEvent.TAP)
+                                            },
+                                            shape = FakeFrameShapes.pill,
+                                            color = p.surface,
+                                            modifier = Modifier
+                                                .size(SizeTokens.minTouchTarget)
+                                                .semantics { contentDescription = "Remove prompt ${prompt.text}" }
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                TrashRemoveIcon(tint = p.dangerText, modifier = Modifier.size(18.dp))
+                                            }
+                                        }
                                     }
                                 }
-                            }
                             }
                         }
                     }
@@ -1001,17 +1042,25 @@ fun PartyMode(
             title = { Text("Clear custom prompt deck?") },
             text = { Text("All ${prompts.size} custom truths and dares will be removed from this device.") },
             confirmButton = {
-                TextButton(onClick = {
-                    confirmClearDeck = false
-                    savePrompts(emptyList())
-                    used = emptySet()
-                    activePrompt = null
-                    noticeError = false
-                    notice = "Cleared custom deck."
-                }) { Text("Clear", color = p.pink) }
+                ExpressiveTextAction(
+                    label = "Clear",
+                    color = p.dangerText,
+                    onClick = {
+                        confirmClearDeck = false
+                        savePrompts(emptyList())
+                        used = emptySet()
+                        activePrompt = null
+                        noticeError = false
+                        notice = "Cleared custom deck."
+                    }
+                )
             },
             dismissButton = {
-                TextButton(onClick = { confirmClearDeck = false }) { Text("Cancel", color = p.text) }
+                ExpressiveTextAction(
+                    label = "Cancel",
+                    color = p.text,
+                    onClick = { confirmClearDeck = false }
+                )
             }
         )
     }

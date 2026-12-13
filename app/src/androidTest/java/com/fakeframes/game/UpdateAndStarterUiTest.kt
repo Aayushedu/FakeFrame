@@ -150,10 +150,10 @@ class UpdateAndStarterUiTest {
 
         // Start a Movie Impostor round -> reveal -> check displayed starter is not in impostors
         composeRule.onNodeWithText("Movie Impostor").performScrollTo().performClick()
-        composeRule.onNodeWithText("Roll the reel").performScrollTo().performClick()
+        composeRule.onNodeWithText("Roll the reel").performClick()
         repeat(4) {
-            composeRule.onNodeWithText("Reveal my card").performScrollTo().performClick()
-            composeRule.onNodeWithText("Hide & pass").performScrollTo().performClick()
+            composeRule.onNodeWithText("Reveal my card").performClick()
+            composeRule.onNodeWithText("Hide & pass").performClick()
         }
 
         val starterIndex = state.startingPlayerIndex

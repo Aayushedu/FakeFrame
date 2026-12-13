@@ -142,7 +142,7 @@ class BundledDatabaseTest {
             composeRule.onAllNodesWithText("284 movies match", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
 
-        composeRule.onNodeWithText("Roll the reel").performScrollTo().performClick()
+        composeRule.onNodeWithText("Roll the reel").performClick()
         composeRule.waitUntil(8_000) {
             composeRule.onAllNodesWithText("Player 1 of 4").fetchSemanticsNodes().isNotEmpty()
         }
@@ -151,7 +151,7 @@ class BundledDatabaseTest {
         var sawDirectorForCrew = false
         for (p in 1..4) {
             composeRule.onNodeWithText("Player $p of 4").assertIsDisplayed()
-            composeRule.onNodeWithText("Reveal my card").performScrollTo().performClick()
+            composeRule.onNodeWithText("Reveal my card").performClick()
             val sawCharacter = composeRule.onAllNodesWithText("Character: ", substring = true).fetchSemanticsNodes().isNotEmpty()
             val sawTheme = composeRule.onAllNodesWithText("Theme: ", substring = true).fetchSemanticsNodes().isNotEmpty()
             assertFalse("Character clue should not appear", sawCharacter)
@@ -167,15 +167,15 @@ class BundledDatabaseTest {
                 assertTrue("Director should appear for crew participant", hasDirector)
                 sawDirectorForCrew = true
             }
-            composeRule.onNodeWithText("Hide & pass").performScrollTo().performClick()
+            composeRule.onNodeWithText("Hide & pass").performClick()
         }
         assertTrue(sawImpostor)
         assertTrue(sawDirectorForCrew)
 
-        composeRule.onNodeWithText("Start secret voting").performScrollTo().performClick()
+        composeRule.onNodeWithText("Start secret voting").performClick()
         listOf("Player 2", "Player 1", "Player 1", "Player 1").forEachIndexed { idx, target ->
             composeRule.onNodeWithText("Vote ${idx + 1} of 4").assertIsDisplayed()
-            composeRule.onNodeWithText("Show voting choices").performScrollTo().performClick()
+            composeRule.onNodeWithText("Show voting choices").performClick()
             composeRule.onNodeWithText(target).performScrollTo().performClick()
         }
 
