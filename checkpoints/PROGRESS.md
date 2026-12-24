@@ -1,8 +1,8 @@
 # Fake Frame — Offline Malayalam Database Progress
 
-- **Updated (UTC):** 2026-12-24T16:34:35Z
+- **Updated (UTC):** 2026-12-24T17:54:33Z
 - **Paused:** `False`
-- **Git:** branch=`main`, commit=`6364c2a`, dirty=`True`
+- **Git:** branch=`main`, commit=`a6593b2`, dirty=`True`
 
 ## Checkpoints
 
@@ -401,6 +401,62 @@
   - lintDebug and lintVitalRelease passed with 0 errors
   - Visual inspection of signed R8 release APK screenshots passed
 - **Next action:** Delivered signed debug/release APKs and clean source ZIP.
+
+### CP28 — Stage 1: Popularity movie pool upgrade, curated classics, persisted game preferences, and backup checkpoints `[DONE]` (completed)
+- **Last update:** 2026-12-24T17:10:03Z
+- **Completed:**
+  - Created recoverable Git tag pre-party-expansion at a6593b2 and added CP28-CP33 stage checkpoints
+  - Expanded curated demoMovies to 51 globally iconic films across en/hi/ko/ja/ml without colliding with bundled ml counts
+  - Added popularity-weighted and All-language balanced picking (Popular Hits default, Balanced, Full Library) persisted in filterPrefs + party_game_prefs persistence + sitelinks_desc Wikidata sync
+- **Validation:**
+  - :app:testDebugUnitTest passed (44/44 tests including popularityTier_focusesOnHighVoteHitsAndBalancesAllLanguages and syncWikidata_requestsSitelinksDescSortAndParsesPopularityVotes)
+- **Next action:** Stage 2 (CP29): Build Dont Say the Same and upgrade Hot Bomb & Wrong Answers Only.
+
+### CP29 — Stage 2: Quick & Funny (Don't Say the Same, Hot Bomb 3-lives/monotonic, Wrong Answers Only 3-lives/4s) `[DONE]` (completed)
+- **Last update:** 2026-12-24T17:14:52Z
+- **Completed:**
+  - Built DontSaySameSession and DontSaySameScreen (3-2-1 pulse countdown, multi-player match deduct, Undo, Casual mode, simultaneous tie handling, General/Movies/Malayalam decks)
+  - Upgraded HotBombSession and HotBombScreen (monotonic SystemClock delta, 3-lives elimination + Single/Duel toggle, 10-30s configurable fuse ranges & category filters, Sound/Vibration toggles, Undo pass, Restore life host fix, single detonation guard)
+  - Upgraded WrongAnswersSession and WrongAnswersScreen (4s default clock, 3-lives elimination + Casual score mode, Skip & Undo, difficulty decks, success pulse & fail shake)
+- **Validation:**
+  - :app:testDebugUnitTest and :app:compileDebugAndroidTestKotlin passed cleanly
+- **Next action:** Stage 3 (CP30): Upgrade Movie Charades (difficulty + saved prefs) and Forbidden Words (movie deck, difficulty, staggered chips & flash).
+
+### CP30 — Stage 3: Movie & Performance (Movie Charades difficulty/prefs, Forbidden Words movie deck/difficulty/animations) `[DONE]` (completed)
+- **Last update:** 2026-12-24T17:16:57Z
+- **Completed:**
+  - Upgraded Movie Charades with Popular Hits vs Full Library difficulty filter and saved setup preferences
+  - Upgraded Forbidden Words to 48 curated cards (Movies Deck + Everyday Mix, Easy/Medium/Hard difficulty), dynamic deck filtering, staggered forbidden chip reveal, and card/violation animations
+- **Validation:**
+  - :app:testDebugUnitTest and :app:compileDebugAndroidTestKotlin passed cleanly
+- **Next action:** Stage 4 (CP31): Build Two Truths and a Lie, and upgrade Question Impostor & Stopwatch Impostor (decoy target, monotonic clock + wake lock + ON_PAUSE invalidate, +1/+2 scoring, horizontal timeline).
+
+### CP31 — Stage 4: Bluff & Deduction (Two Truths & a Lie, Question Impostor, Stopwatch Impostor timeline/decoy/monotonic) `[DONE]` (completed)
+- **Last update:** 2026-12-24T17:21:39Z
+- **Completed:**
+  - Built TwoTruthsSession and TwoTruthsScreen (private 3 statements + hidden lie marker, non-storyteller voting, <50% threshold bonus, Casual mode, immediate personal wipe)
+  - Upgraded PromptImpostorScreen as Question Impostor (hid both crew and impostor questions during discussion until vote reveal, added category/rounds/discussion timer/speak-aloud/+1/+2 scoring)
+  - Upgraded StopwatchImpostor (decoy target default + blind option, monotonic SystemClock timing, active wake lock, ON_PAUSE background invalidation & retry, horizontal Canvas timeline, +1/+2 scoring)
+- **Validation:**
+  - :app:testDebugUnitTest and :app:compileDebugAndroidTestKotlin passed cleanly
+- **Next action:** Stage 5 (CP32): Build Secret Scale (0-100 spectrum, distance scoring, accessible slider + steppers) and upgrade Prove It! live bidding loop.
+
+### CP32 — Stage 5: Creativity & Challenges (Secret Scale 0-100 spectrum & Prove It! live bidding loop) `[DONE]` (completed)
+- **Last update:** 2026-12-24T17:25:33Z
+- **Completed:**
+  - Built SecretScaleSession and SecretScaleScreen (26 curated General/Movie scales, 0-100 interactive Canvas spectrum with spring settling + accessible 48dp -5/-1/+1/+5 steppers, strict target hiding during guessing, +/-5..35 distance bands, animated reveal zones)
+  - Upgraded ProveItSession and ProveItScreen (live Raise Bid turn escalation, Challenger +1 point on failure, -1 Fix count correction, topic category filters, configurable target match score)
+- **Validation:**
+  - :app:testDebugUnitTest and :app:compileDebugAndroidTestKotlin passed cleanly
+- **Next action:** Stage 6 (CP33): Categorize Party Pack hub (16 games), add Game Night playlist, run full unit + lint + connectedAndroidTest + emulator screenshots, and package deliverables.
+
+### CP33 — Stage 6: Categorized Party Pack hub (16 games), Game Night playlist, full tests, APKs & ZIP `[DONE]` (completed)
+- **Last update:** 2026-12-24T17:54:33Z
+- **Completed:**
+  - Categorized 16-game Party Pack hub with inline previews
+  - Added Game Night Playlist mode with session leaderboard and queue controls
+  - Verified 50 unit tests, 29 UI tests, lint clean, signed release/debug APKs, and 10 screenshots
+- **Next action:** Delivered CP28-CP33 complete expansion and packaged artifacts.
 
 ## Metrics
 

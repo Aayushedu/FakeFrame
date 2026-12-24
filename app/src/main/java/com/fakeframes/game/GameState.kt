@@ -17,6 +17,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.security.SecureRandom
+import kotlin.math.pow
+import kotlin.random.Random
 import kotlin.random.asKotlinRandom
 
 val supportedLanguages = linkedMapOf(
@@ -129,6 +131,48 @@ fun selectStartingPlayerIndex(
     return if (crewIndices.isEmpty()) -1 else crewIndices.random(random)
 }
 
+fun pickPopularRankedIndex(
+    poolSize: Int,
+    popularityTier: String,
+    rng: Random = Random.Default
+): Int {
+    if (poolSize <= 1) return 0
+    return when (popularityTier) {
+        "popular" -> {
+            val window = maxOf(1, minOf(poolSize, maxOf(28, (poolSize * 22) / 100)))
+            val u = rng.nextDouble()
+            (u * u * window).toInt().coerceIn(0, window - 1)
+        }
+        "balanced" -> {
+            val window = maxOf(1, minOf(poolSize, maxOf(45, (poolSize * 58) / 100)))
+            val u = rng.nextDouble()
+            (u.pow(1.4) * window).toInt().coerceIn(0, window - 1)
+        }
+        else -> rng.nextInt(poolSize)
+    }
+}
+
+fun pickPopularInMemoryMovie(
+    pool: List<Movie>,
+    langFilter: String,
+    popularityTier: String,
+    rng: Random = Random.Default
+): Movie {
+    val ranked = pool.sortedByDescending { it.votes }
+    if (ranked.size <= 1 || popularityTier == "all") {
+        return ranked[rng.nextInt(ranked.size)]
+    }
+    if (langFilter == "all") {
+        val byLang = ranked.groupBy { it.language.ifBlank { "other" } }
+        if (byLang.size > 1) {
+            val pickedLang = byLang.keys.elementAt(rng.nextInt(byLang.size))
+            val bucket = byLang[pickedLang] ?: ranked
+            return bucket[pickPopularRankedIndex(bucket.size, popularityTier, rng)]
+        }
+    }
+    return ranked[pickPopularRankedIndex(ranked.size, popularityTier, rng)]
+}
+
 class GameState(
     private val repo: MovieRepository? = null,
     private var playerPrefs: SharedPreferences? = null,
@@ -159,6 +203,8 @@ class GameState(
     var allowCharacters by mutableStateOf(true)
     // 0 = Any year, -1 = Classics (< 1980), 1980..2020 = decade start
     var releaseDecade by mutableIntStateOf(0)
+    // "popular" (Popular Hits default) | "balanced" | "all" (Full Library)
+    var popularityTier by mutableStateOf("popular")
 
     var movie by mutableStateOf<Movie?>(null)
     var impostors by mutableStateOf(setOf<Int>())
@@ -184,9 +230,13 @@ class GameState(
     val stopwatchSession = StopwatchImpostorSession()
     val hotBombSession = HotBombSession()
     val promptImpostorSession = PromptImpostorSession()
+    val twoTruthsSession = TwoTruthsSession()
     val factFictionSession = FactFictionSession()
     val wrongAnswersSession = WrongAnswersSession()
+    val dontSaySameSession = DontSaySameSession()
     val proveItSession = ProveItSession()
+    val secretScaleSession = SecretScaleSession()
+    val gameNightSession = GameNightSession()
     val budgetDraftSession = BudgetDraftSession()
     val winkMurderSession = WinkMurderSession()
 
@@ -201,9 +251,94 @@ class GameState(
     val promptImpostorAllDeck = NonRepeatingDeck(promptImpostorStarterDeck) { it.id }
     val promptImpostorQuestionsDeck = NonRepeatingDeck(promptImpostorStarterDeck.filter { !it.isNumber }) { it.id }
     val promptImpostorNumbersDeck = NonRepeatingDeck(promptImpostorStarterDeck.filter { it.isNumber }) { it.id }
+    private val promptFilterCache = mutableMapOf<Pair<String, String>, NonRepeatingDeck<PromptPair>>()
+    fun promptImpostorDeckFor(mode: String = promptImpostorSession.modeFilter, category: String = promptImpostorSession.categoryFilter): NonRepeatingDeck<PromptPair> {
+        if (category == "All") {
+            return when (mode) {
+                "questions" -> promptImpostorQuestionsDeck
+                "numbers" -> promptImpostorNumbersDeck
+                else -> promptImpostorAllDeck
+            }
+        }
+        return promptFilterCache.getOrPut(mode to category) {
+            val filtered = promptImpostorStarterDeck.filter { pair ->
+                val okMode = when (mode) {
+                    "questions" -> !pair.isNumber
+                    "numbers" -> pair.isNumber
+                    else -> true
+                }
+                val okCat = pair.category == category
+                okMode && okCat
+            }.ifEmpty { promptImpostorStarterDeck.filter { mode == "all" || (mode == "questions" && !it.isNumber) || (mode == "numbers" && it.isNumber) } }
+            NonRepeatingDeck(filtered) { it.id }
+        }
+    }
     val factFictionDeck = NonRepeatingDeck(factFictionStarterDeck) { it.id }
     val wrongAnswersDeck = NonRepeatingDeck(wrongAnswersStarterDeck) { it }
+    private val wrongAnswersEasyDeck = NonRepeatingDeck(wrongAnswersItemsDeck.filter { it.difficulty == "easy" }.map { it.prompt }) { it }
+    private val wrongAnswersCinemaDeck = NonRepeatingDeck(wrongAnswersItemsDeck.filter { it.difficulty == "cinema" }.map { it.prompt }) { it }
+    val dontSaySameAllDeck = NonRepeatingDeck(dontSaySameStarterDeck) { it.id }
+    private val dontSaySameGeneralDeck = NonRepeatingDeck(dontSaySameStarterDeck.filter { it.group == "General" }) { it.id }
+    private val dontSaySameMoviesDeck = NonRepeatingDeck(dontSaySameStarterDeck.filter { it.group == "Movies" }) { it.id }
+    private val dontSaySameMalayalamDeck = NonRepeatingDeck(dontSaySameStarterDeck.filter { it.group == "Malayalam Cinema" }) { it.id }
+    private val hotBombFoodDeck = NonRepeatingDeck(hotBombStarterDeck.filter { it.group == "Food" }) { it.id }
+    private val hotBombCinemaDeck = NonRepeatingDeck(hotBombStarterDeck.filter { it.group == "Cinema" }) { it.id }
+    private val hotBombEverydayDeck = NonRepeatingDeck(hotBombStarterDeck.filter { it.group == "Everyday" }) { it.id }
     val proveItDeck = NonRepeatingDeck(proveItStarterDeck) { it }
+    private val proveItMoviesDeck = NonRepeatingDeck(proveItItemsDeck.filter { it.group == "Movies" }.map { it.prompt }) { it }
+    private val proveItGeneralDeck = NonRepeatingDeck(proveItItemsDeck.filter { it.group == "General" }.map { it.prompt }) { it }
+    val secretScaleAllDeck = NonRepeatingDeck(secretScaleStarterDeck) { it.id }
+    private val secretScaleGeneralDeck = NonRepeatingDeck(secretScaleStarterDeck.filter { it.group == "General" }) { it.id }
+    private val secretScaleMoviesDeck = NonRepeatingDeck(secretScaleStarterDeck.filter { it.group == "Movies" }) { it.id }
+
+    fun proveItDeckFor(filter: String = proveItSession.categoryFilter): NonRepeatingDeck<String> = when (filter) {
+        "Movies" -> proveItMoviesDeck
+        "General" -> proveItGeneralDeck
+        else -> proveItDeck
+    }
+
+    fun secretScaleDeckFor(group: String = secretScaleSession.categoryGroup): NonRepeatingDeck<SecretScalePair> = when (group) {
+        "General" -> secretScaleGeneralDeck
+        "Movies" -> secretScaleMoviesDeck
+        else -> secretScaleAllDeck
+    }
+
+    fun hotBombDeckFor(filter: String): NonRepeatingDeck<HotBombPrompt> = when (filter) {
+        "Food" -> hotBombFoodDeck
+        "Cinema" -> hotBombCinemaDeck
+        "Everyday" -> hotBombEverydayDeck
+        else -> hotBombDeck
+    }
+
+    fun wrongAnswersDeckFor(diff: String): NonRepeatingDeck<String> = when (diff) {
+        "easy" -> wrongAnswersEasyDeck
+        "cinema" -> wrongAnswersCinemaDeck
+        else -> wrongAnswersDeck
+    }
+
+    private val forbiddenFilterCache = mutableMapOf<Pair<String, String>, NonRepeatingDeck<ForbiddenCard>>()
+    fun forbiddenDeckFor(deckFilter: String = forbiddenSession.deckFilter, diffFilter: String = forbiddenSession.difficultyFilter): NonRepeatingDeck<ForbiddenCard> {
+        if (deckFilter == "all" && diffFilter == "all") return forbiddenDeck
+        return forbiddenFilterCache.getOrPut(deckFilter to diffFilter) {
+            val filtered = forbiddenWordsStarterDeck.filter { card ->
+                val okDeck = when (deckFilter) {
+                    "cinema" -> card.category == "Cinema"
+                    "general" -> card.category != "Cinema"
+                    else -> true
+                }
+                val okDiff = diffFilter == "all" || card.difficulty == diffFilter
+                okDeck && okDiff
+            }.ifEmpty { forbiddenWordsStarterDeck }
+            NonRepeatingDeck(filtered) { it.id }
+        }
+    }
+
+    fun dontSaySameDeckFor(group: String): NonRepeatingDeck<DontSaySamePrompt> = when (group) {
+        "General" -> dontSaySameGeneralDeck
+        "Movies" -> dontSaySameMoviesDeck
+        "Malayalam Cinema" -> dontSaySameMalayalamDeck
+        else -> dontSaySameAllDeck
+    }
 
     // Preserved in-memory session state (optional field retained for test compatibility)
     var token by mutableStateOf("")
@@ -221,6 +356,7 @@ class GameState(
     private var statsRefreshJob: Job? = null
     private var prefsModifiedByUser = false
     private var filtersModifiedByUser = false
+    internal var partyPrefs: SharedPreferences? = null
     private val rng = SecureRandom().asKotlinRandom()
 
     init {
@@ -234,6 +370,9 @@ class GameState(
                     }
                     val fPrefs = filterPrefs ?: appContextForPrefs?.getSharedPreferences("movie_filters", android.content.Context.MODE_PRIVATE)?.also {
                         filterPrefs = it
+                    }
+                    if (partyPrefs == null) {
+                        partyPrefs = appContextForPrefs?.getSharedPreferences("party_game_prefs", android.content.Context.MODE_PRIVATE)
                     }
                     val playersList = pPrefs?.getString("players", null)?.let { saved ->
                         runCatching {
@@ -255,7 +394,8 @@ class GameState(
                             prefs.getInt("decade", 0),
                             prefs.getString("language", "all") ?: "all",
                             prefs.getBoolean("allow_characters", true),
-                            prefs.getInt("clue_count", 1).coerceIn(1, 3)
+                            prefs.getInt("clue_count", 1).coerceIn(1, 3),
+                            prefs.getString("popularity_tier", "popular") ?: "popular"
                         )
                     }
                     playersList to filtersTuple
@@ -270,7 +410,9 @@ class GameState(
                     language = loadedFilters[1] as String
                     allowCharacters = loadedFilters[2] as Boolean
                     clueCount = loadedFilters[3] as Int
+                    popularityTier = loadedFilters[4] as String
                 }
+                loadSavedPartySettings()
                 recomputeInMemoryStats()
 
                 if (repo != null) {
@@ -320,6 +462,7 @@ class GameState(
         val snapLang = language
         val snapChars = allowCharacters
         val snapClues = clueCount
+        val snapPopularity = popularityTier
         filterPrefs?.let { prefs ->
             viewModelScope.launch(Dispatchers.IO) {
                 prefs.edit()
@@ -327,11 +470,72 @@ class GameState(
                     .putString("language", snapLang)
                     .putBoolean("allow_characters", snapChars)
                     .putInt("clue_count", snapClues)
+                    .putString("popularity_tier", snapPopularity)
                     .apply()
             }
         }
         recomputeInMemoryStats()
         scheduleLibraryStatsRefresh()
+    }
+
+    internal fun loadSavedPartySettings() {
+        val prefs = partyPrefs ?: return
+        charadesSession.durationSeconds = prefs.getInt("charades_dur", 60).coerceIn(20, 180)
+        charadesSession.fishbowlMode = prefs.getBoolean("charades_escalation", false)
+        charadesSession.useTeams = prefs.getBoolean("charades_teams", true)
+        charadesSession.difficultyFilter = prefs.getString("charades_diff", "popular") ?: "popular"
+        charadesSession.languageFilter = prefs.getString("charades_lang", "all") ?: "all"
+        charadesSession.decadeFilter = prefs.getInt("charades_decade", 0)
+        forbiddenSession.durationSeconds = prefs.getInt("forbidden_dur", 60).coerceIn(20, 180)
+        forbiddenSession.useTeams = prefs.getBoolean("forbidden_teams", true)
+        forbiddenSession.deckFilter = prefs.getString("forbidden_deck", "all") ?: "all"
+        forbiddenSession.difficultyFilter = prefs.getString("forbidden_diff", "all") ?: "all"
+        categoriesSession.turnSeconds = prefs.getInt("categories_turn", 10).coerceIn(5, 30)
+        hotBombSession.duelMode = prefs.getBoolean("hot_bomb_duel", false)
+        hotBombSession.eliminationMode = prefs.getBoolean("hot_bomb_elim", true)
+        hotBombSession.livesPerPlayer = prefs.getInt("hot_bomb_lives", 3).coerceIn(1, 5)
+        hotBombSession.minFuseMs = prefs.getLong("hot_bomb_min_ms", 10_000L).coerceIn(4_000L, 40_000L)
+        hotBombSession.maxFuseMs = prefs.getLong("hot_bomb_max_ms", 30_000L).coerceIn(hotBombSession.minFuseMs + 2_000L, 60_000L)
+        hotBombSession.categoryFilter = prefs.getString("hot_bomb_cat", "All") ?: "All"
+        hotBombSession.soundOn = prefs.getBoolean("hot_bomb_sound", true)
+        hotBombSession.hapticsOn = prefs.getBoolean("hot_bomb_haptic", true)
+        stopwatchSession.rangeMode = prefs.getString("stopwatch_range", "medium") ?: "medium"
+        stopwatchSession.useDecoyTarget = prefs.getBoolean("stopwatch_decoy", true)
+        stopwatchSession.votingEnabled = prefs.getBoolean("stopwatch_voting", true)
+        stopwatchSession.totalRounds = prefs.getInt("stopwatch_rounds", 1).coerceIn(1, 5)
+        promptImpostorSession.modeFilter = prefs.getString("pi_mode", "all") ?: "all"
+        promptImpostorSession.categoryFilter = prefs.getString("pi_cat", "All") ?: "All"
+        promptImpostorSession.discussionSeconds = prefs.getInt("pi_disc", 60)
+        promptImpostorSession.totalRounds = prefs.getInt("pi_rounds", 1).coerceIn(1, 5)
+        promptImpostorSession.scoringEnabled = prefs.getBoolean("pi_score", true)
+        twoTruthsSession.casualMode = prefs.getBoolean("tt_casual", false)
+        twoTruthsSession.totalRounds = prefs.getInt("tt_rounds", 3).coerceIn(1, 10)
+        twoTruthsSession.discussionSeconds = prefs.getInt("tt_disc", 0)
+        twoTruthsSession.showIdeaPrompts = prefs.getBoolean("tt_ideas", true)
+        wrongAnswersSession.turnSeconds = prefs.getInt("wrong_answers_turn", 4).coerceIn(3, 15)
+        wrongAnswersSession.livesPerPlayer = prefs.getInt("wrong_answers_lives", 3).coerceIn(1, 5)
+        wrongAnswersSession.casualMode = prefs.getBoolean("wrong_answers_casual", false)
+        wrongAnswersSession.difficulty = prefs.getString("wrong_answers_diff", "all") ?: "all"
+        dontSaySameSession.livesPerPlayer = prefs.getInt("dss_lives", 3).coerceIn(1, 5)
+        dontSaySameSession.thinkSeconds = prefs.getInt("dss_think", 5).coerceIn(2, 10)
+        dontSaySameSession.casualMode = prefs.getBoolean("dss_casual", false)
+        dontSaySameSession.categoryGroup = prefs.getString("dss_group", "all") ?: "all"
+        proveItSession.durationSeconds = prefs.getInt("prove_it_dur", 30).coerceIn(15, 60)
+        proveItSession.maxBidCap = prefs.getInt("prove_it_maxbid", 15).coerceIn(8, 25)
+        proveItSession.targetMatchScore = prefs.getInt("prove_it_target", 5).coerceIn(3, 10)
+        proveItSession.categoryFilter = prefs.getString("prove_it_cat", "All") ?: "All"
+        secretScaleSession.totalRounds = prefs.getInt("ss_rounds", 3).coerceIn(1, 10)
+        secretScaleSession.categoryGroup = prefs.getString("ss_group", "all") ?: "all"
+        secretScaleSession.discussionSeconds = prefs.getInt("ss_disc", 0)
+    }
+
+    fun savePartyPref(editBlock: SharedPreferences.Editor.() -> Unit) {
+        val prefs = partyPrefs ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            val ed = prefs.edit()
+            ed.editBlock()
+            ed.apply()
+        }
     }
 
     fun setPlayersForTest(names: List<String>) {
@@ -414,6 +618,13 @@ class GameState(
         persistMovieFilters()
     }
 
+    fun selectPopularityTier(tier: String) {
+        if (tier !in setOf("popular", "balanced", "all")) return
+        popularityTier = tier
+        message = ""
+        persistMovieFilters()
+    }
+
     fun navigateTo(target: String) {
         reveal = false
         charadesSession.timer.pause(fromLifecycle = false)
@@ -422,6 +633,9 @@ class GameState(
         categoriesSession.timer.pause(fromLifecycle = false)
         hotBombSession.pause(fromLifecycle = false)
         wrongAnswersSession.timer.pause(fromLifecycle = false)
+        promptImpostorSession.discussionTimer.pause(fromLifecycle = false)
+        twoTruthsSession.discussionTimer.pause(fromLifecycle = false)
+        secretScaleSession.discussionTimer.pause(fromLifecycle = false)
         proveItSession.timer.pause(fromLifecycle = false)
         if (screen == "charades" && target != "charades") charadesSession.resetToSetup()
         if (screen == "forehead" && target != "forehead") foreheadSession.resetToSetup()
@@ -430,9 +644,12 @@ class GameState(
         if (screen == "stopwatch" && target != "stopwatch") stopwatchSession.resetToSetup()
         if (screen == "hot_bomb" && target != "hot_bomb") hotBombSession.resetToSetup()
         if (screen == "prompt_impostor" && target != "prompt_impostor") promptImpostorSession.resetToSetup()
+        if (screen == "two_truths" && target != "two_truths") twoTruthsSession.resetToSetup()
         if (screen == "fact_fiction" && target != "fact_fiction") factFictionSession.resetToSetup()
         if (screen == "wrong_answers" && target != "wrong_answers") wrongAnswersSession.resetToSetup()
+        if (screen == "dont_say_same" && target != "dont_say_same") dontSaySameSession.resetToSetup()
         if (screen == "prove_it" && target != "prove_it") proveItSession.resetToBidding()
+        if (screen == "secret_scale" && target != "secret_scale") secretScaleSession.resetToSetup()
         if (screen == "budget_draft" && target != "budget_draft") budgetDraftSession.resetToSetup()
         if (screen == "wink_murder" && target != "wink_murder") winkMurderSession.resetToSetup()
         if (target in setOf("home", "players", "settings", "setup")) {
@@ -507,19 +724,23 @@ class GameState(
         val mergedCounts = supportedLanguages.keys.associateWith { code ->
             (inMemByLang[code] ?: 0) + (bundledByLang[code] ?: 0)
         }
-        val needBundledPreview = (20 - inMemMatching.size).coerceAtLeast(1)
         val bundledPreview = repository.previewBundled(
             language = language,
             releaseDecade = releaseDecade,
             allowCharacters = false,
             minClues = 1,
             inMemoryMovies = allInMemory,
-            limit = needBundledPreview
+            limit = 10
         )
         bundledTotalCount = bundledDistinct
         languageCounts = mergedCounts
         availableMatchCount = mergedCounts[language] ?: 0
-        previewMovies = (inMemMatching + bundledPreview).take(20)
+        val memSlice = if (bundledPreview.isNotEmpty()) {
+            inMemMatching.sortedByDescending { it.votes }.take((20 - bundledPreview.size).coerceAtLeast(10))
+        } else {
+            inMemMatching.sortedByDescending { it.votes }.take(20)
+        }
+        previewMovies = (memSlice + bundledPreview).take(20)
     }
 
     private fun buildHintsForMovie(selected: Movie): List<String> = if (gameMode == "word") {
@@ -553,9 +774,13 @@ class GameState(
         (screen == "stopwatch" && stopwatchSession.phase in setOf(StopwatchPhase.PLAY, StopwatchPhase.DISCUSSION, StopwatchPhase.VOTE)) ||
         (screen == "hot_bomb" && hotBombSession.phase == HotBombPhase.ACTIVE) ||
         (screen == "prompt_impostor" && promptImpostorSession.phase in setOf(PromptImpostorPhase.PASS_ANSWER, PromptImpostorPhase.DISCUSSION, PromptImpostorPhase.VOTE)) ||
+        (screen == "two_truths" && twoTruthsSession.phase in setOf(TwoTruthsPhase.STORYTELLER_INPUT, TwoTruthsPhase.DISCUSSION, TwoTruthsPhase.VOTE)) ||
         (screen == "fact_fiction" && factFictionSession.phase in setOf(FactFictionPhase.REVEAL, FactFictionPhase.DISCUSSION, FactFictionPhase.VOTE)) ||
         (screen == "wrong_answers" && wrongAnswersSession.phase == WrongAnswersPhase.PLAYING) ||
+        (screen == "dont_say_same" && dontSaySameSession.phase in setOf(DontSaySamePhase.COUNTDOWN, DontSaySamePhase.MARK)) ||
         (screen == "prove_it" && proveItSession.phase == ProveItPhase.PROVING) ||
+        (screen == "secret_scale" && secretScaleSession.phase in setOf(SecretScalePhase.CLUE_HANDOFF, SecretScalePhase.CLUE_REVEAL, SecretScalePhase.GUESS)) ||
+        (screen == "game_night" && gameNightSession.phase == GameNightPhase.RUNNING) ||
         (screen == "budget_draft" && budgetDraftSession.phase in setOf(BudgetDraftPhase.DRAFT_A, BudgetDraftPhase.HANDOFF_B, BudgetDraftPhase.DRAFT_B)) ||
         (screen == "wink_murder" && winkMurderSession.phase in setOf(WinkMurderPhase.DEAL, WinkMurderPhase.LIVE_ROOM))
 
@@ -588,13 +813,18 @@ class GameState(
 
     private fun applyLoadedArcadeDeck(loaded: List<String>, forCharades: Boolean) {
         arcadeDeckLoading = false
-        arcadeDeckItems = loaded
-        if (forCharades) {
-            charadesDeck.reset(loaded)
+        val effectiveLoaded = if (forCharades && charadesSession.difficultyFilter == "popular" && loaded.size > 30) {
+            loaded.take(maxOf(28, (loaded.size * 28) / 100))
         } else {
-            foreheadDeck.reset(loaded)
+            loaded
         }
-        arcadeDeckMessage = if (loaded.isEmpty()) {
+        arcadeDeckItems = effectiveLoaded
+        if (forCharades) {
+            charadesDeck.reset(effectiveLoaded)
+        } else {
+            foreheadDeck.reset(effectiveLoaded)
+        }
+        arcadeDeckMessage = if (effectiveLoaded.isEmpty()) {
             "No prompts match these filters. Try 'Any year', another language, or another deck."
         } else {
             ""
@@ -613,6 +843,14 @@ class GameState(
     fun awardIndices(indices: Collection<Int>, points: Int = 1) {
         val ids = indices.mapNotNull { playerSlots.getOrNull(it)?.id }
         awardPoints(ids, points)
+    }
+
+    fun adjustPlayerScore(playerIndex: Int, delta: Int) {
+        val id = playerSlots.getOrNull(playerIndex)?.id ?: return
+        val next = ((scores[id] ?: 0) + delta).coerceAtLeast(0)
+        scores = scores.toMutableMap().also { totals ->
+            if (next == 0) totals.remove(id) else totals[id] = next
+        }
     }
 
     fun start() {
@@ -651,7 +889,8 @@ class GameState(
                 return
             }
             val fresh = pool.filter { it.id !in recent }
-            val selected = (fresh.ifEmpty { pool }).random(rng)
+            val candidates = fresh.ifEmpty { pool }
+            val selected = pickPopularInMemoryMovie(candidates, language, popularityTier, rng)
             launchReadyRound(selected, pool.size)
             return
         }
@@ -660,6 +899,7 @@ class GameState(
         message = ""
         val snapshotLang = language
         val snapshotDecade = releaseDecade
+        val snapshotTier = popularityTier
         val snapshotInMemoryAll = combinedLibrary()
         val snapshotInMemoryPool = availableMovies()
         val snapshotRecent = recent.toSet()
@@ -694,10 +934,17 @@ class GameState(
                     message = "No movies for these filters. Sync more films or change filters."
                     return@launch
                 }
-                val choice = rng.nextInt(totalEligible)
-                val selected = if (choice < activeInMemory.size) {
-                    activeInMemory[choice]
+                val pickFromMemory = when {
+                    activeInMemory.isEmpty() -> false
+                    bundledEligible <= 0 -> true
+                    snapshotLang == "all" && snapshotTier == "popular" -> rng.nextDouble() < 0.72
+                    snapshotLang == "all" && snapshotTier == "balanced" -> rng.nextDouble() < 0.55
+                    else -> rng.nextInt(totalEligible) < activeInMemory.size
+                }
+                val selected = if (pickFromMemory) {
+                    pickPopularInMemoryMovie(activeInMemory, snapshotLang, snapshotTier, rng)
                 } else {
+                    val bundledOffset = pickPopularRankedIndex(bundledEligible, snapshotTier, rng)
                     repository.pickBundledAtOffset(
                         language = snapshotLang,
                         releaseDecade = snapshotDecade,
@@ -705,7 +952,7 @@ class GameState(
                         minClues = 1,
                         inMemoryMovies = snapshotInMemoryAll,
                         recentIds = effectiveRecent,
-                        offset = choice - activeInMemory.size
+                        offset = bundledOffset
                     )
                 }
                 if (selected == null) {

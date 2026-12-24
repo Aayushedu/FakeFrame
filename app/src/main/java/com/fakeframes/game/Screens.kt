@@ -426,14 +426,14 @@ fun HomeScreen(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                         Text("Party Pack", style = MaterialTheme.typography.headlineSmall, color = p.onSky)
                         Text(
-                            "13 offline party games · Charades, Hot Bomb, Stopwatch, Draft & more.",
+                            "16 offline party games · Don't Say the Same, Hot Bomb, Secret Scale & more.",
                             style = MaterialTheme.typography.bodySmall,
                             color = p.onSky.copy(alpha = 0.88f)
                         )
                     }
                     Surface(shape = FakeFrameShapes.pill, color = Color(0xFF06203F).copy(alpha = 0.88f)) {
                         Text(
-                            text = "13 GAMES",
+                            text = "16 GAMES",
                             color = Color.White,
                             style = MaterialTheme.typography.labelSmall,
                             modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 2.dp)
@@ -876,6 +876,27 @@ fun SetupScreen(
                     selected = s.language,
                     countFor = { code -> s.languageCounts[code] ?: s.availableMovies(lang = code).size }
                 ) { code -> s.selectLanguage(code) }
+
+                SectionLabel("MOVIE POPULARITY")
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+                ) {
+                    listOf(
+                        "popular" to "Popular Hits",
+                        "balanced" to "Balanced",
+                        "all" to "Full Library"
+                    ).forEach { (tierId, label) ->
+                        ExpressiveChip(
+                            label = label,
+                            selected = s.popularityTier == tierId,
+                            selectedColor = p.mint,
+                            selectedContentColor = p.onMint,
+                            animationsOn = animationsOn,
+                            onClick = { s.selectPopularityTier(tierId) }
+                        )
+                    }
+                }
 
                 Surface(
                     shape = FakeFrameShapes.medium,
@@ -2575,7 +2596,9 @@ fun StepperRow(
             FilledTonalButton(
                 onClick = { feedback?.trigger(HapticEvent.TAP); onChange(value - 1) },
                 enabled = enabled && value > min,
-                modifier = Modifier.size(SizeTokens.minTouchTarget),
+                modifier = Modifier
+                    .size(SizeTokens.minTouchTarget)
+                    .semantics { contentDescription = "Decrease $label" },
                 contentPadding = PaddingValues(0.dp)
             ) { Text("−", style = MaterialTheme.typography.titleLarge) }
             Text(
@@ -2587,7 +2610,9 @@ fun StepperRow(
             FilledTonalButton(
                 onClick = { feedback?.trigger(HapticEvent.TAP); onChange(value + 1) },
                 enabled = enabled && value < max,
-                modifier = Modifier.size(SizeTokens.minTouchTarget),
+                modifier = Modifier
+                    .size(SizeTokens.minTouchTarget)
+                    .semantics { contentDescription = "Increase $label" },
                 contentPadding = PaddingValues(0.dp)
             ) { Text("+", style = MaterialTheme.typography.titleLarge) }
         }

@@ -8,8 +8,17 @@ import android.hardware.SensorManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -51,6 +60,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -378,6 +388,7 @@ fun PartyPackHubScreen(
 ) {
     val p = LocalFakeFramePalette.current
     val feedback = LocalFeedback.current
+    var expandedPreviewId by remember { mutableStateOf<String?>(null) }
 
     PinnedScreenScaffold {
         ScreenHeader(
@@ -387,15 +398,64 @@ fun PartyPackHubScreen(
         )
 
         Text(
-            text = "Thirteen pass-and-play party games working completely offline on one phone.",
+            text = "Sixteen pass-and-play party games working completely offline on one phone.",
             style = MaterialTheme.typography.bodyMedium,
             color = p.textMuted
         )
 
+        if (s.gameNightSession.phase == GameNightPhase.RUNNING) {
+            val gnItem = s.gameNightSession.currentItem
+            ExpressivePrimaryButton(
+                label = if (gnItem != null) "Resume Game Night (${gnItem.title})" else "Resume Game Night Playlist",
+                containerColor = p.lemon,
+                contentColor = p.onLemon,
+                animationsOn = animationsOn,
+                onClick = { s.navigateTo("game_night") }
+            )
+        }
+
+        ExpressiveHeroCard(
+            cornerIndex = 2,
+            containerColor = p.surfaceHigh,
+            blobColor = p.lemon,
+            animationsOn = animationsOn,
+            onClick = { s.navigateTo("game_night") }
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(Spacing.gutter),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(SizeTokens.avatarDefault)
+                        .clip(FakeFrameShapes.pill)
+                        .background(p.lemon)
+                ) {
+                    PlaylistIcon(tint = p.onLemon, modifier = Modifier.size(Spacing.xl))
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    Surface(shape = FakeFrameShapes.pill, color = p.lemon.copy(alpha = 0.22f)) {
+                        Text(
+                            text = "PLAYLIST · SMART QUEUE",
+                            color = p.accentText,
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.padding(horizontal = Spacing.sm, vertical = 3.dp)
+                        )
+                    }
+                    Text("Game Night Playlist", style = MaterialTheme.typography.headlineSmall, color = p.text)
+                    Text("Queue games in order, track scores together & get next-game picks.", style = MaterialTheme.typography.bodySmall, color = p.textMuted)
+                }
+            }
+        }
+
         data class HubGameEntry(
             val id: String,
+            val category: String,
             val title: String,
             val pitch: String,
+            val previewTip: String,
             val pill: String,
             val bg: Color,
             val fg: Color,
@@ -404,41 +464,150 @@ fun PartyPackHubScreen(
         )
 
         val entries = listOf(
+            // Quick & Funny
+            HubGameEntry(
+                id = "dont_say_same",
+                category = "Quick & Funny",
+                title = "Don't Say the Same",
+                pitch = "Everyone shouts one category answer after 3-2-1—matching players lose a life!",
+                previewTip = "Think 5s -> 3-2-1 shout -> Host taps matching answers -> Undo & Casual included.",
+                pill = "2+ players · ~5 min",
+                bg = p.sky,
+                fg = p.onSky,
+                blob = p.mint,
+                icon = { SameWaveIcon(tint = p.sky, modifier = Modifier.size(Spacing.xl)) }
+            ),
+            HubGameEntry(
+                id = "hot_bomb",
+                category = "Quick & Funny",
+                title = "Hot Bomb",
+                pitch = "Shout a matching answer and pass the hidden monotonic fuse before it blows!",
+                previewTip = "Hidden 10–30s fuse, 3-lives elimination or 2P Split Duel, plus Pass Undo.",
+                pill = "2+ players · ~4 min",
+                bg = p.coral,
+                fg = p.onCoral,
+                blob = p.pink,
+                icon = { BombIcon(tint = p.coral, modifier = Modifier.size(Spacing.xl)) }
+            ),
+            HubGameEntry(
+                id = "wrong_answers",
+                category = "Quick & Funny",
+                title = "Wrong Answers Only",
+                pitch = "Give an intentionally wrong answer before the 4-second pressure clock expires.",
+                previewTip = "4s fast timer, 3 lives or Casual score, Skip & Undo controls.",
+                pill = "2+ players · ~4 min",
+                bg = p.pink,
+                fg = p.onPink,
+                blob = p.lemon,
+                icon = { WrongBoltIcon(tint = p.pink, modifier = Modifier.size(Spacing.xl)) }
+            ),
+            // Bluff & Deduction
+            HubGameEntry(
+                id = "prompt_impostor",
+                category = "Bluff & Deduction",
+                title = "Question Impostor",
+                pitch = "Everyone privately answers a question or number twist—both questions stay hidden until voting ends.",
+                previewTip = "Private answer handoff, hidden-question group debate, +1 crew / +2 impostor.",
+                pill = "3+ players · ~7 min",
+                bg = p.sky,
+                fg = p.onSky,
+                blob = p.mint,
+                icon = { QuestionBadgeIcon(tint = p.sky, modifier = Modifier.size(Spacing.xl)) }
+            ),
+            HubGameEntry(
+                id = "stopwatch",
+                category = "Bluff & Deduction",
+                title = "Stopwatch Impostor",
+                pitch = "Everyone runs a monotonic blind stopwatch toward a target; spot who got a decoy time.",
+                previewTip = "Crew target vs impostor decoy target, timeline plot, +1 crew / +2 impostor.",
+                pill = "3+ players · ~6 min",
+                bg = p.lemon,
+                fg = p.onLemon,
+                blob = p.softCoral,
+                icon = { StopwatchIcon(tint = p.lemon, modifier = Modifier.size(Spacing.xl)) }
+            ),
+            HubGameEntry(
+                id = "two_truths",
+                category = "Bluff & Deduction",
+                title = "Two Truths and a Lie",
+                pitch = "Share three personal statements privately—let non-storytellers vote out the fake one.",
+                previewTip = "Private lie marker, storyteller excluded from voting, +1 bonus if <50% guess right.",
+                pill = "2+ players · ~8 min",
+                bg = p.coral,
+                fg = p.onCoral,
+                blob = p.lemon,
+                icon = { TwoTruthsIcon(tint = p.coral, modifier = Modifier.size(Spacing.xl)) }
+            ),
+            // Movie & Performance
             HubGameEntry(
                 id = "charades",
+                category = "Movie & Performance",
                 title = "Movie Charades",
                 pitch = "Act out secret movie titles silently while teammates beat the timer.",
-                pill = "2+ players · Teams optional",
+                previewTip = "Popular Hits filter, Malayalam & multi-language support, optional 3-Round Escalation.",
+                pill = "2+ players · ~6 min",
                 bg = p.coral,
                 fg = p.onCoral,
                 blob = p.softCoral,
                 icon = { ClapperIcon(tint = p.coral, modifier = Modifier.size(Spacing.xl)) }
             ),
             HubGameEntry(
+                id = "forbidden",
+                category = "Movie & Performance",
+                title = "Forbidden Words",
+                pitch = "Describe the secret target word without saying any banned words below it.",
+                previewTip = "48 curated Cards across Movies Deck & Everyday Mix with Easy/Medium/Hard filters.",
+                pill = "2+ players · ~6 min",
+                bg = p.lemon,
+                fg = p.onLemon,
+                blob = p.softCoral,
+                icon = { BanSlashIcon(tint = p.lemon, modifier = Modifier.size(Spacing.xl)) }
+            ),
+            // Creativity & Challenges
+            HubGameEntry(
+                id = "prove_it",
+                category = "Creativity & Challenges",
+                title = "Prove It!",
+                pitch = "Escalate live bids on a topic, then shout 'Prove It!' to race the 30s clock.",
+                previewTip = "Raise Bid loop, challenger earns +1 on missed proof, -1 count fix.",
+                pill = "2+ players · ~5 min",
+                bg = p.coral,
+                fg = p.onCoral,
+                blob = p.lemon,
+                icon = { SolidPlayTriangleIcon(tint = p.coral, modifier = Modifier.size(Spacing.xl)) }
+            ),
+            HubGameEntry(
+                id = "secret_scale",
+                category = "Creativity & Challenges",
+                title = "Secret Scale",
+                pitch = "Give one creative clue for a secret 0–100 target; teams dial the spectrum to score 1–4 pts.",
+                previewTip = "Opposite concepts 0–100 spectrum, drag + +/- steppers, band zones revealed at end.",
+                pill = "2+ players · ~7 min",
+                bg = p.mint,
+                fg = p.onMint,
+                blob = p.lemon,
+                icon = { ScaleBalanceIcon(tint = p.mint, modifier = Modifier.size(Spacing.xl)) }
+            ),
+            // Classic Party Favorites
+            HubGameEntry(
                 id = "forehead",
+                category = "Classic Party Favorites",
                 title = "Forehead Guess",
                 pitch = "Hold phone facing the group; guess movies, actors, or characters from clues.",
-                pill = "2+ players",
+                previewTip = "Large screen-out prompt, Correct/Skip buttons & optional tilt gestures.",
+                pill = "2+ players · ~5 min",
                 bg = p.mint,
                 fg = p.onMint,
                 blob = p.sky,
                 icon = { ForeheadCardIcon(tint = p.mint, modifier = Modifier.size(Spacing.xl)) }
             ),
             HubGameEntry(
-                id = "forbidden",
-                title = "Forbidden Words",
-                pitch = "Describe the secret word without saying any banned words on the card.",
-                pill = "2+ players · Teams optional",
-                bg = p.lemon,
-                fg = p.onLemon,
-                blob = p.softCoral,
-                icon = { BanSlashIcon(tint = p.lemon, modifier = Modifier.size(Spacing.xl)) }
-            ),
-            HubGameEntry(
                 id = "likely",
+                category = "Classic Party Favorites",
                 title = "Most Likely To",
                 pitch = "Pick a lighthearted prompt and pass the phone for secret group votes.",
-                pill = "3+ players rec.",
+                previewTip = "34 curated prompts plus custom deck import, fair tie reveal.",
+                pill = "3+ rec. · ~5 min",
                 bg = p.sky,
                 fg = p.onSky,
                 blob = p.mint,
@@ -446,79 +615,35 @@ fun PartyPackHubScreen(
             ),
             HubGameEntry(
                 id = "categories",
+                category = "Classic Party Favorites",
                 title = "Categories Countdown",
                 pitch = "Name a fit before the shared turn clock expires, or get knocked out.",
-                pill = "2+ players",
+                previewTip = "14 Malayalam cinema & general categories with shared turn timer.",
+                pill = "2+ players · ~4 min",
                 bg = p.pink,
                 fg = p.onPink,
                 blob = p.softPink,
                 icon = { WordSparkleIcon(tint = p.pink, modifier = Modifier.size(Spacing.xl)) }
             ),
             HubGameEntry(
-                id = "stopwatch",
-                title = "Stopwatch Impostor",
-                pitch = "Everyone runs a blind stopwatch toward a secret target; spot who didn't know it.",
-                pill = "3+ players",
-                bg = p.lemon,
-                fg = p.onLemon,
-                blob = p.softCoral,
-                icon = { StopwatchIcon(tint = p.lemon, modifier = Modifier.size(Spacing.xl)) }
-            ),
-            HubGameEntry(
-                id = "hot_bomb",
-                title = "Hot Bomb",
-                pitch = "Shout a matching answer and pass the hidden ticking fuse before it blows (2P duel included).",
-                pill = "2+ players · 2P Split Duel",
-                bg = p.coral,
-                fg = p.onCoral,
-                blob = p.pink,
-                icon = { BombIcon(tint = p.coral, modifier = Modifier.size(Spacing.xl)) }
-            ),
-            HubGameEntry(
-                id = "prompt_impostor",
-                title = "Prompt Impostor",
-                pitch = "Everyone privately answers a question or number—except one impostor with a twist.",
-                pill = "3+ players",
-                bg = p.sky,
-                fg = p.onSky,
-                blob = p.mint,
-                icon = { QuestionBadgeIcon(tint = p.sky, modifier = Modifier.size(Spacing.xl)) }
-            ),
-            HubGameEntry(
                 id = "fact_fiction",
+                category = "Classic Party Favorites",
                 title = "Fact or Fiction",
                 pitch = "Crew learns a real surprising fact; the impostor invents a fake one from a topic clue.",
-                pill = "3+ players",
+                previewTip = "15+ verified trivia secrets vs bluffing impostor.",
+                pill = "3+ players · ~6 min",
                 bg = p.mint,
                 fg = p.onMint,
                 blob = p.sky,
                 icon = { FactCheckIcon(tint = p.mint, modifier = Modifier.size(Spacing.xl)) }
             ),
             HubGameEntry(
-                id = "wrong_answers",
-                title = "Wrong Answers Only",
-                pitch = "Give a totally wrong answer before the 5-second pressure clock expires.",
-                pill = "2+ players",
-                bg = p.pink,
-                fg = p.onPink,
-                blob = p.lemon,
-                icon = { WrongBoltIcon(tint = p.pink, modifier = Modifier.size(Spacing.xl)) }
-            ),
-            HubGameEntry(
-                id = "prove_it",
-                title = "Prove It!",
-                pitch = "Bid how many items you can name for a topic, then beat the 30s clock.",
-                pill = "2+ players",
-                bg = p.coral,
-                fg = p.onCoral,
-                blob = p.lemon,
-                icon = { SolidPlayTriangleIcon(tint = p.coral, modifier = Modifier.size(Spacing.xl)) }
-            ),
-            HubGameEntry(
                 id = "budget_draft",
+                category = "Classic Party Favorites",
                 title = "\$20 Draft",
                 pitch = "Secretly build the best 5-pick squad under a \$20 budget, then let the table crown a winner.",
-                pill = "2 players / teams",
+                previewTip = "3 themed boards, \$5/\$3/\$1 picks, strict budget solver.",
+                pill = "2 teams · ~5 min",
                 bg = p.mint,
                 fg = p.onMint,
                 blob = p.lemon,
@@ -526,9 +651,11 @@ fun PartyPackHubScreen(
             ),
             HubGameEntry(
                 id = "wink_murder",
+                category = "Classic Party Favorites",
                 title = "Wink Murder",
                 pitch = "Private role deal—put the phone away while murderers secretly wink across the room.",
-                pill = "4+ players",
+                previewTip = "Secret Murderer / Detective / Civilian pass-and-play card deal.",
+                pill = "4+ players · ~6 min",
                 bg = p.sky,
                 fg = p.onSky,
                 blob = p.pink,
@@ -536,58 +663,104 @@ fun PartyPackHubScreen(
             )
         )
 
-        entries.forEachIndexed { idx, item ->
-            androidx.compose.runtime.key(item.id) {
-                StaggeredEntry(index = idx, animationsOn = animationsOn) {
-                    ExpressiveHeroCard(
-                        cornerIndex = idx,
-                        containerColor = item.bg,
-                        blobColor = item.blob,
-                        animationsOn = animationsOn,
-                        onClick = { s.navigateTo(item.id) }
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(Spacing.gutter),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+        val categoryOrder = listOf(
+            "Quick & Funny",
+            "Bluff & Deduction",
+            "Movie & Performance",
+            "Creativity & Challenges",
+            "Classic Party Favorites"
+        )
+        var cardIdx = 0
+        categoryOrder.forEach { catName ->
+            val groupItems = entries.filter { it.category == catName }
+            SectionLabel(catName.uppercase())
+            groupItems.forEach { item ->
+                val globalIndex = cardIdx++
+                val isPreviewOpen = expandedPreviewId == item.id
+                androidx.compose.runtime.key(item.id) {
+                    StaggeredEntry(index = globalIndex, animationsOn = animationsOn) {
+                        ExpressiveHeroCard(
+                            cornerIndex = globalIndex,
+                            containerColor = item.bg,
+                            blobColor = item.blob,
+                            animationsOn = animationsOn,
+                            onClick = { s.navigateTo(item.id) }
                         ) {
-                            Box(
-                                contentAlignment = Alignment.Center,
+                            Column(
                                 modifier = Modifier
-                                    .size(SizeTokens.avatarDefault)
-                                    .clip(FakeFrameShapes.pill)
-                                    .background(Color(0xFF140D24).copy(alpha = 0.88f))
+                                    .fillMaxWidth()
+                                    .padding(Spacing.gutter),
+                                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                             ) {
-                                item.icon()
-                            }
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                                Surface(shape = FakeFrameShapes.pill, color = item.fg.copy(alpha = 0.14f)) {
-                                    Text(
-                                        text = item.pill,
-                                        color = item.fg,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        modifier = Modifier.padding(horizontal = Spacing.sm, vertical = 3.dp)
-                                    )
-                                }
-                                Text(item.title, style = MaterialTheme.typography.headlineSmall, color = item.fg)
-                                Text(item.pitch, style = MaterialTheme.typography.bodySmall, color = item.fg.copy(alpha = 0.88f))
-                            }
-                            Surface(
-                                shape = FakeFrameShapes.pill,
-                                color = item.fg.copy(alpha = 0.16f),
-                                modifier = Modifier
-                                    .size(SizeTokens.iconControl)
-                                    .clip(FakeFrameShapes.pill)
-                                    .clickable {
-                                        feedback?.trigger(HapticEvent.TAP)
-                                        onShowHelp(item.id)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+                                ) {
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .size(SizeTokens.avatarDefault)
+                                            .clip(FakeFrameShapes.pill)
+                                            .background(Color(0xFF140D24).copy(alpha = 0.88f))
+                                    ) {
+                                        item.icon()
                                     }
-                                    .semantics { contentDescription = "How to play ${item.title}" }
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    HelpQuestionIcon(tint = item.fg, modifier = Modifier.size(Spacing.gutter))
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                                        Surface(
+                                            shape = FakeFrameShapes.pill,
+                                            color = item.fg.copy(alpha = 0.14f),
+                                            modifier = Modifier
+                                                .clip(FakeFrameShapes.pill)
+                                                .clickable {
+                                                    feedback?.trigger(HapticEvent.TAP)
+                                                    expandedPreviewId = if (isPreviewOpen) null else item.id
+                                                }
+                                        ) {
+                                            Text(
+                                                text = "${item.pill} · Preview",
+                                                color = item.fg,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                modifier = Modifier.padding(horizontal = Spacing.sm, vertical = 3.dp)
+                                            )
+                                        }
+                                        Text(item.title, style = MaterialTheme.typography.headlineSmall, color = item.fg)
+                                        Text(item.pitch, style = MaterialTheme.typography.bodySmall, color = item.fg.copy(alpha = 0.88f))
+                                    }
+                                    Surface(
+                                        shape = FakeFrameShapes.pill,
+                                        color = item.fg.copy(alpha = 0.16f),
+                                        modifier = Modifier
+                                            .size(SizeTokens.iconControl)
+                                            .clip(FakeFrameShapes.pill)
+                                            .clickable {
+                                                feedback?.trigger(HapticEvent.TAP)
+                                                onShowHelp(item.id)
+                                            }
+                                            .semantics { contentDescription = "How to play ${item.title}" }
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            HelpQuestionIcon(tint = item.fg, modifier = Modifier.size(Spacing.gutter))
+                                        }
+                                    }
+                                }
+                                AnimatedVisibility(
+                                    visible = isPreviewOpen,
+                                    enter = if (animationsOn) (fadeIn(tween(180)) + expandVertically(tween(200))) else fadeIn(tween(0)),
+                                    exit = if (animationsOn) (fadeOut(tween(120)) + shrinkVertically(tween(160))) else fadeOut(tween(0))
+                                ) {
+                                    Surface(
+                                        shape = FakeFrameShapes.medium,
+                                        color = item.fg.copy(alpha = 0.12f),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text(
+                                            text = item.previewTip,
+                                            color = item.fg,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            modifier = Modifier.padding(Spacing.md)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -612,7 +785,7 @@ fun MovieCharadesScreen(
     val session = s.charadesSession
     val rng = remember { SecureRandom().asKotlinRandom() }
 
-    LaunchedEffect(session.languageFilter, session.decadeFilter, s.cached.size, s.bundledDbReady) {
+    LaunchedEffect(session.languageFilter, session.decadeFilter, session.difficultyFilter, s.cached.size, s.bundledDbReady) {
         s.refreshArcadeDeck(
             deckType = ForeheadDeckType.MOVIES,
             languageFilter = session.languageFilter,
@@ -675,7 +848,10 @@ fun MovieCharadesScreen(
                     subtitle = if (session.useTeams) "Alternating Team A & Team B" else "Rotate through saved players",
                     checked = session.useTeams,
                     animationsOn = animationsOn,
-                    onCheckedChange = { session.useTeams = it }
+                    onCheckedChange = {
+                        session.useTeams = it
+                        s.savePartyPref { putBoolean("charades_teams", it) }
+                    }
                 )
 
                 ExpressiveSwitchRow(
@@ -683,8 +859,28 @@ fun MovieCharadesScreen(
                     subtitle = "Round 1 Describe -> Round 2 Mime -> Round 3 One Word (same titles)",
                     checked = session.fishbowlMode,
                     animationsOn = animationsOn,
-                    onCheckedChange = { session.fishbowlMode = it }
+                    onCheckedChange = {
+                        session.fishbowlMode = it
+                        s.savePartyPref { putBoolean("charades_escalation", it) }
+                    }
                 )
+
+                SectionLabel("MOVIE DIFFICULTY")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    listOf("popular" to "Popular Hits", "all" to "Full Library").forEach { (id, lbl) ->
+                        ExpressiveChip(
+                            label = lbl,
+                            selected = session.difficultyFilter == id,
+                            selectedColor = p.coral,
+                            selectedContentColor = p.onCoral,
+                            animationsOn = animationsOn,
+                            onClick = {
+                                session.difficultyFilter = id
+                                s.savePartyPref { putString("charades_diff", id) }
+                            }
+                        )
+                    }
+                }
 
                 Surface(shape = FakeFrameShapes.card, color = p.surface) {
                     Row(
@@ -713,14 +909,21 @@ fun MovieCharadesScreen(
                 SectionLabel("ROUND TIMER")
                 ArcadeDurationChips(listOf(45, 60, 90), session.durationSeconds, animationsOn) {
                     session.durationSeconds = it
+                    s.savePartyPref { putInt("charades_dur", it) }
                 }
 
                 MovieFilterSelectors(
                     language = session.languageFilter,
                     decade = session.decadeFilter,
                     animationsOn = animationsOn,
-                    onLanguageSelected = { session.languageFilter = it },
-                    onDecadeSelected = { session.decadeFilter = it }
+                    onLanguageSelected = {
+                        session.languageFilter = it
+                        s.savePartyPref { putString("charades_lang", it) }
+                    },
+                    onDecadeSelected = {
+                        session.decadeFilter = it
+                        s.savePartyPref { putInt("charades_decade", it) }
+                    }
                 )
 
                 Text(
@@ -1345,18 +1548,57 @@ fun ForbiddenWordsScreen(
                     subtitle = if (session.useTeams) "Alternating Team A & Team B" else "Rotate through saved players",
                     checked = session.useTeams,
                     animationsOn = animationsOn,
-                    onCheckedChange = { session.useTeams = it }
+                    onCheckedChange = {
+                        session.useTeams = it
+                        s.savePartyPref { putBoolean("forbidden_teams", it) }
+                    }
                 )
+
+                SectionLabel("DECK THEME")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    listOf("all" to "All Cards", "cinema" to "Movies Deck", "general" to "Everyday Mix").forEach { (id, lbl) ->
+                        ExpressiveChip(
+                            label = lbl,
+                            selected = session.deckFilter == id,
+                            selectedColor = p.lemon,
+                            selectedContentColor = p.onLemon,
+                            animationsOn = animationsOn,
+                            onClick = {
+                                session.deckFilter = id
+                                s.savePartyPref { putString("forbidden_deck", id) }
+                            }
+                        )
+                    }
+                }
+
+                SectionLabel("DIFFICULTY")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    listOf("all" to "All", "easy" to "Easy", "medium" to "Medium", "hard" to "Hard").forEach { (id, lbl) ->
+                        ExpressiveChip(
+                            label = lbl,
+                            selected = session.difficultyFilter == id,
+                            selectedColor = p.mint,
+                            selectedContentColor = p.onMint,
+                            animationsOn = animationsOn,
+                            onClick = {
+                                session.difficultyFilter = id
+                                s.savePartyPref { putString("forbidden_diff", id) }
+                            }
+                        )
+                    }
+                }
 
                 SectionLabel("ROUND TIMER")
                 ArcadeDurationChips(listOf(45, 60, 90), session.durationSeconds, animationsOn) {
                     session.durationSeconds = it
+                    s.savePartyPref { putInt("forbidden_dur", it) }
                 }
 
+                val filteredDeck = s.forbiddenDeckFor(session.deckFilter, session.difficultyFilter)
                 Surface(shape = FakeFrameShapes.card, color = p.surface) {
                     Column(Modifier.fillMaxWidth().padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                         Text(
-                            "${s.forbiddenDeck.totalCount()} curated cards offline (general & verified cinema)",
+                            "${filteredDeck.totalCount()} curated cards offline (general & verified cinema)",
                             style = MaterialTheme.typography.titleSmall,
                             color = p.accentText
                         )
@@ -1372,9 +1614,9 @@ fun ForbiddenWordsScreen(
                     label = "Start Forbidden Words",
                     containerColor = p.lemon,
                     contentColor = p.onLemon,
-                    enabled = s.forbiddenDeck.totalCount() > 0 && s.hasValidPlayers(2),
+                    enabled = filteredDeck.totalCount() > 0 && s.hasValidPlayers(2),
                     animationsOn = animationsOn,
-                    onClick = { session.prepareTurn(s.forbiddenDeck, rng) }
+                    onClick = { session.prepareTurn(filteredDeck, rng) }
                 )
             }
 
@@ -1393,6 +1635,14 @@ fun ForbiddenWordsScreen(
 
             ForbiddenPhase.PLAYING -> {
                 val card = session.currentCard ?: return@PinnedScreenScaffold
+                val activeForbiddenDeck = s.forbiddenDeckFor(session.deckFilter, session.difficultyFilter)
+                val targetPulse = remember { Animatable(1f) }
+                LaunchedEffect(session.correctCards.size, session.violationCards.size) {
+                    if (animationsOn && (session.correctCards.isNotEmpty() || session.violationCards.isNotEmpty())) {
+                        targetPulse.snapTo(1.07f)
+                        targetPulse.animateTo(1f, tween(200))
+                    }
+                }
                 RoundTimerBar(timer = session.timer, animationsOn = animationsOn, feedback = feedback)
 
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
@@ -1409,43 +1659,66 @@ fun ForbiddenWordsScreen(
                     ActionFeedbackBanner(session.lastActionFeedback, animationsOn)
                 }
 
-                ExpressiveHeroCard(cornerIndex = 0, containerColor = p.surfaceHighest, blobColor = p.lemon) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(Spacing.xl),
-                        verticalArrangement = Arrangement.spacedBy(Spacing.md)
-                    ) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Surface(shape = FakeFrameShapes.pill, color = p.lemon) {
-                                Text(
-                                    card.category.uppercase(),
-                                    color = p.onLemon,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs)
-                                )
-                            }
-                            BanSlashIcon(tint = p.dangerText, modifier = Modifier.size(22.dp))
+                AnimatedContent(
+                    targetState = card,
+                    transitionSpec = {
+                        if (animationsOn) (fadeIn(tween(200)) + scaleIn(tween(200), 0.96f)) togetherWith fadeOut(tween(130))
+                        else fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                    },
+                    label = "forbiddenCardAnim"
+                ) { activeCard ->
+                    ExpressiveHeroCard(
+                        cornerIndex = 0,
+                        containerColor = p.surfaceHighest,
+                        blobColor = p.lemon,
+                        animationsOn = animationsOn,
+                        modifier = Modifier.graphicsLayer {
+                            scaleX = targetPulse.value
+                            scaleY = targetPulse.value
                         }
-
-                        Text(
-                            text = card.target,
-                            style = MaterialTheme.typography.displaySmall,
-                            color = p.text
-                        )
-
-                        SectionLabel("DO NOT SAY", color = p.dangerText)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                            card.forbidden.forEach { taboo ->
-                                Surface(
-                                    shape = FakeFrameShapes.pill,
-                                    color = p.surface,
-                                    border = BorderStroke(1.dp, p.dangerText.copy(alpha = 0.7f))
-                                ) {
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(Spacing.xl),
+                            verticalArrangement = Arrangement.spacedBy(Spacing.md)
+                        ) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Surface(shape = FakeFrameShapes.pill, color = p.lemon) {
                                     Text(
-                                        text = taboo,
-                                        color = p.text,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 2.dp)
+                                        activeCard.category.uppercase(),
+                                        color = p.onLemon,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs)
                                     )
+                                }
+                                BanSlashIcon(tint = p.dangerText, modifier = Modifier.size(22.dp))
+                            }
+
+                            Text(
+                                text = activeCard.target,
+                                style = MaterialTheme.typography.displaySmall,
+                                color = p.text
+                            )
+
+                            SectionLabel("DO NOT SAY", color = p.dangerText)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                                activeCard.forbidden.forEachIndexed { idx, taboo ->
+                                    StaggeredEntry(index = idx, animationsOn = animationsOn) {
+                                        Surface(
+                                            shape = FakeFrameShapes.pill,
+                                            color = p.surface,
+                                            border = BorderStroke(
+                                                width = if (session.lastActionFeedback == "violation") 2.dp else 1.dp,
+                                                color = if (session.lastActionFeedback == "violation") p.dangerText else p.dangerText.copy(alpha = 0.7f)
+                                            )
+                                        ) {
+                                            Text(
+                                                text = taboo,
+                                                color = p.text,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 2.dp)
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -1458,7 +1731,7 @@ fun ForbiddenWordsScreen(
                         animationsOn = animationsOn,
                         onClick = {
                             feedback?.trigger(HapticEvent.TAP)
-                            session.markSkip(s.forbiddenDeck, rng)
+                            session.markSkip(activeForbiddenDeck, rng)
                         },
                         modifier = Modifier.weight(1f)
                     )
@@ -1469,7 +1742,7 @@ fun ForbiddenWordsScreen(
                         animationsOn = animationsOn,
                         onClick = {
                             feedback?.trigger(HapticEvent.SUCCESS)
-                            session.markCorrect(s.forbiddenDeck, rng)
+                            session.markCorrect(activeForbiddenDeck, rng)
                         },
                         modifier = Modifier.weight(1.3f)
                     )
@@ -1482,7 +1755,7 @@ fun ForbiddenWordsScreen(
                     animationsOn = animationsOn,
                     onClick = {
                         feedback?.trigger(HapticEvent.ERROR)
-                        session.markViolation(s.forbiddenDeck, rng)
+                        session.markViolation(activeForbiddenDeck, rng)
                     },
                     modifier = Modifier.fillMaxWidth()
                 )

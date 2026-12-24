@@ -24,7 +24,8 @@ data class ForbiddenCard(
     val id: String,
     val target: String,
     val forbidden: List<String>,
-    val category: String
+    val category: String,
+    val difficulty: String = "medium"
 )
 
 @Immutable
@@ -160,6 +161,7 @@ class CharadesSession {
     var durationSeconds by mutableIntStateOf(60)
     var languageFilter by mutableStateOf("all")
     var decadeFilter by mutableIntStateOf(0)
+    var difficultyFilter by mutableStateOf("popular") // "popular" | "all"
     var activeTurnIndex by mutableIntStateOf(0)
 
     val timer = PartyRoundTimer(60)
@@ -371,6 +373,8 @@ class ForbiddenSession {
     var phase by mutableStateOf(ForbiddenPhase.SETUP)
     var useTeams by mutableStateOf(true)
     var durationSeconds by mutableIntStateOf(60)
+    var deckFilter by mutableStateOf("all") // "all" | "cinema" | "general"
+    var difficultyFilter by mutableStateOf("all") // "all" | "easy" | "medium" | "hard"
     var activeTurnIndex by mutableIntStateOf(0)
 
     val timer = PartyRoundTimer(60)
@@ -670,47 +674,59 @@ fun parseCompatibleCustomLikelyPrompts(
 
 val forbiddenWordsStarterDeck: List<ForbiddenCard> = listOf(
     // Curated Cinema Cards (deliberately authored forbidden words; never generated from incomplete plot guesses)
-    ForbiddenCard("fw1", "Inception", listOf("Dream", "Leonardo", "Spinning Top", "Subconscious", "Sleep"), "Cinema"),
-    ForbiddenCard("fw2", "Jurassic Park", listOf("Dinosaur", "T-Rex", "Island", "Fossil", "Spielberg"), "Cinema"),
-    ForbiddenCard("fw3", "Drishyam", listOf("Mohanlal", "Alibi", "Police", "Georgekutty", "Family"), "Cinema"),
-    ForbiddenCard("fw4", "Titanic", listOf("Ship", "Iceberg", "Ocean", "Jack", "Rose"), "Cinema"),
-    ForbiddenCard("fw5", "Spider-Man", listOf("Web", "Peter Parker", "Bite", "Wall", "Hero"), "Cinema"),
-    ForbiddenCard("fw6", "Popcorn", listOf("Cinema", "Corn", "Butter", "Snack", "Bucket"), "Cinema"),
+    ForbiddenCard("fw1", "Inception", listOf("Dream", "Leonardo", "Spinning Top", "Subconscious", "Sleep"), "Cinema", "medium"),
+    ForbiddenCard("fw2", "Jurassic Park", listOf("Dinosaur", "T-Rex", "Island", "Fossil", "Spielberg"), "Cinema", "easy"),
+    ForbiddenCard("fw3", "Drishyam", listOf("Mohanlal", "Alibi", "Police", "Georgekutty", "Family"), "Cinema", "easy"),
+    ForbiddenCard("fw4", "Titanic", listOf("Ship", "Iceberg", "Ocean", "Jack", "Rose"), "Cinema", "easy"),
+    ForbiddenCard("fw5", "Spider-Man", listOf("Web", "Peter Parker", "Bite", "Wall", "Hero"), "Cinema", "easy"),
+    ForbiddenCard("fw6", "Popcorn", listOf("Cinema", "Corn", "Butter", "Snack", "Bucket"), "Cinema", "easy"),
+    ForbiddenCard("fw37", "Interstellar", listOf("Space", "Black Hole", "Nolan", "Astronaut", "Time"), "Cinema", "medium"),
+    ForbiddenCard("fw38", "Avatar", listOf("Blue", "Pandora", "Cameron", "Alien", "Forest"), "Cinema", "easy"),
+    ForbiddenCard("fw39", "The Matrix", listOf("Neo", "Red Pill", "Simulation", "Keanu", "Code"), "Cinema", "medium"),
+    ForbiddenCard("fw40", "3 Idiots", listOf("College", "Rancho", "Engineering", "Aamir", "All Is Well"), "Cinema", "easy"),
+    ForbiddenCard("fw41", "Harry Potter", listOf("Wizard", "Hogwarts", "Wand", "Scar", "Magic"), "Cinema", "easy"),
+    ForbiddenCard("fw42", "Avengers", listOf("Marvel", "Thanos", "Iron Man", "Snap", "Team"), "Cinema", "easy"),
+    ForbiddenCard("fw43", "Manjummel Boys", listOf("Guna", "Cave", "Friends", "Rescue", "Kodaikanal"), "Cinema", "medium"),
+    ForbiddenCard("fw44", "Aavesham", listOf("Ranga", "Fahadh", "Hostel", "Reels", "Illuminati"), "Cinema", "medium"),
+    ForbiddenCard("fw45", "Premam", listOf("George", "Malar", "School", "Red Velvet", "Love"), "Cinema", "medium"),
+    ForbiddenCard("fw46", "Star Wars", listOf("Jedi", "Lightsaber", "Force", "Vader", "Galaxy"), "Cinema", "easy"),
+    ForbiddenCard("fw47", "Christopher Nolan", listOf("Director", "Inception", "Oppenheimer", "Time", "IMAX"), "Cinema", "hard"),
+    ForbiddenCard("fw48", "Plot Twist", listOf("Ending", "Surprise", "Shock", "Spoiler", "Story"), "Cinema", "hard"),
     // Everyday & Lifestyle
-    ForbiddenCard("fw7", "Smartphone", listOf("Phone", "Call", "Screen", "App", "Battery"), "Everyday"),
-    ForbiddenCard("fw8", "Umbrella", listOf("Rain", "Wet", "Open", "Weather", "Handle"), "Everyday"),
-    ForbiddenCard("fw9", "Sunglasses", listOf("Sun", "Eyes", "Dark", "Shades", "Summer"), "Everyday"),
-    ForbiddenCard("fw10", "Backpack", listOf("Bag", "School", "Shoulders", "Straps", "Zip"), "Everyday"),
-    ForbiddenCard("fw11", "Alarm Clock", listOf("Wake", "Morning", "Ring", "Bed", "Snooze"), "Everyday"),
-    ForbiddenCard("fw12", "Traffic Jam", listOf("Cars", "Road", "Stuck", "Horn", "Honk"), "Everyday"),
-    ForbiddenCard("fw13", "Headphones", listOf("Music", "Ears", "Listen", "Sound", "Wireless"), "Everyday"),
-    ForbiddenCard("fw14", "Selfie", listOf("Camera", "Photo", "Phone", "Face", "Pose"), "Everyday"),
+    ForbiddenCard("fw7", "Smartphone", listOf("Phone", "Call", "Screen", "App", "Battery"), "Everyday", "easy"),
+    ForbiddenCard("fw8", "Umbrella", listOf("Rain", "Wet", "Open", "Weather", "Handle"), "Everyday", "easy"),
+    ForbiddenCard("fw9", "Sunglasses", listOf("Sun", "Eyes", "Dark", "Shades", "Summer"), "Everyday", "easy"),
+    ForbiddenCard("fw10", "Backpack", listOf("Bag", "School", "Shoulders", "Straps", "Zip"), "Everyday", "medium"),
+    ForbiddenCard("fw11", "Alarm Clock", listOf("Wake", "Morning", "Ring", "Bed", "Snooze"), "Everyday", "medium"),
+    ForbiddenCard("fw12", "Traffic Jam", listOf("Cars", "Road", "Stuck", "Horn", "Honk"), "Everyday", "medium"),
+    ForbiddenCard("fw13", "Headphones", listOf("Music", "Ears", "Listen", "Sound", "Wireless"), "Everyday", "easy"),
+    ForbiddenCard("fw14", "Selfie", listOf("Camera", "Photo", "Phone", "Face", "Pose"), "Everyday", "medium"),
     // Food & Drink
-    ForbiddenCard("fw15", "Pizza", listOf("Cheese", "Slice", "Italian", "Oven", "Delivery"), "Food"),
-    ForbiddenCard("fw16", "Biryani", listOf("Rice", "Spices", "Chicken", "Pot", "Dum"), "Food"),
-    ForbiddenCard("fw17", "Ice Cream", listOf("Cold", "Cone", "Scoop", "Melt", "Sweet"), "Food"),
-    ForbiddenCard("fw18", "Coffee", listOf("Drink", "Morning", "Caffeine", "Cup", "Beans"), "Food"),
-    ForbiddenCard("fw19", "Banana", listOf("Yellow", "Peel", "Fruit", "Monkey", "Smoothie"), "Food"),
-    ForbiddenCard("fw20", "Birthday Cake", listOf("Candles", "Blow", "Party", "Frosting", "Year"), "Food"),
+    ForbiddenCard("fw15", "Pizza", listOf("Cheese", "Slice", "Italian", "Oven", "Delivery"), "Food", "easy"),
+    ForbiddenCard("fw16", "Biryani", listOf("Rice", "Spices", "Chicken", "Pot", "Dum"), "Food", "medium"),
+    ForbiddenCard("fw17", "Ice Cream", listOf("Cold", "Cone", "Scoop", "Melt", "Sweet"), "Food", "easy"),
+    ForbiddenCard("fw18", "Coffee", listOf("Drink", "Morning", "Caffeine", "Cup", "Beans"), "Food", "easy"),
+    ForbiddenCard("fw19", "Banana", listOf("Yellow", "Peel", "Fruit", "Monkey", "Smoothie"), "Food", "easy"),
+    ForbiddenCard("fw20", "Birthday Cake", listOf("Candles", "Blow", "Party", "Frosting", "Year"), "Food", "medium"),
     // Places & Events
-    ForbiddenCard("fw21", "Airport", listOf("Plane", "Flight", "Luggage", "Passport", "Runway"), "Places"),
-    ForbiddenCard("fw22", "Library", listOf("Books", "Quiet", "Read", "Borrow", "Whisper"), "Places"),
-    ForbiddenCard("fw23", "Beach", listOf("Sand", "Ocean", "Waves", "Sun", "Towel"), "Places"),
-    ForbiddenCard("fw24", "Wedding", listOf("Bride", "Groom", "Marriage", "Ring", "Ceremony"), "Places"),
-    ForbiddenCard("fw25", "Hospital", listOf("Doctor", "Nurse", "Sick", "Medicine", "Patient"), "Places"),
-    ForbiddenCard("fw26", "Roller Coaster", listOf("Theme Park", "Track", "Fast", "Scream", "Drop"), "Places"),
+    ForbiddenCard("fw21", "Airport", listOf("Plane", "Flight", "Luggage", "Passport", "Runway"), "Places", "medium"),
+    ForbiddenCard("fw22", "Library", listOf("Books", "Quiet", "Read", "Borrow", "Whisper"), "Places", "medium"),
+    ForbiddenCard("fw23", "Beach", listOf("Sand", "Ocean", "Waves", "Sun", "Towel"), "Places", "easy"),
+    ForbiddenCard("fw24", "Wedding", listOf("Bride", "Groom", "Marriage", "Ring", "Ceremony"), "Places", "medium"),
+    ForbiddenCard("fw25", "Hospital", listOf("Doctor", "Nurse", "Sick", "Medicine", "Patient"), "Places", "medium"),
+    ForbiddenCard("fw26", "Roller Coaster", listOf("Theme Park", "Track", "Fast", "Scream", "Drop"), "Places", "hard"),
     // Animals & Nature
-    ForbiddenCard("fw27", "Elephant", listOf("Trunk", "Big", "Gray", "Tusks", "Ears"), "Animals"),
-    ForbiddenCard("fw28", "Penguin", listOf("Ice", "Bird", "Waddle", "Black", "Tuxedo"), "Animals"),
-    ForbiddenCard("fw29", "Chameleon", listOf("Color", "Lizard", "Blend", "Camouflage", "Tongue"), "Animals"),
-    ForbiddenCard("fw30", "Volcano", listOf("Lava", "Mountain", "Erupt", "Ash", "Hot"), "Nature"),
-    ForbiddenCard("fw31", "Rainbow", listOf("Colors", "Rain", "Sky", "Seven", "Arch"), "Nature"),
-    ForbiddenCard("fw32", "Monsoon", listOf("Rain", "Season", "Cloud", "Umbrella", "Flood"), "Nature"),
+    ForbiddenCard("fw27", "Elephant", listOf("Trunk", "Big", "Gray", "Tusks", "Ears"), "Animals", "easy"),
+    ForbiddenCard("fw28", "Penguin", listOf("Ice", "Bird", "Waddle", "Black", "Tuxedo"), "Animals", "medium"),
+    ForbiddenCard("fw29", "Chameleon", listOf("Color", "Lizard", "Blend", "Camouflage", "Tongue"), "Animals", "hard"),
+    ForbiddenCard("fw30", "Volcano", listOf("Lava", "Mountain", "Erupt", "Ash", "Hot"), "Nature", "medium"),
+    ForbiddenCard("fw31", "Rainbow", listOf("Colors", "Rain", "Sky", "Seven", "Arch"), "Nature", "easy"),
+    ForbiddenCard("fw32", "Monsoon", listOf("Rain", "Season", "Cloud", "Umbrella", "Flood"), "Nature", "hard"),
     // Actions & Fun
-    ForbiddenCard("fw33", "Moonwalk", listOf("Dance", "Michael Jackson", "Backward", "Slide", "Space"), "Fun"),
-    ForbiddenCard("fw34", "Karaoke", listOf("Sing", "Microphone", "Lyrics", "Song", "Screen"), "Fun"),
-    ForbiddenCard("fw35", "Password", listOf("Secret", "Login", "Account", "Type", "Forgot"), "Tech"),
-    ForbiddenCard("fw36", "Screenshot", listOf("Phone", "Save", "Picture", "Button", "Share"), "Tech")
+    ForbiddenCard("fw33", "Moonwalk", listOf("Dance", "Michael Jackson", "Backward", "Slide", "Space"), "Fun", "hard"),
+    ForbiddenCard("fw34", "Karaoke", listOf("Sing", "Microphone", "Lyrics", "Song", "Screen"), "Fun", "hard"),
+    ForbiddenCard("fw35", "Password", listOf("Secret", "Login", "Account", "Type", "Forgot"), "Tech", "medium"),
+    ForbiddenCard("fw36", "Screenshot", listOf("Phone", "Save", "Picture", "Button", "Share"), "Tech", "hard")
 )
 
 val mostLikelyToStarterDeck: List<String> = listOf(

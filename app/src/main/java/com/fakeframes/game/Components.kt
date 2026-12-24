@@ -632,6 +632,79 @@ fun MaskEyeIcon(tint: Color, modifier: Modifier = Modifier) {
     }
 }
 
+@Composable
+fun SameWaveIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width; val h = size.height
+        val sw = w * 0.095f
+        val left = Path().apply {
+            moveTo(w * 0.18f, h * 0.64f)
+            lineTo(w * 0.18f, h * 0.36f)
+            moveTo(w * 0.36f, h * 0.78f)
+            lineTo(w * 0.36f, h * 0.22f)
+            moveTo(w * 0.64f, h * 0.78f)
+            lineTo(w * 0.64f, h * 0.22f)
+            moveTo(w * 0.82f, h * 0.64f)
+            lineTo(w * 0.82f, h * 0.36f)
+        }
+        drawPath(left, tint, style = Stroke(width = sw, cap = StrokeCap.Round))
+        drawCircle(tint, radius = w * 0.075f, center = Offset(w * 0.50f, h * 0.50f))
+    }
+}
+
+@Composable
+fun ScaleBalanceIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width; val h = size.height
+        val sw = w * 0.095f
+        drawLine(tint, Offset(w * 0.16f, h * 0.62f), Offset(w * 0.84f, h * 0.62f), strokeWidth = sw, cap = StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.50f, h * 0.62f), Offset(w * 0.50f, h * 0.82f), strokeWidth = sw, cap = StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.32f, h * 0.82f), Offset(w * 0.68f, h * 0.82f), strokeWidth = sw, cap = StrokeCap.Round)
+        val ptr = Path().apply {
+            moveTo(w * 0.68f, h * 0.24f)
+            lineTo(w * 0.56f, h * 0.44f)
+            lineTo(w * 0.80f, h * 0.44f)
+            close()
+        }
+        drawPath(ptr, tint)
+        drawCircle(tint, radius = w * 0.08f, center = Offset(w * 0.68f, h * 0.62f))
+    }
+}
+
+@Composable
+fun TwoTruthsIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width; val h = size.height
+        val sw = w * 0.095f
+        listOf(0.28f, 0.50f, 0.72f).forEachIndexed { idx, yFrac ->
+            drawLine(tint, Offset(w * 0.36f, h * yFrac), Offset(w * 0.84f, h * yFrac), strokeWidth = sw, cap = StrokeCap.Round)
+            if (idx == 2) {
+                drawCircle(tint, radius = w * 0.075f, center = Offset(w * 0.20f, h * yFrac), style = Stroke(width = sw * 0.8f))
+            } else {
+                drawCircle(tint, radius = w * 0.075f, center = Offset(w * 0.20f, h * yFrac))
+            }
+        }
+    }
+}
+
+@Composable
+fun PlaylistIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width; val h = size.height
+        val sw = w * 0.095f
+        drawLine(tint, Offset(w * 0.18f, h * 0.28f), Offset(w * 0.82f, h * 0.28f), strokeWidth = sw, cap = StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.18f, h * 0.50f), Offset(w * 0.62f, h * 0.50f), strokeWidth = sw, cap = StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.18f, h * 0.72f), Offset(w * 0.52f, h * 0.72f), strokeWidth = sw, cap = StrokeCap.Round)
+        val play = Path().apply {
+            moveTo(w * 0.66f, h * 0.52f)
+            lineTo(w * 0.88f, h * 0.66f)
+            lineTo(w * 0.66f, h * 0.80f)
+            close()
+        }
+        drawPath(play, tint)
+    }
+}
+
 // ---------------------------- AGSL Shaders & Motion Effects ----------------------------
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)

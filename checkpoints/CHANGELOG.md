@@ -81,3 +81,13 @@
   - `ExtraGamesScreens.kt`
   - `GameState.kt`
   - `MainActivity.kt`
+- **2026-12-24T17:54:33Z** [CP33]: Completed Party Games expansion (CP28-CP33), Movie popularity ranking, and Game Night Playlist
+  - `app/src/main/java/com/fakeframes/game/Movies.kt`
+  - `app/src/main/java/com/fakeframes/game/GameState.kt`
+  - `app/src/main/java/com/fakeframes/game/Components.kt`
+  - `app/src/main/java/com/fakeframes/game/Screens.kt`
+  - `app/src/main/java/com/fakeframes/game/MainActivity.kt`
+  - `app/src/main/java/com/fakeframes/game/PartyPackEngine.kt`
+  - `app/src/main/java/com/fakeframes/game/PartyPackScreens.kt`
+  - `app/src/main/java/com/fakeframes/game/ExtraGamesEngine.kt`
+  - `app/src/main/java/com/fakeframes/game/ExtraGamesScreens.kt`

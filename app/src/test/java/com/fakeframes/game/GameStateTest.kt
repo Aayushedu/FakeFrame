@@ -238,4 +238,33 @@ class GameStateTest {
             }
         }
     }
+
+    @Test
+    fun popularityTier_focusesOnHighVoteHitsAndBalancesAllLanguages() {
+        val poolSize = 400
+        val topWindow = maxOf(28, (poolSize * 22) / 100) // 88
+        val rng = kotlin.random.Random(42)
+        repeat(60) {
+            val idx = pickPopularRankedIndex(poolSize, "popular", rng)
+            assertTrue("Expected index in popular window (<$topWindow), got $idx", idx in 0 until topWindow)
+        }
+        val synthetic = (1..200).map { i ->
+            Movie(
+                id = i,
+                title = "Film $i",
+                year = "2020",
+                language = if (i % 2 == 0) "en" else "hi",
+                clues = listOf("Actor: Star $i"),
+                genres = listOf("Drama"),
+                directors = listOf("Dir $i"),
+                votes = (201 - i) * 1000
+            )
+        }
+        val pickedLangs = (1..30).map {
+            val m = pickPopularInMemoryMovie(synthetic, "all", "popular", kotlin.random.Random(it))
+            assertTrue("Expected high-vote hit in top-28 bucket (>= 144_000), got ${m.votes}", m.votes >= 144_000)
+            m.language
+        }.toSet()
+        assertEquals(setOf("en", "hi"), pickedLangs)
+    }
 }

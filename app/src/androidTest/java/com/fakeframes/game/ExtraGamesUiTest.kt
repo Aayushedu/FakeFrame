@@ -27,7 +27,7 @@ class ExtraGamesUiTest {
     val cleanStateRule = object : TestWatcher() {
         override fun starting(description: Description) {
             val ctx = ApplicationProvider.getApplicationContext<Context>()
-            listOf("players", "filters", "theme", "movies", "party_prompts", "party_pack_custom", "ff_update_prefs")
+            listOf("players", "filters", "theme", "movies", "party_prompts", "party_pack_custom", "ff_update_prefs", "movie_filters", "party_game_prefs")
                 .forEach { ctx.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().commit() }
         }
     }
@@ -36,20 +36,24 @@ class ExtraGamesUiTest {
     val rule = createAndroidComposeRule<MainActivity>()
 
     @Test
-    fun partyPackHub_listsAll13Games_andCharadesEscalationAndForeheadTiltWork() {
+    fun partyPackHub_listsAll16Games_andCharadesEscalationAndForeheadTiltWork() {
         rule.onNodeWithText("Party Pack").performScrollTo().performClick()
         listOf(
+            "Game Night Playlist",
+            "Don't Say the Same",
+            "Hot Bomb",
+            "Wrong Answers Only",
+            "Question Impostor",
+            "Stopwatch Impostor",
+            "Two Truths and a Lie",
             "Movie Charades",
-            "Forehead Guess",
             "Forbidden Words",
+            "Prove It!",
+            "Secret Scale",
+            "Forehead Guess",
             "Most Likely To",
             "Categories Countdown",
-            "Stopwatch Impostor",
-            "Hot Bomb",
-            "Prompt Impostor",
             "Fact or Fiction",
-            "Wrong Answers Only",
-            "Prove It!",
             "\$20 Draft",
             "Wink Murder"
         ).forEach { title ->
@@ -97,7 +101,7 @@ class ExtraGamesUiTest {
             rule.mainClock.advanceTimeBy(400)
             rule.onNodeWithText("Stop & lock time").performScrollTo().performClick()
         }
-        rule.onNodeWithText("RECORDED TIMES").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("RECORDED TIMES TIMELINE").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Vote out the impostor").performScrollTo().performClick()
         listOf("Player 2", "Player 1", "Player 1", "Player 1").forEach { target ->
             rule.onNodeWithText("Show suspect choices").performScrollTo().performClick()
@@ -125,9 +129,12 @@ class ExtraGamesUiTest {
         rule.onNodeWithText("Player 1 wins this draft (+1 pt)!").performScrollTo().assertIsDisplayed()
         rule.onNodeWithContentDescription("Go Home").performScrollTo().performClick()
 
-        // 3. Wrong Answers Only runs all 3 eliminations to Champion summary
+        // 3. Wrong Answers Only runs lives stepper + rapid eliminations to Champion summary
         rule.onNodeWithText("Party Pack").performScrollTo().performClick()
         rule.onNodeWithText("Wrong Answers Only").performScrollTo().performClick()
+        repeat(2) {
+            rule.onAllNodesWithText("−")[0].performScrollTo().performClick()
+        }
         rule.onNodeWithText("Start rapid round").performScrollTo().performClick()
         rule.onNodeWithText("Good wrong -> Next").performScrollTo().performClick()
         repeat(3) {
@@ -142,6 +149,17 @@ class ExtraGamesUiTest {
         rule.onNodeWithText("Split-Screen Duel (2 Players)").performScrollTo().performClick()
         rule.onNodeWithText("Start 2P Bomb Duel").performScrollTo().performClick()
         rule.onNodeWithText("PASS", substring = true).performScrollTo().assertIsEnabled()
+        rule.onNodeWithContentDescription("Go Home").performScrollTo().performClick()
+        rule.onNodeWithText("Leave round").performClick()
+
+        // Already back in Party Pack Hub -> test Don't Say the Same flow cleanly
+        rule.onNodeWithText("Don't Say the Same").performScrollTo().performClick()
+        rule.onNodeWithText("Start Don't Say the Same").performScrollTo().performClick()
+        rule.onNodeWithText("Skip countdown -> Mark matches").performScrollTo().performClick()
+        rule.onNodeWithText("Player 1").performScrollTo().performClick()
+        rule.onNodeWithText("Player 2").performScrollTo().performClick()
+        rule.onNodeWithText("Deduct 1 life from 2 player(s)").performScrollTo().performClick()
+        rule.onNodeWithText("Undo last mark").performScrollTo().performClick()
         rule.onNodeWithContentDescription("Go Home").performScrollTo().performClick()
         rule.onNodeWithText("Leave round").performClick()
 
@@ -189,15 +207,56 @@ class ExtraGamesUiTest {
         rule.onNodeWithContentDescription("Back to squad").performScrollTo().performClick()
         rule.onNodeWithContentDescription("Back to Home").performScrollTo().performClick()
 
-        // Test Prompt Impostor pass-and-answer + reveal discussion
+        // Test Question Impostor pass-and-answer + reveal discussion (questions hidden until voting!)
         rule.onNodeWithText("Party Pack").performScrollTo().performClick()
-        rule.onNodeWithText("Prompt Impostor").performScrollTo().performClick()
-        rule.onNodeWithText("Start Prompt Impostor").performScrollTo().performClick()
+        rule.onNodeWithText("Question Impostor").performScrollTo().performClick()
+        rule.onNodeWithText("Start Question Impostor").performScrollTo().performClick()
         repeat(4) { i ->
             rule.onNodeWithText("View my prompt").performScrollTo().performClick()
             rule.onNode(hasSetTextAction()).performScrollTo().performTextInput("${i + 3}")
-            rule.onNodeWithText(if (i < 3) "Lock answer & pass" else "Submit & reveal answers").performScrollTo().performClick()
+            rule.onNodeWithText(if (i < 3) "Lock answer & pass" else "Hide & show room").performScrollTo().performClick()
         }
-        rule.onNodeWithText("CREW PROMPT").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("GROUP ANSWERS · QUESTIONS HIDDEN").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithContentDescription("Go Home").performScrollTo().performClick()
+        rule.onNodeWithText("Leave round").performClick()
+
+        // Test Two Truths and a Lie private input + non-storyteller voting
+        rule.onNodeWithText("Two Truths and a Lie").performScrollTo().performClick()
+        rule.onNodeWithText("Start Two Truths & a Lie").performScrollTo().performClick()
+        rule.onNodeWithText("Write my 3 statements").performScrollTo().performClick()
+        val inputs = rule.onAllNodes(hasSetTextAction())
+        inputs[0].performScrollTo().performTextInput("Born in Kerala")
+        inputs[1].performScrollTo().performTextInput("Play guitar")
+        inputs[2].performScrollTo().performTextInput("Walked on Mars")
+        rule.onNodeWithText("Lock & hide lie before reveal").performScrollTo().performClick()
+        rule.onNodeWithText("Show to group").performScrollTo().performClick()
+        rule.onNodeWithText("Vote for the lie (3 voters)").performScrollTo().performClick()
+        repeat(3) {
+            rule.onNodeWithText("Reveal my vote sheet").performScrollTo().performClick()
+            rule.onNodeWithText("#3: Walked on Mars").performScrollTo().performClick()
+            rule.onNodeWithText("Lock guess & pass").performScrollTo().performClick()
+        }
+        rule.onNodeWithText("THE LIE WAS STATEMENT #3").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithContentDescription("Go Home").performScrollTo().performClick()
+
+        // Test Secret Scale target privacy + stepper + distance reveal
+        rule.onNodeWithText("Party Pack").performScrollTo().performClick()
+        rule.onNodeWithText("Secret Scale").performScrollTo().performClick()
+        rule.onNodeWithText("Start Secret Scale").performScrollTo().performClick()
+        rule.onNodeWithText("Reveal my target point").performScrollTo().performClick()
+        rule.onNodeWithText("Hide target & let group guess").performScrollTo().performClick()
+        rule.onNodeWithText("+5").performScrollTo().performClick()
+        rule.onNodeWithText("Guess: 55 / 100").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Lock guess (55) & reveal").performScrollTo().performClick()
+        rule.onNodeWithText("Target:", substring = true).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithContentDescription("Go Home").performScrollTo().performClick()
+
+        // Test Game Night Playlist setup -> running -> skip -> end
+        rule.onNodeWithText("Party Pack").performScrollTo().performClick()
+        rule.onNodeWithText("Game Night Playlist").performScrollTo().performClick()
+        rule.onNodeWithText("Start Game Night", substring = true).performScrollTo().performClick()
+        rule.onNodeWithText("Skip game").performScrollTo().performClick()
+        rule.onNodeWithText("End Game Night early").performScrollTo().performClick()
+        rule.onNodeWithText("GAME NIGHT COMPLETE").performScrollTo().assertIsDisplayed()
     }
 }

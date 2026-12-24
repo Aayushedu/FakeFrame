@@ -331,7 +331,8 @@ fun Game(
             "library" -> s.libraryReturnScreen
             "charades", "forehead", "forbidden", "likely", "categories",
             "stopwatch", "hot_bomb", "prompt_impostor", "fact_fiction",
-            "wrong_answers", "prove_it", "budget_draft", "wink_murder" -> "party_hub"
+            "wrong_answers", "prove_it", "budget_draft", "wink_murder",
+            "dont_say_same", "two_truths", "secret_scale", "game_night" -> "party_hub"
             "party" -> "setup"
             "result" -> "setup"
             else -> "setup"
@@ -475,6 +476,12 @@ fun Game(
                                         onRequestLeave = { navigate("party_hub") },
                                         onShowHelp = { helpMode = "prompt_impostor" }
                                     )
+                                    "two_truths" -> TwoTruthsScreen(
+                                        s = s,
+                                        animationsOn = animationsOn,
+                                        onRequestLeave = { navigate("party_hub") },
+                                        onShowHelp = { helpMode = "two_truths" }
+                                    )
                                     "fact_fiction" -> FactFictionScreen(
                                         s = s,
                                         animationsOn = animationsOn,
@@ -487,11 +494,29 @@ fun Game(
                                         onRequestLeave = { navigate("party_hub") },
                                         onShowHelp = { helpMode = "wrong_answers" }
                                     )
+                                    "dont_say_same" -> DontSaySameScreen(
+                                        s = s,
+                                        animationsOn = animationsOn,
+                                        onRequestLeave = { navigate("party_hub") },
+                                        onShowHelp = { helpMode = "dont_say_same" }
+                                    )
                                     "prove_it" -> ProveItScreen(
                                         s = s,
                                         animationsOn = animationsOn,
                                         onRequestLeave = { navigate("party_hub") },
                                         onShowHelp = { helpMode = "prove_it" }
+                                    )
+                                    "secret_scale" -> SecretScaleScreen(
+                                        s = s,
+                                        animationsOn = animationsOn,
+                                        onRequestLeave = { navigate("party_hub") },
+                                        onShowHelp = { helpMode = "secret_scale" }
+                                    )
+                                    "game_night" -> GameNightScreen(
+                                        s = s,
+                                        animationsOn = animationsOn,
+                                        onRequestLeave = { navigate("party_hub") },
+                                        onShowHelp = { helpMode = "game_night" }
                                     )
                                     "budget_draft" -> BudgetDraftScreen(
                                         s = s,
@@ -648,17 +673,25 @@ fun Game(
             "categories" -> "How to play · Categories Countdown" to
                 "Pick a category and start the shared per-turn countdown. Each player names something fitting the category before time expires. The host taps Valid answer / Next player or Out when someone repeats, blanks, or times out."
             "stopwatch" -> "How to play · Stopwatch Impostor" to
-                "3–20 players: crew see the exact stopwatch target time, while impostors see '??.??'. Everyone starts and stops a blind timer (digits hide after 1s), then votes on who guessed off target."
+                "3–20 players: crew see the crew target time; impostors see a plausible decoy target (or blind '??.??'). Everyone runs a monotonic blind stopwatch (pausing background invalidates the run), discusses the results timeline, and votes (+1 crew / +2 undetected impostor)."
             "hot_bomb" -> "How to play · Hot Bomb & Duel" to
-                "Name something matching the category and pass the phone before the secret 8–24s fuse blows! Enable 2P Split Duel to place the phone flat between 2 players and toss the bomb back and forth."
-            "prompt_impostor" -> "How to play · Question & Number Impostor" to
-                "Each player secretly answers a question or number estimate. Impostors receive a slightly different prompt on a similar scale. All answers show together for discussion before voting."
+                "Name something matching the category and pass the phone before the secret monotonic fuse blows! Supports 3-lives elimination, customizable range (default 10–30s), host Undo pass/restore life, or 2P Split Duel."
+            "prompt_impostor" -> "How to play · Question Impostor" to
+                "Each player secretly answers a question or number estimate. Impostors receive a related twist prompt! Answers show without revealing the questions until everyone votes (+1 crew / +2 impostor)."
+            "two_truths" -> "How to play · Two Truths and a Lie" to
+                "One storyteller secretly enters two truths and one lie, then hides their lie choice before showing the room. Non-storytellers vote secretly on the lie (+1 correct guess; storyteller +1 if under half spot it)."
             "fact_fiction" -> "How to play · Fact or Fiction" to
                 "Crew members read an astonishing real trivia fact; the impostor only sees the topic name and must bluff a believable fact aloud before the secret vote."
             "wrong_answers" -> "How to play · Wrong Answers Only" to
-                "Rapid-fire 5s pressure round: shout an intentionally wrong answer before time expires. Say the true answer or freeze and you're eliminated!"
+                "Shout an intentionally WRONG answer before the 4s timer expires! Defaults to 3 lives with Skip, Undo, difficulty decks, or Casual mode."
+            "dont_say_same" -> "How to play · Don't Say the Same" to
+                "2–20 players: think silently during the 5s timer, shout ONE answer on 3-2-1, and anyone who matches answers loses a life! Includes Undo and Casual scoring."
             "prove_it" -> "How to play · Prove It!" to
-                "Draw a topic and bid how many items you can shout out loud. Tap Prove it and race the 30s clock while friends tap +1 for each valid answer!"
+                "Draw a topic, escalate live bids ('Raise Bid'), then challenge with Prove It! Beat the 30s clock (+1 pt) or lose a point to the challenger!"
+            "secret_scale" -> "How to play · Secret Scale" to
+                "One clue giver peaks at a 0–100 target between two extremes and gives one fitting clue. Friends slide the marker or use +/- steppers to score up to 4 pts!"
+            "game_night" -> "How to play · Game Night Playlist" to
+                "Queue multiple party games in custom order, reuse your active squad and session leaderboard, skip or jump to recommended next picks offline!"
             "budget_draft" -> "How to play · \$20 Draft" to
                 "Two players or teams build the ultimate 5-part lineup under a strict \$20 budget (\$5 / \$3 / \$1 tiers), compare squads side-by-side, and let the room crown a winner."
             "wink_murder" -> "How to play · Wink Murder" to

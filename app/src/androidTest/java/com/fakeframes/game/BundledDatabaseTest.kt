@@ -119,7 +119,7 @@ class BundledDatabaseTest {
     fun libraryScreen_displaysBundledOfflineDatabaseAndMalayalamRoundPlaysOffline() {
         composeRule.onNodeWithContentDescription("Settings").performClick()
         composeRule.waitUntil(8_000) {
-            composeRule.onAllNodesWithText("(681 total)", substring = true).fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("(720 total)", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("Open Movie library").performScrollTo().performClick()
         composeRule.onNodeWithText("669 offline Malayalam DB", substring = true).performScrollTo().assertIsDisplayed()
@@ -135,7 +135,7 @@ class BundledDatabaseTest {
         composeRule.onNodeWithText("Set the stage").performScrollTo().assertIsDisplayed()
 
         // Filter specifically to Malayalam 2020s (impostor gets genre + main actor only; crew gets director too)
-        composeRule.onNodeWithText("All languages (681)").performScrollTo().performClick()
+        composeRule.onNodeWithText("All languages (720)").performScrollTo().performClick()
         composeRule.onNodeWithText("Malayalam (671)").performScrollTo().performClick()
         composeRule.onNodeWithText("2020s").performScrollTo().performClick()
         composeRule.waitUntil(8_000) {

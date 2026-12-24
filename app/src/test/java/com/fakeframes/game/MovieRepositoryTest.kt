@@ -229,4 +229,51 @@ class MovieRepositoryTest {
         assertEquals(1, repo.bundledTotalCount(emptyList()))
         assertEquals("The Goat Life", repo.previewBundled("ml", 0, true, 1, emptyList()).single().title)
     }
+
+    @Test
+    fun syncWikidata_requestsSitelinksDescSortAndParsesPopularityVotes() = runTest {
+        var searchUrlSeen = ""
+        val transport = WikidataTransport { url ->
+            when {
+                url.contains("list=search") -> {
+                    searchUrlSeen = url
+                    JSONObject("""{"query":{"search":[{"title":"Q25188"}]}}""")
+                }
+                url.contains("ids=Q25188") -> JSONObject(
+                    """
+                    {
+                      "entities": {
+                        "Q25188": {
+                          "labels": {"en": {"value": "Inception"}},
+                          "sitelinks": {"enwiki":{},"frwiki":{},"dewiki":{},"mlwiki":{}},
+                          "claims": {
+                            "P577": [{"mainsnak":{"datavalue":{"value":{"time":"+2010-07-16T00:00:00Z"}}}}],
+                            "P364": [{"mainsnak":{"datavalue":{"value":{"id":"Q1860"}}}}],
+                            "P136": [{"mainsnak":{"datavalue":{"value":{"id":"Q200"}}}}],
+                            "P161": [{"mainsnak":{"datavalue":{"value":{"id":"Q201"}}}}]
+                          }
+                        }
+                      }
+                    }
+                    """.trimIndent()
+                )
+                else -> JSONObject(
+                    """
+                    {
+                      "entities": {
+                        "Q200": {"labels": {"en": {"value": "Science fiction"}}},
+                        "Q201": {"labels": {"en": {"value": "Leonardo DiCaprio"}}}
+                      }
+                    }
+                    """.trimIndent()
+                )
+            }
+        }
+        val cacheFile = tempFolder.newFile("wikidata-pop.json")
+        cacheFile.delete()
+        val repo = MovieRepository(FileCacheStore(cacheFile), transport)
+        val synced = repo.syncWikidata("en", 1, emptyList())
+        assertTrue(searchUrlSeen.contains("srsort=sitelinks_desc"))
+        assertEquals(2000, synced.single().votes)
+    }
 }

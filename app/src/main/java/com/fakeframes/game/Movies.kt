@@ -856,7 +856,7 @@ class MovieRepository(
         val offset = ((page - 1).coerceIn(0, 499)) * 10
         val searchUrl = "$apiBase?action=query&list=search&srsearch=" +
             URLEncoder.encode(srSearch, "UTF-8") +
-            "&srlimit=10&sroffset=$offset&format=json"
+            "&srlimit=10&sroffset=$offset&srsort=sitelinks_desc&format=json"
         val searchJson = transport.getJson(searchUrl)
         val hits = searchJson.optJSONObject("query")?.optJSONArray("search") ?: JSONArray()
         val qids = (0 until hits.length()).mapNotNull { idx ->
@@ -877,7 +877,8 @@ class MovieRepository(
                     language = old.language.ifBlank { movie.language },
                     clues = (old.clues + movie.clues).distinct(),
                     genres = (old.genres + movie.genres).distinct(),
-                    directors = (old.directors + movie.directors).distinct()
+                    directors = (old.directors + movie.directors).distinct(),
+                    votes = maxOf(movie.votes, old.votes)
                 )
             }
         }
@@ -904,7 +905,8 @@ class MovieRepository(
                     language = old.language.ifBlank { fresh.language },
                     clues = (old.clues + fresh.clues).distinct(),
                     genres = (old.genres + fresh.genres).distinct(),
-                    directors = (old.directors + fresh.directors).distinct()
+                    directors = (old.directors + fresh.directors).distinct(),
+                    votes = maxOf(fresh.votes, old.votes)
                 )
                 if (combined != old) updatedCount++
                 combined
@@ -919,7 +921,7 @@ class MovieRepository(
     private fun fetchMoviesByQids(qids: List<String>): List<Movie> {
         val filmsUrl = "$apiBase?action=wbgetentities&ids=" +
             URLEncoder.encode(qids.joinToString("|"), "UTF-8") +
-            "&props=labels|claims&languages=en|en-us|en-gb|mul&languagefallback=1&format=json"
+            "&props=labels|claims|sitelinks&languages=en|en-us|en-gb|mul&languagefallback=1&format=json"
         val entities = transport.getJson(filmsUrl).optJSONObject("entities") ?: JSONObject()
 
         data class RawFilm(
@@ -931,7 +933,8 @@ class MovieRepository(
             val themeQids: List<String>,
             val characterQids: List<String>,
             val actorQids: List<String>,
-            val directorQids: List<String>
+            val directorQids: List<String>,
+            val sitelinkCount: Int
         )
 
         val rawList = mutableListOf<RawFilm>()
@@ -952,13 +955,14 @@ class MovieRepository(
             val charQids = extractClaimQids(claims.optJSONArray("P674"), limit = 6)
             val actorQids = extractClaimQids(claims.optJSONArray("P161"), limit = 5)
             val directorQids = extractClaimQids(claims.optJSONArray("P57"), limit = 3)
+            val sitelinks = entity.optJSONObject("sitelinks")?.length() ?: 0
 
             labelQids.addAll(genreQids)
             labelQids.addAll(themeQids)
             labelQids.addAll(charQids)
             labelQids.addAll(actorQids)
             labelQids.addAll(directorQids)
-            rawList += RawFilm(numericId, title, year, langCode, genreQids, themeQids, charQids, actorQids, directorQids)
+            rawList += RawFilm(numericId, title, year, langCode, genreQids, themeQids, charQids, actorQids, directorQids, sitelinks)
         }
 
         val resolvedLabels = resolveLabels(labelQids.toList())
@@ -999,7 +1003,8 @@ class MovieRepository(
                 clues = taggedClues,
                 genres = genres,
                 wikidataQid = "Q${rf.id}",
-                directors = directors
+                directors = directors,
+                votes = if (rf.sitelinkCount > 0) rf.sitelinkCount * 500 else 0
             )
         }
     }
@@ -1056,7 +1061,7 @@ class MovieRepository(
     }
 }
 
-// Offline curated starter library (preserves original 7 IDs -1..-7 plus curated classic decade coverage).
+// Offline curated starter library (preserves original IDs -1..-12 plus popular global crowd-pleasers across en/hi/ko/ja without colliding with bundled ml rows).
 val demoMovies = listOf(
     Movie(
         id = -1,
@@ -1065,7 +1070,8 @@ val demoMovies = listOf(
         language = "en",
         clues = listOf("Theme: Family", "Theme: Survival", "Theme: Spaceflight", "Character: Cooper", "Actor: Matthew McConaughey", "Actor: Anne Hathaway"),
         genres = listOf("Sci-Fi", "Drama"),
-        directors = listOf("Christopher Nolan")
+        directors = listOf("Christopher Nolan"),
+        votes = 2_200_000
     ),
     Movie(
         id = -2,
@@ -1074,7 +1080,8 @@ val demoMovies = listOf(
         language = "en",
         clues = listOf("Theme: Dreams", "Theme: Reality", "Theme: Subconscious", "Character: Cobb", "Actor: Leonardo DiCaprio", "Actor: Joseph Gordon-Levitt"),
         genres = listOf("Sci-Fi", "Thriller"),
-        directors = listOf("Christopher Nolan")
+        directors = listOf("Christopher Nolan"),
+        votes = 2_600_000
     ),
     Movie(
         id = -3,
@@ -1083,7 +1090,8 @@ val demoMovies = listOf(
         language = "en",
         clues = listOf("Theme: Justice", "Theme: Chaos", "Theme: Vigilantism", "Character: Bruce Wayne", "Actor: Christian Bale", "Actor: Heath Ledger"),
         genres = listOf("Action", "Crime"),
-        directors = listOf("Christopher Nolan")
+        directors = listOf("Christopher Nolan"),
+        votes = 2_900_000
     ),
     Movie(
         id = -4,
@@ -1092,7 +1100,8 @@ val demoMovies = listOf(
         language = "ml",
         clues = listOf("Theme: Family", "Theme: Secrets", "Theme: Alibi", "Character: Georgekutty", "Actor: Mohanlal", "Actor: Meena"),
         genres = listOf("Crime", "Thriller"),
-        directors = listOf("Jeethu Joseph")
+        directors = listOf("Jeethu Joseph"),
+        votes = 2_100_000
     ),
     Movie(
         id = -5,
@@ -1101,7 +1110,8 @@ val demoMovies = listOf(
         language = "ml",
         clues = listOf("Theme: Friendship", "Theme: Survival", "Theme: Rescue", "Actor: Soubin Shahir", "Actor: Sreenath Bhasi"),
         genres = listOf("Adventure", "Drama"),
-        directors = listOf("Chidambaram")
+        directors = listOf("Chidambaram"),
+        votes = 1_900_000
     ),
     Movie(
         id = -6,
@@ -1110,7 +1120,8 @@ val demoMovies = listOf(
         language = "en",
         clues = listOf("Theme: Genetic engineering", "Theme: Survival", "Theme: Dinosaurs", "Character: Alan Grant", "Actor: Sam Neill", "Actor: Jeff Goldblum"),
         genres = listOf("Sci-Fi", "Adventure"),
-        directors = listOf("Steven Spielberg")
+        directors = listOf("Steven Spielberg"),
+        votes = 1_800_000
     ),
     Movie(
         id = -7,
@@ -1119,7 +1130,8 @@ val demoMovies = listOf(
         language = "hi",
         clues = listOf("Theme: Friendship", "Theme: Education", "Theme: Pressure", "Character: Rancho", "Actor: Aamir Khan", "Actor: R. Madhavan"),
         genres = listOf("Comedy", "Drama"),
-        directors = listOf("Rajkumar Hirani")
+        directors = listOf("Rajkumar Hirani"),
+        votes = 2_100_000
     ),
     Movie(
         id = -8,
@@ -1128,7 +1140,8 @@ val demoMovies = listOf(
         language = "en",
         clues = listOf("Theme: Media manipulation", "Theme: Artificial town", "Theme: Surveillance", "Character: Meryl Burbank", "Actor: Jim Carrey", "Actor: Laura Linney"),
         genres = listOf("Drama", "Satire"),
-        directors = listOf("Peter Weir")
+        directors = listOf("Peter Weir"),
+        votes = 1_650_000
     ),
     Movie(
         id = -9,
@@ -1137,7 +1150,8 @@ val demoMovies = listOf(
         language = "en",
         clues = listOf("Theme: Time paradox", "Theme: Small town diner", "Theme: Lightning clocktower", "Character: Marty McFly", "Actor: Michael J. Fox", "Actor: Christopher Lloyd"),
         genres = listOf("Adventure", "Comedy"),
-        directors = listOf("Robert Zemeckis")
+        directors = listOf("Robert Zemeckis"),
+        votes = 1_550_000
     ),
     Movie(
         id = -10,
@@ -1146,7 +1160,8 @@ val demoMovies = listOf(
         language = "en",
         clues = listOf("Theme: Reasonable doubt", "Theme: Jury deliberation", "Theme: Heatwave courtroom", "Character: Juror 8", "Actor: Henry Fonda", "Actor: Lee J. Cobb"),
         genres = listOf("Drama"),
-        directors = listOf("Sidney Lumet")
+        directors = listOf("Sidney Lumet"),
+        votes = 1_200_000
     ),
     Movie(
         id = -11,
@@ -1155,7 +1170,8 @@ val demoMovies = listOf(
         language = "ko",
         clues = listOf("Theme: Wealth inequality", "Theme: Basement secret", "Theme: Tutoring", "Character: Kim Ki-woo", "Actor: Song Kang-ho", "Actor: Cho Yeo-jeong"),
         genres = listOf("Thriller", "Drama"),
-        directors = listOf("Bong Joon Ho")
+        directors = listOf("Bong Joon Ho"),
+        votes = 2_000_000
     ),
     Movie(
         id = -12,
@@ -1164,6 +1180,46 @@ val demoMovies = listOf(
         language = "ja",
         clues = listOf("Theme: Spirit bathhouse", "Theme: Forgotten names", "Theme: Coming of age", "Character: Chihiro", "Character: Haku", "Actor: Rumi Hiiragi"),
         genres = listOf("Animation", "Fantasy"),
-        directors = listOf("Hayao Miyazaki")
-    )
+        directors = listOf("Hayao Miyazaki"),
+        votes = 1_700_000
+    ),
+    Movie(-13, "Titanic", "1997", "en", listOf("Actor: Leonardo DiCaprio", "Actor: Kate Winslet", "Theme: Ocean liner"), listOf("Romance", "Drama"), directors = listOf("James Cameron"), votes = 2_300_000),
+    Movie(-14, "The Matrix", "1999", "en", listOf("Actor: Keanu Reeves", "Actor: Laurence Fishburne", "Theme: Simulated reality"), listOf("Sci-Fi", "Action"), directors = listOf("Lana Wachowski", "Lilly Wachowski"), votes = 2_100_000),
+    Movie(-15, "Avengers: Endgame", "2019", "en", listOf("Actor: Robert Downey Jr.", "Actor: Chris Evans", "Theme: Time heist"), listOf("Action", "Sci-Fi"), directors = listOf("Anthony Russo", "Joe Russo"), votes = 2_400_000),
+    Movie(-16, "Avatar", "2009", "en", listOf("Actor: Sam Worthington", "Actor: Zoe Saldana", "Theme: Alien moon"), listOf("Sci-Fi", "Adventure"), directors = listOf("James Cameron"), votes = 2_000_000),
+    Movie(-17, "The Shawshank Redemption", "1994", "en", listOf("Actor: Tim Robbins", "Actor: Morgan Freeman", "Theme: Hope inside prison"), listOf("Drama"), directors = listOf("Frank Darabont"), votes = 2_950_000),
+    Movie(-18, "The Godfather", "1972", "en", listOf("Actor: Marlon Brando", "Actor: Al Pacino", "Theme: Family dynasty"), listOf("Crime", "Drama"), directors = listOf("Francis Ford Coppola"), votes = 2_100_000),
+    Movie(-19, "Forrest Gump", "1994", "en", listOf("Actor: Tom Hanks", "Actor: Robin Wright", "Theme: Park bench storytelling"), listOf("Drama", "Comedy"), directors = listOf("Robert Zemeckis"), votes = 2_300_000),
+    Movie(-20, "Pulp Fiction", "1994", "en", listOf("Actor: John Travolta", "Actor: Samuel L. Jackson", "Theme: Intersecting stories"), listOf("Crime", "Drama"), directors = listOf("Quentin Tarantino"), votes = 2_250_000),
+    Movie(-21, "Toy Story", "1995", "en", listOf("Actor: Tom Hanks", "Actor: Tim Allen", "Theme: Living childhood keepsakes"), listOf("Animation", "Comedy"), directors = listOf("John Lasseter"), votes = 1_500_000),
+    Movie(-22, "The Lion King", "1994", "en", listOf("Actor: Matthew Broderick", "Actor: James Earl Jones", "Theme: Circle of life"), listOf("Animation", "Adventure"), directors = listOf("Roger Allers", "Rob Minkoff"), votes = 1_450_000),
+    Movie(-23, "Finding Nemo", "2003", "en", listOf("Actor: Albert Brooks", "Actor: Ellen DeGeneres", "Theme: Ocean rescue journey"), listOf("Animation", "Adventure"), directors = listOf("Andrew Stanton"), votes = 1_400_000),
+    Movie(-24, "Gladiator", "2000", "en", listOf("Actor: Russell Crowe", "Actor: Joaquin Phoenix", "Theme: Roman arena"), listOf("Action", "Drama"), directors = listOf("Ridley Scott"), votes = 1_700_000),
+    Movie(-25, "Spider-Man: Into the Spider-Verse", "2018", "en", listOf("Actor: Shameik Moore", "Actor: Hailee Steinfeld", "Theme: Multiverse portals"), listOf("Animation", "Action"), directors = listOf("Bob Persichetti"), votes = 1_650_000),
+    Movie(-26, "Harry Potter and the Philosopher's Stone", "2001", "en", listOf("Actor: Daniel Radcliffe", "Actor: Emma Watson", "Theme: Magic boarding school"), listOf("Fantasy", "Adventure"), directors = listOf("Chris Columbus"), votes = 1_850_000),
+    Movie(-27, "The Lord of the Rings: The Fellowship of the Ring", "2001", "en", listOf("Actor: Elijah Wood", "Actor: Ian McKellen", "Theme: Volcano quest"), listOf("Fantasy", "Adventure"), directors = listOf("Peter Jackson"), votes = 2_050_000),
+    Movie(-28, "Home Alone", "1990", "en", listOf("Actor: Macaulay Culkin", "Actor: Joe Pesci", "Theme: Holiday burglar traps"), listOf("Comedy", "Family"), directors = listOf("Chris Columbus"), votes = 1_350_000),
+    Movie(-29, "Oppenheimer", "2023", "en", listOf("Actor: Cillian Murphy", "Actor: Emily Blunt", "Theme: Los Alamos desert project"), listOf("Biography", "Drama"), directors = listOf("Christopher Nolan"), votes = 1_800_000),
+    Movie(-30, "Barbie", "2023", "en", listOf("Actor: Margot Robbie", "Actor: Ryan Gosling", "Theme: Plastic utopia"), listOf("Comedy", "Fantasy"), directors = listOf("Greta Gerwig"), votes = 1_650_000),
+    Movie(-31, "Dune", "2021", "en", listOf("Actor: Timothee Chalamet", "Actor: Zendaya", "Theme: Desert spice harvest"), listOf("Sci-Fi", "Adventure"), directors = listOf("Denis Villeneuve"), votes = 1_600_000),
+    Movie(-32, "Top Gun: Maverick", "2022", "en", listOf("Actor: Tom Cruise", "Actor: Miles Teller", "Theme: Fighter jet training"), listOf("Action", "Drama"), directors = listOf("Joseph Kosinski"), votes = 1_450_000),
+    Movie(-33, "Shutter Island", "2010", "en", listOf("Actor: Leonardo DiCaprio", "Actor: Mark Ruffalo", "Theme: Remote storm investigation"), listOf("Mystery", "Thriller"), directors = listOf("Martin Scorsese"), votes = 1_550_000),
+    Movie(-34, "Get Out", "2017", "en", listOf("Actor: Daniel Kaluuya", "Actor: Allison Williams", "Theme: Weekend family estate"), listOf("Horror", "Thriller"), directors = listOf("Jordan Peele"), votes = 1_450_000),
+    Movie(-35, "Knives Out", "2019", "en", listOf("Actor: Daniel Craig", "Actor: Ana de Armas", "Theme: Mansion inheritance mystery"), listOf("Mystery", "Comedy"), directors = listOf("Rian Johnson"), votes = 1_400_000),
+    Movie(-36, "Everything Everywhere All at Once", "2022", "en", listOf("Actor: Michelle Yeoh", "Actor: Ke Huy Quan", "Theme: Laundromat tax audit"), listOf("Sci-Fi", "Action"), directors = listOf("Daniel Kwan", "Daniel Scheinert"), votes = 1_500_000),
+    Movie(-37, "Whiplash", "2014", "en", listOf("Actor: Miles Teller", "Actor: J.K. Simmons", "Theme: Jazz conservatory drumming"), listOf("Drama", "Music"), directors = listOf("Damien Chazelle"), votes = 1_350_000),
+    Movie(-38, "La La Land", "2016", "en", listOf("Actor: Emma Stone", "Actor: Ryan Gosling", "Theme: Hollywood audition dreams"), listOf("Romance", "Musical"), directors = listOf("Damien Chazelle"), votes = 1_300_000),
+    Movie(-39, "Coco", "2017", "en", listOf("Actor: Anthony Gonzalez", "Actor: Gael Garcia Bernal", "Theme: Ancestor guitar legacy"), listOf("Animation", "Family"), directors = listOf("Lee Unkrich"), votes = 1_350_000),
+    Movie(-40, "Frozen", "2013", "en", listOf("Actor: Kristen Bell", "Actor: Idina Menzel", "Theme: Eternal royal winter"), listOf("Animation", "Family"), directors = listOf("Chris Buck", "Jennifer Lee"), votes = 1_400_000),
+    Movie(-41, "Jaws", "1975", "en", listOf("Actor: Roy Scheider", "Actor: Richard Dreyfuss", "Theme: Summer beach closure"), listOf("Thriller", "Adventure"), directors = listOf("Steven Spielberg"), votes = 1_250_000),
+    Movie(-42, "Star Wars", "1977", "en", listOf("Actor: Mark Hamill", "Actor: Harrison Ford", "Theme: Galactic rebellion"), listOf("Sci-Fi", "Adventure"), directors = listOf("George Lucas"), votes = 1_900_000),
+    Movie(-43, "The Prestige", "2006", "en", listOf("Actor: Hugh Jackman", "Actor: Christian Bale", "Theme: Rival stage illusionists"), listOf("Mystery", "Drama"), directors = listOf("Christopher Nolan"), votes = 1_550_000),
+    Movie(-44, "Mad Max: Fury Road", "2015", "en", listOf("Actor: Tom Hardy", "Actor: Charlize Theron", "Theme: Desert tanker convoy"), listOf("Action", "Sci-Fi"), directors = listOf("George Miller"), votes = 1_400_000),
+    Movie(-45, "Dangal", "2016", "hi", listOf("Actor: Aamir Khan", "Actor: Fatima Sana Shaikh", "Theme: Amateur wrestling coaching"), listOf("Biography", "Drama"), directors = listOf("Nitesh Tiwari"), votes = 1_500_000),
+    Movie(-46, "PK", "2014", "hi", listOf("Actor: Aamir Khan", "Actor: Anushka Sharma", "Theme: Stranded outsider"), listOf("Comedy", "Sci-Fi"), directors = listOf("Rajkumar Hirani"), votes = 1_350_000),
+    Movie(-47, "Lagaan", "2001", "hi", listOf("Actor: Aamir Khan", "Actor: Gracy Singh", "Theme: Village cricket wager"), listOf("Drama", "Sport"), directors = listOf("Ashutosh Gowariker"), votes = 1_250_000),
+    Movie(-48, "Zindagi Na Milegi Dobara", "2011", "hi", listOf("Actor: Hrithik Roshan", "Actor: Farhan Akhtar", "Theme: Spain bachelor roadtrip"), listOf("Comedy", "Drama"), directors = listOf("Zoya Akhtar"), votes = 1_200_000),
+    Movie(-49, "Andhadhun", "2018", "hi", listOf("Actor: Ayushmann Khurrana", "Actor: Tabu", "Theme: Blind pianist witness"), listOf("Crime", "Thriller"), directors = listOf("Sriram Raghavan"), votes = 1_200_000),
+    Movie(-50, "Train to Busan", "2016", "ko", listOf("Actor: Gong Yoo", "Actor: Ma Dong-seok", "Theme: High-speed rail outbreak"), listOf("Horror", "Action"), directors = listOf("Yeon Sang-ho"), votes = 1_400_000),
+    Movie(-51, "Your Name", "2016", "ja", listOf("Actor: Ryunosuke Kamiki", "Actor: Mone Kamishiraishi", "Theme: Comet body-swap"), listOf("Animation", "Romance"), directors = listOf("Makoto Shinkai"), votes = 1_350_000)
 )

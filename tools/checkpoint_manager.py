@@ -38,6 +38,12 @@ CP_ORDER = [
     ("CP25", "Hide starter rule text, add SoundPool wheel/card SFX, 3D card-flip, and wheel flapper physics"),
     ("CP26", "UI bug fix, design consistency, WCAG contrast, responsive layout, and GPU micro-animations"),
     ("CP27", "Clean-room Party Pack expansion, AGSL shaders, haptics, and choosers"),
+    ("CP28", "Stage 1: Popularity movie pool upgrade, curated classics, persisted game preferences, and backup checkpoints"),
+    ("CP29", "Stage 2: Quick & Funny (Don't Say the Same, Hot Bomb 3-lives/monotonic, Wrong Answers Only 3-lives/4s)"),
+    ("CP30", "Stage 3: Movie & Performance (Movie Charades difficulty/prefs, Forbidden Words movie deck/difficulty/animations)"),
+    ("CP31", "Stage 4: Bluff & Deduction (Two Truths & a Lie, Question Impostor, Stopwatch Impostor timeline/decoy/monotonic)"),
+    ("CP32", "Stage 5: Creativity & Challenges (Secret Scale 0-100 spectrum & Prove It! live bidding loop)"),
+    ("CP33", "Stage 6: Categorized Party Pack hub (16 games), Game Night playlist, full tests, APKs & ZIP"),
 ]
 
 

@@ -196,4 +196,211 @@ class ExtraGamesEngineTest {
         wm.awardWinningSide(civiliansWon = true, playerCount = 4) { winners = it }
         assertEquals(3, winners.size)
     }
+
+    @Test
+    fun dontSaySame_deductsMultipleLivesSupportsUndoAndDetectsSimultaneousTie() {
+        val session = DontSaySameSession().apply {
+            livesPerPlayer = 2
+            casualMode = false
+        }
+        val deck = NonRepeatingDeck(dontSaySameStarterDeck) { it.id }
+        assertTrue(session.startMatch(3, deck, Random(21)))
+        assertEquals(DontSaySamePhase.COUNTDOWN, session.phase)
+        session.skipToMark()
+        assertEquals(DontSaySamePhase.MARK, session.phase)
+
+        // Two players match -> lose 1 life each
+        session.toggleMatchPlayer(0)
+        session.toggleMatchPlayer(1)
+        session.applyMatchesAndAdvance(3, deck, Random(21))
+        assertEquals(1, session.lives[0])
+        assertEquals(1, session.lives[1])
+        assertEquals(2, session.lives[2])
+
+        // Undo restores back to 2 lives cleanly
+        assertTrue(session.undoLastMark())
+        assertEquals(2, session.lives[0])
+        assertEquals(2, session.lives[1])
+
+        // Deplete all lives simultaneously -> explicit tie
+        session.lives = mapOf(0 to 1, 1 to 1, 2 to 1)
+        session.selectedMatchers = setOf(0, 1, 2)
+        val winners = mutableSetOf<Int>()
+        session.applyMatchesAndAdvance(3, deck, Random(21)) { winners.addAll(it) }
+        assertEquals(DontSaySamePhase.RESULT, session.phase)
+        assertTrue(session.simultaneousTie)
+        assertTrue(winners.isEmpty())
+    }
+
+    @Test
+    fun hotBomb_eliminationAndUndoPass_and_wrongAnswersLivesSkipUndoWork() {
+        val hb = HotBombSession().apply {
+            duelMode = false
+            eliminationMode = true
+            livesPerPlayer = 2
+        }
+        val hbDeck = NonRepeatingDeck(hotBombStarterDeck) { it.id }
+        assertTrue(hb.startRound(hbDeck, 3, Random(5)))
+        hb.holderIndex = 0
+        hb.passBomb(3)
+        assertEquals(1, hb.holderIndex)
+        assertTrue(hb.undoLastPass())
+        assertEquals(0, hb.holderIndex)
+        assertTrue(hb.advanceTimeMs(hb.remainingFuseMs + 100L))
+        // Detonation cannot happen twice
+        assertFalse(hb.advanceTimeMs(500L))
+        assertEquals(1, hb.lives[0])
+        hb.adjustLife(0, +1, 3)
+        assertEquals(2, hb.lives[0])
+
+        val wa = WrongAnswersSession().apply {
+            livesPerPlayer = 3
+            turnSeconds = 4
+        }
+        val waDeck = NonRepeatingDeck(wrongAnswersStarterDeck) { it }
+        assertTrue(wa.startRound(2, waDeck, Random(6)))
+        val firstPrompt = wa.currentPrompt
+        wa.skipPrompt(waDeck, Random(6))
+        assertEquals(0, wa.currentPlayerIndex)
+        assertFalse(firstPrompt == wa.currentPrompt)
+        wa.recordTurnMissOrOut(waDeck, Random(6))
+        assertEquals(2, wa.lives[0])
+        assertEquals(1, wa.currentPlayerIndex)
+        assertTrue(wa.undoLastTurn())
+        assertEquals(3, wa.lives[0])
+        assertEquals(0, wa.currentPlayerIndex)
+    }
+
+    @Test
+    fun twoTruths_enforcesNonStorytellerVotingAndHalfThresholdBonus() {
+        val tt = TwoTruthsSession().apply {
+            casualMode = false
+            totalRounds = 2
+        }
+        tt.startMatch(playerCount = 4, startIndex = 0)
+        assertEquals(TwoTruthsPhase.STORYTELLER_INPUT, tt.phase)
+        assertEquals(listOf(1, 2, 3), tt.voteOrder)
+
+        tt.inputRevealed = true
+        assertTrue(tt.lockStatements("I lived in Goa", "I broke an arm", "I speak French", 2))
+        assertEquals(TwoTruthsPhase.DISCUSSION, tt.phase)
+        tt.beginVoting(4)
+        assertEquals(TwoTruthsPhase.VOTE, tt.phase)
+
+        // Only 1 out of 3 (< half) finds the lie at index 2 -> storyteller also gets +1!
+        val awards = mutableListOf<Int>()
+        tt.voterRevealed = true; tt.castLieVote(2) { awards.addAll(it) }
+        tt.voterRevealed = true; tt.castLieVote(0) { awards.addAll(it) }
+        tt.voterRevealed = true; tt.castLieVote(1) { awards.addAll(it) }
+
+        assertEquals(TwoTruthsPhase.RESULT, tt.phase)
+        assertEquals(setOf(1), tt.correctVoterIndices)
+        assertTrue(tt.storytellerEarnedPoint)
+        assertEquals(setOf(0, 1), awards.toSet())
+
+        // Statements are wiped when advancing
+        tt.advanceNextRound(4)
+        assertEquals(TwoTruthsPhase.STORYTELLER_INPUT, tt.phase)
+        assertTrue(tt.statements.all { it.isEmpty() })
+    }
+
+    @Test
+    fun stopwatch_decoyTargetAndBackgroundInvalidationAndAsymmetricPoints() {
+        val sw = StopwatchImpostorSession().apply {
+            useDecoyTarget = true
+            impostorCount = 1
+        }
+        sw.startRound(4, Random(15))
+        assertFalse(sw.impostorTargetMillis == sw.targetMillis)
+        sw.cardRevealed = true
+        sw.startPlayerStopwatch()
+        sw.invalidateAttemptOnBackground()
+        assertFalse(sw.stopwatchRunning)
+        assertTrue(sw.attemptInvalidated)
+
+        val pi = PromptImpostorSession()
+        val piDeck = NonRepeatingDeck(promptImpostorStarterDeck) { it.id }
+        assertTrue(pi.startRound(piDeck, 4, Random(16)))
+        val imp = pi.impostors.single()
+        repeat(4) {
+            pi.cardRevealed = true
+            pi.submitAnswer("Ans $it", 4)
+        }
+        pi.beginVoting()
+        // Crew misses impostor -> impostor wins with +2 points!
+        for (v in 0 until 4) {
+            val suspect = if (v == imp) (imp + 1) % 4 else (imp + 2) % 4
+            if (suspect != v) pi.castVote(suspect, 4) else pi.castVote((v + 1) % 4, 4)
+        }
+        assertEquals(PromptImpostorPhase.RESULT, pi.phase)
+        assertFalse(pi.outcome!!.crewWin)
+        assertEquals(2, pi.outcome!!.pointsAwarded)
+    }
+
+    @Test
+    fun secretScale_bandsAndPrivacyFlow_and_proveItBiddingEscalationWork() {
+        assertEquals(4, scoreForScaleDistance(50, 55))
+        assertEquals(3, scoreForScaleDistance(50, 35))
+        assertEquals(2, scoreForScaleDistance(50, 75))
+        assertEquals(1, scoreForScaleDistance(50, 85))
+        assertEquals(0, scoreForScaleDistance(50, 86))
+
+        val ss = SecretScaleSession().apply { totalRounds = 2 }
+        val ssDeck = NonRepeatingDeck(secretScaleStarterDeck) { it.id }
+        assertTrue(ss.startMatch(ssDeck, 3, Random(4)))
+        assertFalse(ss.targetVisibleToGiver)
+        ss.revealToClueGiver()
+        assertTrue(ss.targetVisibleToGiver)
+        ss.lockClueAndStartGuessing()
+        assertFalse(ss.targetVisibleToGiver)
+        ss.setGuess(ss.secretTarget)
+        var awardedPts = 0
+        ss.submitGuess { _, pts -> awardedPts = pts }
+        assertEquals(4, awardedPts)
+        assertEquals(4, ss.teamScore)
+
+        val prove = ProveItSession()
+        val pDeck = NonRepeatingDeck(proveItStarterDeck) { it }
+        assertTrue(prove.drawTopic(pDeck, Random(8)))
+        val startBidder = prove.challengerIndex
+        val startBid = prove.targetBid
+        assertTrue(prove.raiseBid(playerCount = 3))
+        assertEquals(startBid + 1, prove.targetBid)
+        assertEquals((startBidder + 1) % 3, prove.challengerIndex)
+        assertEquals(startBidder, prove.defenderIndex)
+        prove.startProving(3)
+        prove.incrementNamed()
+        prove.decrementNamed()
+        assertEquals(0, prove.namedCount)
+        var challengerPoint = -1
+        prove.failChallenge { challengerPoint = it }
+        assertEquals(startBidder, challengerPoint)
+    }
+
+    @Test
+    fun gameNight_queuesReordersFiltersByPlayerCountAndRecommendsNextGames() {
+        val gn = GameNightSession()
+        assertEquals(4, gn.selectedIds.size)
+        // Reorder checks
+        val second = gn.selectedIds[1]
+        gn.moveUp(1)
+        assertEquals(second, gn.selectedIds[0])
+        gn.moveDown(0)
+        assertEquals(second, gn.selectedIds[1])
+
+        // 2 players excludes 4-player Wink Murder and 3-player Impostor games cleanly
+        gn.toggleGame("wink_murder")
+        assertTrue(gn.startPlaylist(playerCount = 2))
+        assertFalse("wink_murder" in gn.selectedIds)
+
+        val recsFor2 = recommendNextPartyGames(playerCount = 2, alreadyPlayedIds = setOf("charades"), excludedIds = gn.selectedIds.toSet())
+        assertTrue(recsFor2.all { it.minPlayers <= 2 })
+
+        gn.advanceStep(skipped = false)
+        gn.advanceStep(skipped = true)
+        assertEquals(1, gn.playedIds.size)
+        assertEquals(1, gn.skippedIds.size)
+        gn.finishEarly()
+        assertEquals(GameNightPhase.SUMMARY, gn.phase)
+    }
 }
