@@ -37,6 +37,7 @@ CP_ORDER = [
     ("CP24", "Package signed release/debug APKs, clean source ZIP, and final verification report"),
     ("CP25", "Hide starter rule text, add SoundPool wheel/card SFX, 3D card-flip, and wheel flapper physics"),
     ("CP26", "UI bug fix, design consistency, WCAG contrast, responsive layout, and GPU micro-animations"),
+    ("CP27", "Clean-room Party Pack expansion, AGSL shaders, haptics, and choosers"),
 ]
 
 

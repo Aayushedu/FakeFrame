@@ -1,8 +1,8 @@
 # Fake Frame — Offline Malayalam Database Progress
 
-- **Updated (UTC):** 2026-12-13T05:38:40Z
+- **Updated (UTC):** 2026-12-24T16:34:35Z
 - **Paused:** `False`
-- **Git:** branch=`main`, commit=`cd58b42`, dirty=`True`
+- **Git:** branch=`main`, commit=`6364c2a`, dirty=`True`
 
 ## Checkpoints
 
@@ -384,6 +384,24 @@
   - lintDebug: 0 errors
   - assembleRelease + minifyReleaseWithR8: PASS
 
+### CP27 — Clean-room Party Pack expansion, AGSL shaders, haptics, and choosers `[DONE]` (completed)
+- **Last update:** 2026-12-24T16:34:35Z
+- **Completed:**
+  - Added 8 clean-room offline games in ExtraGamesEngine/ExtraGamesScreens (Stopwatch Impostor, Hot Bomb + 2P Split Duel, Prompt Impostor, Fact or Fiction, Wrong Answers Only, Prove It!, \ Draft with pinned CTA, Wink Murder)
+  - Added API 33+ AGSL RuntimeShaders + API 23-32 Canvas fallbacks, elasticSwipeGesture, BombFuseVisual, trimmed CheckmarkIcon, and centered ExpressiveChip text in Components.kt
+  - Added Finger Hold multi-touch & Bottle Spin choosers in PartyMode.kt and optional 3-Round Charades + Forehead Tilt gestures in PartyPackScreens.kt
+- **Artifacts:**
+  - `app/src/main/java/com/fakeframes/game/ExtraGamesEngine.kt`
+  - `app/src/main/java/com/fakeframes/game/ExtraGamesScreens.kt`
+  - `app/src/test/java/com/fakeframes/game/ExtraGamesEngineTest.kt`
+  - `app/src/androidTest/java/com/fakeframes/game/ExtraGamesUiTest.kt`
+- **Validation:**
+  - 42/42 JVM unit tests passed (0 fail, 0 skip)
+  - 29/29 Android instrumented UI tests passed on FakeFrames_Test API 36 (0 fail, 0 skip)
+  - lintDebug and lintVitalRelease passed with 0 errors
+  - Visual inspection of signed R8 release APK screenshots passed
+- **Next action:** Delivered signed debug/release APKs and clean source ZIP.
+
 ## Metrics
 
 - **raw_imdb_bytes:** `1961897058`
@@ -406,3 +424,6 @@
 - **updated_release_apk_bytes:** `9721794`
 - **five_games_debug_apk_bytes:** `13397871`
 - **five_games_release_apk_bytes:** `9852866`
+- **unit_tests_passed:** `42/42`
+- **ui_tests_passed:** `29/29`
+- **party_pack_games:** `13`

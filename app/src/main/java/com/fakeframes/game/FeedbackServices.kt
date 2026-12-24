@@ -38,7 +38,12 @@ enum class HapticEvent {
     SPIN,
     WIN,
     CARD_FLIP,
-    WHEEL_LAND
+    WHEEL_LAND,
+    BOMB_TICK,
+    BOMB_EXPLODE,
+    SWIPE_STEP,
+    TILT_CORRECT,
+    TILT_SKIP
 }
 
 @Immutable
@@ -142,6 +147,11 @@ class AppFeedbackService(
             "win" -> HapticEvent.WIN
             "card_flip" -> HapticEvent.CARD_FLIP
             "wheel_land" -> HapticEvent.WHEEL_LAND
+            "bomb_tick" -> HapticEvent.BOMB_TICK
+            "bomb_explode" -> HapticEvent.BOMB_EXPLODE
+            "swipe_step" -> HapticEvent.SWIPE_STEP
+            "tilt_correct" -> HapticEvent.TILT_CORRECT
+            "tilt_skip" -> HapticEvent.TILT_SKIP
             else -> HapticEvent.TAP
         }
         haptic(parsed)
@@ -158,7 +168,7 @@ class AppFeedbackService(
             val hasMotor = vibrator?.hasVibrator() == true
             if (hasMotor && Build.VERSION.SDK_INT >= 26) {
                 val effect: VibrationEffect = when (event) {
-                    HapticEvent.TAP, HapticEvent.CARD_FLIP -> if (Build.VERSION.SDK_INT >= 29) {
+                    HapticEvent.TAP, HapticEvent.CARD_FLIP, HapticEvent.SWIPE_STEP, HapticEvent.TILT_SKIP -> if (Build.VERSION.SDK_INT >= 29) {
                         VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK)
                     } else {
                         VibrationEffect.createOneShot(12L, VibrationEffect.DEFAULT_AMPLITUDE)
@@ -168,7 +178,7 @@ class AppFeedbackService(
                     } else {
                         VibrationEffect.createOneShot(15L, VibrationEffect.DEFAULT_AMPLITUDE)
                     }
-                    HapticEvent.CONFIRM, HapticEvent.WHEEL_LAND -> VibrationEffect.createOneShot(25L, 175)
+                    HapticEvent.CONFIRM, HapticEvent.WHEEL_LAND, HapticEvent.TILT_CORRECT -> VibrationEffect.createOneShot(25L, 185)
                     HapticEvent.BUZZ -> if (Build.VERSION.SDK_INT >= 29) {
                         VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK)
                     } else {
@@ -176,7 +186,8 @@ class AppFeedbackService(
                     }
                     HapticEvent.SUCCESS -> VibrationEffect.createWaveform(longArrayOf(0L, 20L, 40L, 20L), -1)
                     HapticEvent.ERROR -> VibrationEffect.createWaveform(longArrayOf(0L, 40L, 60L, 40L), -1)
-                    HapticEvent.TICK -> VibrationEffect.createOneShot(12L, 120)
+                    HapticEvent.TICK, HapticEvent.BOMB_TICK -> VibrationEffect.createOneShot(14L, 150)
+                    HapticEvent.BOMB_EXPLODE -> VibrationEffect.createWaveform(longArrayOf(0L, 70L, 35L, 95L, 35L, 130L), -1)
                     HapticEvent.SPIN -> VibrationEffect.createWaveform(longArrayOf(0L, 12L, 55L, 14L, 65L, 18L, 85L, 28L), -1)
                     HapticEvent.WIN -> VibrationEffect.createWaveform(longArrayOf(0L, 22L, 50L, 22L, 60L, 75L), -1)
                 }
@@ -185,10 +196,11 @@ class AppFeedbackService(
                 @Suppress("DEPRECATION")
                 vibrator?.vibrate(
                     when (event) {
-                        HapticEvent.TAP, HapticEvent.TICK, HapticEvent.CARD_FLIP -> 10L
-                        HapticEvent.SELECT -> 15L
-                        HapticEvent.CONFIRM, HapticEvent.WHEEL_LAND -> 25L
+                        HapticEvent.TAP, HapticEvent.TICK, HapticEvent.CARD_FLIP, HapticEvent.SWIPE_STEP, HapticEvent.TILT_SKIP -> 10L
+                        HapticEvent.SELECT, HapticEvent.BOMB_TICK -> 15L
+                        HapticEvent.CONFIRM, HapticEvent.WHEEL_LAND, HapticEvent.TILT_CORRECT -> 25L
                         HapticEvent.BUZZ, HapticEvent.ERROR, HapticEvent.WIN -> 40L
+                        HapticEvent.BOMB_EXPLODE -> 120L
                         HapticEvent.SUCCESS, HapticEvent.SPIN -> 20L
                     }
                 )
@@ -207,7 +219,7 @@ class AppFeedbackService(
         if (!soundEnabled) return
         runCatching {
             when (event) {
-                HapticEvent.TAP, HapticEvent.SELECT -> {
+                HapticEvent.TAP, HapticEvent.SELECT, HapticEvent.SWIPE_STEP, HapticEvent.TILT_SKIP -> {
                     if (!playSample(R.raw.sfx_soft_tap, volume = 0.50f)) {
                         view?.playSoundEffect(SoundEffectConstants.CLICK)
                     }
@@ -222,8 +234,8 @@ class AppFeedbackService(
                         view?.playSoundEffect(SoundEffectConstants.CLICK)
                     }
                 }
-                HapticEvent.CONFIRM, HapticEvent.SUCCESS -> {
-                    if (!playSample(R.raw.sfx_soft_tap, volume = 0.65f, rate = 1.15f)) {
+                HapticEvent.CONFIRM, HapticEvent.SUCCESS, HapticEvent.TILT_CORRECT -> {
+                    if (!playSample(R.raw.sfx_soft_tap, volume = 0.68f, rate = 1.18f)) {
                         view?.playSoundEffect(SoundEffectConstants.CLICK)
                     }
                 }
@@ -234,10 +246,16 @@ class AppFeedbackService(
                         view?.postDelayed({ runCatching { tg.release() } }, 180L) ?: tg.release()
                     }
                 }
-                HapticEvent.TICK -> {
-                    if (!playSample(R.raw.sfx_wheel_tick, volume = 0.45f, rate = 0.95f)) {
+                HapticEvent.TICK, HapticEvent.BOMB_TICK -> {
+                    val rate = if (event == HapticEvent.BOMB_TICK) 1.25f else 0.95f
+                    if (!playSample(R.raw.sfx_wheel_tick, volume = 0.50f, rate = rate)) {
                         view?.playSoundEffect(SoundEffectConstants.CLICK)
                     }
+                }
+                HapticEvent.BOMB_EXPLODE -> {
+                    val tg = ToneGenerator(AudioManager.STREAM_MUSIC, 48)
+                    tg.startTone(ToneGenerator.TONE_SUP_BUSY, 260)
+                    view?.postDelayed({ runCatching { tg.release() } }, 320L) ?: tg.release()
                 }
                 HapticEvent.SPIN -> {
                     playSample(R.raw.sfx_wheel_tick, volume = 0.60f, rate = 1.15f)

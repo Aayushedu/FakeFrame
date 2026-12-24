@@ -153,6 +153,10 @@ enum class CharadesPhase { SETUP, HANDOFF, PLAYING, SUMMARY }
 class CharadesSession {
     var phase by mutableStateOf(CharadesPhase.SETUP)
     var useTeams by mutableStateOf(true)
+    var fishbowlMode by mutableStateOf(false)
+    var fishbowlRound by mutableIntStateOf(1) // 1: Describe, 2: Act silently, 3: One word only
+    private var fishbowlMatchPool: List<String> = emptyList()
+    private var fishbowlWorkingDeck: NonRepeatingDeck<String>? = null
     var durationSeconds by mutableIntStateOf(60)
     var languageFilter by mutableStateOf("all")
     var decadeFilter by mutableIntStateOf(0)
@@ -171,8 +175,31 @@ class CharadesSession {
 
     fun activeTeamName(): String = if (activeTurnIndex % 2 == 0) "Team A" else "Team B"
 
+    fun fishbowlStageLabel(): String = when {
+        !fishbowlMode -> "ACT OUT THIS MOVIE SILENTLY"
+        fishbowlRound == 1 -> "ROUND 1/3 · DESCRIBE WITHOUT TITLE"
+        fishbowlRound == 2 -> "ROUND 2/3 · ACT SILENTLY"
+        else -> "ROUND 3/3 · ONE WORD ONLY"
+    }
+
     fun prepareTurn(deck: NonRepeatingDeck<String>, rng: Random = Random.Default): Boolean {
-        val next = deck.drawNext(rng) ?: return false
+        if (fishbowlMode) {
+            if (fishbowlMatchPool.isEmpty() || fishbowlRound !in 1..3) {
+                val drawn = buildList {
+                    repeat(8.coerceAtMost(deck.totalCount().coerceAtLeast(1))) {
+                        deck.drawNext(rng)?.let { add(it) }
+                    }
+                }
+                if (drawn.isEmpty()) return false
+                fishbowlMatchPool = drawn
+                fishbowlRound = 1
+                fishbowlWorkingDeck = NonRepeatingDeck(drawn) { it }
+            } else if (fishbowlWorkingDeck == null) {
+                fishbowlWorkingDeck = NonRepeatingDeck(fishbowlMatchPool) { it }
+            }
+        }
+        val activeDeck = if (fishbowlMode) fishbowlWorkingDeck ?: deck else deck
+        val next = activeDeck.drawNext(rng) ?: return false
         correctTitles.clear()
         skippedTitles.clear()
         outcomes = emptyList()
@@ -195,7 +222,8 @@ class CharadesSession {
         correctTitles += prompt
         outcomes = outcomes + DeckPromptOutcome(prompt, guessedCorrectly = true)
         lastActionFeedback = "correct"
-        currentPrompt = deck.drawNext(rng) ?: prompt
+        val activeDeck = if (fishbowlMode) fishbowlWorkingDeck ?: deck else deck
+        currentPrompt = activeDeck.drawNext(rng) ?: prompt
     }
 
     fun markSkip(deck: NonRepeatingDeck<String>, rng: Random = Random.Default) {
@@ -204,7 +232,20 @@ class CharadesSession {
         skippedTitles += prompt
         outcomes = outcomes + DeckPromptOutcome(prompt, guessedCorrectly = false)
         lastActionFeedback = "skip"
-        currentPrompt = deck.drawNext(rng) ?: prompt
+        val activeDeck = if (fishbowlMode) fishbowlWorkingDeck ?: deck else deck
+        currentPrompt = activeDeck.drawNext(rng) ?: prompt
+    }
+
+    fun advanceFishbowlRound() {
+        if (!fishbowlMode) return
+        if (fishbowlRound < 3) {
+            fishbowlRound++
+            fishbowlWorkingDeck = NonRepeatingDeck(fishbowlMatchPool) { it }
+        } else {
+            fishbowlMatchPool = emptyList()
+            fishbowlWorkingDeck = null
+            fishbowlRound = 1
+        }
     }
 
     fun finishRound(
@@ -234,6 +275,9 @@ class CharadesSession {
         timer.stop()
         currentPrompt = null
         lastActionFeedback = ""
+        fishbowlMatchPool = emptyList()
+        fishbowlWorkingDeck = null
+        fishbowlRound = 1
         phase = CharadesPhase.SETUP
     }
 }
@@ -245,6 +289,7 @@ enum class ForeheadPhase { SETUP, HOLD_READY, PLAYING, SUMMARY }
 class ForeheadSession {
     var phase by mutableStateOf(ForeheadPhase.SETUP)
     var deckType by mutableStateOf(ForeheadDeckType.MOVIES)
+    var tiltControlsEnabled by mutableStateOf(false)
     var durationSeconds by mutableIntStateOf(60)
     var languageFilter by mutableStateOf("all")
     var decadeFilter by mutableIntStateOf(0)

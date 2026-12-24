@@ -1,10 +1,10 @@
 {
   "project": "Fake Frame — Offline Malayalam Movie Database Upgrade",
-  "updated_at": "2026-12-13T05:38:40Z",
+  "updated_at": "2026-12-24T16:34:35Z",
   "paused": false,
   "git": {
     "branch": "main",
-    "commit": "cd58b42",
+    "commit": "6364c2a",
     "dirty": true
   },
   "checkpoints": {
@@ -606,6 +606,32 @@
       ],
       "errors": [],
       "next_action": ""
+    },
+    "CP27": {
+      "id": "CP27",
+      "title": "Clean-room Party Pack expansion, AGSL shaders, haptics, and choosers",
+      "status": "completed",
+      "updated_at": "2026-12-24T16:34:35Z",
+      "completed_work": [
+        "Added 8 clean-room offline games in ExtraGamesEngine/ExtraGamesScreens (Stopwatch Impostor, Hot Bomb + 2P Split Duel, Prompt Impostor, Fact or Fiction, Wrong Answers Only, Prove It!, \\ Draft with pinned CTA, Wink Murder)",
+        "Added API 33+ AGSL RuntimeShaders + API 23-32 Canvas fallbacks, elasticSwipeGesture, BombFuseVisual, trimmed CheckmarkIcon, and centered ExpressiveChip text in Components.kt",
+        "Added Finger Hold multi-touch & Bottle Spin choosers in PartyMode.kt and optional 3-Round Charades + Forehead Tilt gestures in PartyPackScreens.kt"
+      ],
+      "remaining_work": [],
+      "artifacts": [
+        "app/src/main/java/com/fakeframes/game/ExtraGamesEngine.kt",
+        "app/src/main/java/com/fakeframes/game/ExtraGamesScreens.kt",
+        "app/src/test/java/com/fakeframes/game/ExtraGamesEngineTest.kt",
+        "app/src/androidTest/java/com/fakeframes/game/ExtraGamesUiTest.kt"
+      ],
+      "validation": [
+        "42/42 JVM unit tests passed (0 fail, 0 skip)",
+        "29/29 Android instrumented UI tests passed on FakeFrames_Test API 36 (0 fail, 0 skip)",
+        "lintDebug and lintVitalRelease passed with 0 errors",
+        "Visual inspection of signed R8 release APK screenshots passed"
+      ],
+      "errors": [],
+      "next_action": "Delivered signed debug/release APKs and clean source ZIP."
     }
   },
   "metrics": {
@@ -628,7 +654,10 @@
     "updated_debug_apk_bytes": 13201271,
     "updated_release_apk_bytes": 9721794,
     "five_games_debug_apk_bytes": 13397871,
-    "five_games_release_apk_bytes": 9852866
+    "five_games_release_apk_bytes": 9852866,
+    "unit_tests_passed": "42/42",
+    "ui_tests_passed": "29/29",
+    "party_pack_games": 13
   },
   "changelog": [
     {
@@ -815,6 +844,23 @@
       "cp": "CP26",
       "summary": "Completed UI bug fix, design token, WCAG contrast, responsive layout, and GPU micro-animation pass (CP26)",
       "files": []
+    },
+    {
+      "time": "2026-12-24T16:34:35Z",
+      "cp": "CP27",
+      "summary": "Clean-room Party Pack expansion (8 new games), AGSL shaders, haptics waveforms, Finger Hold/Bottle Spin choosers, 3-Round Charades, and Forehead Tilt.",
+      "files": [
+        "FeedbackServices.kt",
+        "Components.kt",
+        "Screens.kt",
+        "PartyMode.kt",
+        "PartyPackEngine.kt",
+        "PartyPackScreens.kt",
+        "ExtraGamesEngine.kt",
+        "ExtraGamesScreens.kt",
+        "GameState.kt",
+        "MainActivity.kt"
+      ]
     }
   ],
   "errors": [

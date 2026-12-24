@@ -181,6 +181,14 @@ class GameState(
     val forbiddenSession = ForbiddenSession()
     val mostLikelySession = MostLikelySession()
     val categoriesSession = CategoriesSession()
+    val stopwatchSession = StopwatchImpostorSession()
+    val hotBombSession = HotBombSession()
+    val promptImpostorSession = PromptImpostorSession()
+    val factFictionSession = FactFictionSession()
+    val wrongAnswersSession = WrongAnswersSession()
+    val proveItSession = ProveItSession()
+    val budgetDraftSession = BudgetDraftSession()
+    val winkMurderSession = WinkMurderSession()
 
     var arcadeDeckLoading by mutableStateOf(false)
     var arcadeDeckItems by mutableStateOf<List<String>>(emptyList())
@@ -189,6 +197,13 @@ class GameState(
     val foreheadDeck = NonRepeatingDeck<String>(emptyList()) { it }
     val forbiddenDeck = NonRepeatingDeck(forbiddenWordsStarterDeck) { it.id }
     val mostLikelyDeck = NonRepeatingDeck(mostLikelyToStarterDeck) { it }
+    val hotBombDeck = NonRepeatingDeck(hotBombStarterDeck) { it.id }
+    val promptImpostorAllDeck = NonRepeatingDeck(promptImpostorStarterDeck) { it.id }
+    val promptImpostorQuestionsDeck = NonRepeatingDeck(promptImpostorStarterDeck.filter { !it.isNumber }) { it.id }
+    val promptImpostorNumbersDeck = NonRepeatingDeck(promptImpostorStarterDeck.filter { it.isNumber }) { it.id }
+    val factFictionDeck = NonRepeatingDeck(factFictionStarterDeck) { it.id }
+    val wrongAnswersDeck = NonRepeatingDeck(wrongAnswersStarterDeck) { it }
+    val proveItDeck = NonRepeatingDeck(proveItStarterDeck) { it }
 
     // Preserved in-memory session state (optional field retained for test compatibility)
     var token by mutableStateOf("")
@@ -405,10 +420,21 @@ class GameState(
         foreheadSession.timer.pause(fromLifecycle = false)
         forbiddenSession.timer.pause(fromLifecycle = false)
         categoriesSession.timer.pause(fromLifecycle = false)
+        hotBombSession.pause(fromLifecycle = false)
+        wrongAnswersSession.timer.pause(fromLifecycle = false)
+        proveItSession.timer.pause(fromLifecycle = false)
         if (screen == "charades" && target != "charades") charadesSession.resetToSetup()
         if (screen == "forehead" && target != "forehead") foreheadSession.resetToSetup()
         if (screen == "forbidden" && target != "forbidden") forbiddenSession.resetToSetup()
         if (screen == "categories" && target != "categories") categoriesSession.resetToSetup()
+        if (screen == "stopwatch" && target != "stopwatch") stopwatchSession.resetToSetup()
+        if (screen == "hot_bomb" && target != "hot_bomb") hotBombSession.resetToSetup()
+        if (screen == "prompt_impostor" && target != "prompt_impostor") promptImpostorSession.resetToSetup()
+        if (screen == "fact_fiction" && target != "fact_fiction") factFictionSession.resetToSetup()
+        if (screen == "wrong_answers" && target != "wrong_answers") wrongAnswersSession.resetToSetup()
+        if (screen == "prove_it" && target != "prove_it") proveItSession.resetToBidding()
+        if (screen == "budget_draft" && target != "budget_draft") budgetDraftSession.resetToSetup()
+        if (screen == "wink_murder" && target != "wink_murder") winkMurderSession.resetToSetup()
         if (target in setOf("home", "players", "settings", "setup")) {
             startingPlayerIndex = -1
         }
@@ -523,7 +549,15 @@ class GameState(
         (screen == "forehead" && foreheadSession.phase in setOf(ForeheadPhase.HOLD_READY, ForeheadPhase.PLAYING)) ||
         (screen == "forbidden" && forbiddenSession.phase in setOf(ForbiddenPhase.HANDOFF, ForbiddenPhase.PLAYING)) ||
         (screen == "likely" && mostLikelySession.phase == MostLikelyPhase.VOTE_HANDOFF) ||
-        (screen == "categories" && categoriesSession.phase == CategoriesPhase.PLAYING)
+        (screen == "categories" && categoriesSession.phase == CategoriesPhase.PLAYING) ||
+        (screen == "stopwatch" && stopwatchSession.phase in setOf(StopwatchPhase.PLAY, StopwatchPhase.DISCUSSION, StopwatchPhase.VOTE)) ||
+        (screen == "hot_bomb" && hotBombSession.phase == HotBombPhase.ACTIVE) ||
+        (screen == "prompt_impostor" && promptImpostorSession.phase in setOf(PromptImpostorPhase.PASS_ANSWER, PromptImpostorPhase.DISCUSSION, PromptImpostorPhase.VOTE)) ||
+        (screen == "fact_fiction" && factFictionSession.phase in setOf(FactFictionPhase.REVEAL, FactFictionPhase.DISCUSSION, FactFictionPhase.VOTE)) ||
+        (screen == "wrong_answers" && wrongAnswersSession.phase == WrongAnswersPhase.PLAYING) ||
+        (screen == "prove_it" && proveItSession.phase == ProveItPhase.PROVING) ||
+        (screen == "budget_draft" && budgetDraftSession.phase in setOf(BudgetDraftPhase.DRAFT_A, BudgetDraftPhase.HANDOFF_B, BudgetDraftPhase.DRAFT_B)) ||
+        (screen == "wink_murder" && winkMurderSession.phase in setOf(WinkMurderPhase.DEAL, WinkMurderPhase.LIVE_ROOM))
 
     fun refreshArcadeDeck(
         deckType: ForeheadDeckType,
@@ -574,6 +608,11 @@ class GameState(
             unique.forEach { id -> totals[id] = (totals[id] ?: 0) + points }
         }
         lastWinnerIndices = playerSlots.indices.filter { playerSlots[it].id in unique }.toSet()
+    }
+
+    fun awardIndices(indices: Collection<Int>, points: Int = 1) {
+        val ids = indices.mapNotNull { playerSlots.getOrNull(it)?.id }
+        awardPoints(ids, points)
     }
 
     fun start() {

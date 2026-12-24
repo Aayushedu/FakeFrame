@@ -34,6 +34,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -49,8 +50,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -597,15 +600,57 @@ fun PartyMode(
         Surface(
             shape = expressiveCardShape(2),
             color = p.surface,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .expressiveOrbGlow(p.lemon, animationsOn)
         ) {
+            var chooserStyle by rememberSaveable { mutableStateOf("wheel") }
+            val activeFingers = remember { mutableStateMapOf<Long, Offset>() }
+            var winningFingerId by remember { mutableStateOf<Long?>(null) }
+            val bottleAngle = remember { Animatable(0f) }
+
+            LaunchedEffect(activeFingers.size, chooserStyle) {
+                if (chooserStyle != "fingers" || activeFingers.size < 2 || winningFingerId != null) return@LaunchedEffect
+                delay(1200L)
+                val ids = activeFingers.keys.toList()
+                if (ids.size >= 2 && s.playerSlots.isNotEmpty()) {
+                    val pickedFinger = ids[partyRng.nextInt(ids.size)]
+                    winningFingerId = pickedFinger
+                    player = partyRng.nextInt(s.playerSlots.size)
+                    activePrompt = null
+                    feedback?.trigger(HapticEvent.WHEEL_LAND)
+                }
+            }
+
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(18.dp),
+                    .padding(Spacing.gutter),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(Spacing.md)
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                ) {
+                    listOf("wheel" to "Wheel", "fingers" to "Finger Hold", "bottle" to "Bottle Spin").forEach { (id, label) ->
+                        ExpressiveChip(
+                            label = label,
+                            selected = chooserStyle == id,
+                            selectedColor = p.lemon,
+                            selectedContentColor = p.onLemon,
+                            animationsOn = animationsOn,
+                            onClick = {
+                                if (!spinning) {
+                                    chooserStyle = id
+                                    winningFingerId = null
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
                 val density = LocalDensity.current.density
                 val wheelPaint = remember(density) {
                     android.graphics.Paint().apply {
@@ -616,7 +661,172 @@ fun PartyMode(
                     }
                 }
                 val wheelPlayers = s.playerSlots.toList()
-                Box(contentAlignment = Alignment.Center) {
+                when (chooserStyle) {
+                    "fingers" -> {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(246.dp)
+                                .clip(FakeFrameShapes.card)
+                                .background(p.surfaceHigh)
+                                .border(2.dp, p.outline.copy(alpha = 0.28f), FakeFrameShapes.card)
+                                .pointerInput(s.playerSlots.size) {
+                                    awaitPointerEventScope {
+                                        while (true) {
+                                            val event = awaitPointerEvent()
+                                            event.changes.forEach { ch ->
+                                                val idVal = ch.id.value
+                                                if (ch.pressed) {
+                                                    if (!activeFingers.containsKey(idVal)) {
+                                                        winningFingerId = null
+                                                        feedback?.trigger(HapticEvent.TICK)
+                                                    }
+                                                    activeFingers[idVal] = ch.position
+                                                } else {
+                                                    activeFingers.remove(idVal)
+                                                    if (activeFingers.isEmpty()) winningFingerId = null
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                        ) {
+                            Canvas(Modifier.fillMaxWidth().height(246.dp)) {
+                                val pal = wheelPalette
+                                activeFingers.entries.forEachIndexed { i, (fid, pos) ->
+                                    val c = pal[i.mod(pal.size)].fill
+                                    val isWin = winningFingerId == fid
+                                    drawCircle(
+                                        color = c.copy(alpha = if (isWin) 0.42f else 0.22f),
+                                        radius = if (isWin) 56.dp.toPx() else 40.dp.toPx(),
+                                        center = pos
+                                    )
+                                    drawCircle(
+                                        color = c,
+                                        radius = if (isWin) 42.dp.toPx() else 28.dp.toPx(),
+                                        center = pos,
+                                        style = Stroke(width = if (isWin) 6.dp.toPx() else 3.5.dp.toPx())
+                                    )
+                                }
+                            }
+                            if (activeFingers.isEmpty()) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                                    modifier = Modifier.padding(Spacing.lg)
+                                ) {
+                                    Text(
+                                        text = "Place 2+ fingers together",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = p.text
+                                    )
+                                    Text(
+                                        text = "Hold for 1.2s to crown one spot — or tap Pick below.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = p.textMuted
+                                    )
+                                }
+                            }
+                        }
+                        ExpressivePrimaryButton(
+                            label = "Pick winner now",
+                            containerColor = p.lemon,
+                            contentColor = p.onLemon,
+                            enabled = s.playerSlots.isNotEmpty(),
+                            animationsOn = animationsOn,
+                            onClick = {
+                                if (s.playerSlots.isNotEmpty()) {
+                                    player = partyRng.nextInt(s.playerSlots.size)
+                                    activePrompt = null
+                                    feedback?.trigger(HapticEvent.WHEEL_LAND)
+                                }
+                            }
+                        )
+                    }
+                    "bottle" -> {
+                        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(246.dp)) {
+                            Canvas(Modifier.size(246.dp)) {
+                                val count = wheelPlayers.size.coerceAtLeast(1)
+                                val sweep = 360f / count
+                                val ringR = size.minDimension * 0.41f
+                                drawCircle(
+                                    color = p.outline.copy(alpha = 0.25f),
+                                    radius = ringR,
+                                    style = Stroke(width = 3.dp.toPx())
+                                )
+                                wheelPlayers.forEachIndexed { idx, slot ->
+                                    val rad = Math.toRadians((-90f + idx * sweep).toDouble())
+                                    val pos = Offset(
+                                        center.x + cos(rad).toFloat() * ringR,
+                                        center.y + sin(rad).toFloat() * ringR
+                                    )
+                                    val spec = wheelPalette[slot.colorIndex.mod(wheelPalette.size)]
+                                    drawCircle(color = spec.fill, radius = 15.dp.toPx(), center = pos)
+                                    drawCircle(color = p.bg, radius = 15.dp.toPx(), center = pos, style = Stroke(width = 2.dp.toPx()))
+                                }
+                            }
+                            Canvas(
+                                Modifier
+                                    .size(144.dp)
+                                    .graphicsLayer { rotationZ = bottleAngle.value }
+                            ) {
+                                val w = size.width; val h = size.height
+                                val bottle = Path().apply {
+                                    moveTo(w * 0.45f, h * 0.08f)
+                                    lineTo(w * 0.55f, h * 0.08f)
+                                    lineTo(w * 0.56f, h * 0.30f)
+                                    quadraticTo(w * 0.66f, h * 0.38f, w * 0.65f, h * 0.88f)
+                                    quadraticTo(w * 0.50f, h * 0.94f, w * 0.35f, h * 0.88f)
+                                    quadraticTo(w * 0.34f, h * 0.38f, w * 0.44f, h * 0.30f)
+                                    close()
+                                }
+                                drawPath(bottle, p.mint)
+                                drawPath(bottle, p.bg, style = Stroke(width = 2.5.dp.toPx()))
+                                drawCircle(p.lemon, radius = 6.dp.toPx(), center = Offset(w * 0.50f, h * 0.22f))
+                            }
+                        }
+                        ExpressivePrimaryButton(
+                            label = if (spinning) "Spinning…" else "Spin the bottle",
+                            containerColor = p.lemon,
+                            contentColor = p.onLemon,
+                            enabled = !spinning && s.playerSlots.isNotEmpty(),
+                            animationsOn = animationsOn,
+                            onClick = {
+                                val count = s.playerSlots.size.coerceAtLeast(1)
+                                val chosenIndex = partyRng.nextInt(count)
+                                val sweep = 360f / count
+                                val targetMod = ((chosenIndex * sweep) % 360f + 360f) % 360f
+                                val curMod = ((bottleAngle.value % 360f) + 360f) % 360f
+                                val delta = ((targetMod - curMod) + 360f) % 360f
+                                val target = bottleAngle.value + (if (animationsOn) 1440f else 0f) + delta
+                                scope.launch {
+                                    spinning = true
+                                    activePrompt = null
+                                    player = -1
+                                    if (animationsOn) {
+                                        bottleAngle.animateTo(
+                                            targetValue = bottleAngle.value - 12f,
+                                            animationSpec = tween(110, easing = MotionTokens.easeStandard)
+                                        )
+                                        bottleAngle.animateTo(
+                                            targetValue = target,
+                                            animationSpec = tween(
+                                                durationMillis = MotionTokens.DURATION_WHEEL_SPIN,
+                                                easing = MotionTokens.easeWheelDecel
+                                            )
+                                        )
+                                    } else {
+                                        bottleAngle.snapTo(target)
+                                    }
+                                    player = chosenIndex
+                                    spinning = false
+                                    feedback?.trigger(HapticEvent.WHEEL_LAND)
+                                }
+                            }
+                        )
+                    }
+                    else -> {
+                        Box(contentAlignment = Alignment.Center) {
                     Box(
                         Modifier
                             .size(246.dp)
@@ -806,6 +1016,8 @@ fun PartyMode(
                         }
                     }
                 )
+                    }
+                }
 
                 if (player in s.playerSlots.indices) {
                     val chosen = s.playerSlots[player]

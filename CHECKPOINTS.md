@@ -192,3 +192,18 @@ No credentials, tokens, signing keystores, or private user data are recorded her
   - `.\gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:connectedDebugAndroidTest :app:assembleDebug :app:assembleRelease --offline --no-daemon`: PASS (`35/35` JVM unit tests including `DesignSystemContrastTest` 3/3; `26/26` instrumented Compose/Android tests including `ResponsiveUiMatrixTest` and `ModeAwareRosterAndUndoUiTest`; `lintDebug`: `0` errors; StrictMode logcat: `0` violations).
   - Visually inspected 19+ `adb screencap` screenshots of the signed release APK (`app-release.apk`) across `320x640` (`2.0x` fontScale), `360x800` (with IME open), `412x915` (gesture & 3-button nav bars, `0.85x` & `480dpi/1.3x`), `800x1280` tablet portrait, `1280x800` tablet landscape, and all 6 themes + custom hue wheel.
   - Note: `@Preview` annotations were omitted because `androidx.compose.ui:ui-tooling-preview` is not in `app/build.gradle.kts` / offline Gradle cache and no new dependencies were added; runtime viewport/fontScale coverage is provided by `ResponsiveUiMatrixTest` and live emulator screenshots.
+
+---
+
+## Checkpoint 13 — Clean-Room Party Pack Expansion, AGSL Shaders & Motion Upgrades (`CP27`)
+- **Date:** 2026-12-24
+- **Status:** COMPLETED (VERIFIED — SEE `checkpoints/PROGRESS.md` & `checkpoints/state.json`)
+- **Completed work:**
+  - Created Git checkpoint `pre-gamebox-inspiration` at `6364c2a` prior to clean-room game and motion expansion while preserving Fake Frame's M3 Expressive UI, Home 4-card layout, and `2`-tab (`Home | Players`) navigation bar.
+  - Upgraded tactile and motion infrastructure (`FeedbackServices.kt`, `Components.kt`, `Screens.kt`): added `HapticEvent` cues (`BOMB_TICK`, `BOMB_EXPLODE`, `SWIPE_STEP`, `TILT_CORRECT`, `TILT_SKIP`) with `VibrationEffect` waveform patterns; added API 33+ AGSL `RuntimeShader` + API 23-32 Canvas fallback (`expressiveOrbGlow`, `inkSparkleOverlay`), `elasticSwipeGesture`, `BombFuseVisual`, stroke-trimmed `CheckmarkIcon(..., progress)`, multi-shape `ConfettiOverlay`, and shared vector icons; centered multi-line `ExpressiveChip` text.
+  - Expanded Spill or Thrill (`PartyMode.kt`) with `"Finger Hold"` multi-touch spot chooser (plus `"Pick winner now"` accessibility fallback) and `"Bottle Spin"` rotating pointer alongside the existing `"Wheel"` default.
+  - Extended `MovieCharadesScreen` and `ForeheadGuessScreen` (`PartyPackEngine.kt`, `PartyPackScreens.kt`) with optional `3-Round Escalation` (Describe / Mime / One Word) and optional accelerometer tilt gestures (hysteresis + cooldown alongside manual buttons).
+  - Implemented 8 clean-room offline pass-and-play games in `ExtraGamesEngine.kt`, `ExtraGamesScreens.kt`, `GameState.kt`, and `MainActivity.kt`, registered inside `PartyPackHubScreen` (`5 -> 13` Party Pack entries): `Stopwatch Impostor`, `Hot Bomb` (including `2P Split Duel`), `Prompt Impostor`, `Fact or Fiction`, `Wrong Answers Only`, `Prove It!`, `$20 Draft` (with pinned bottom CTA), and `Wink Murder`.
+- **Commands & test results:**
+  - `.\gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:lintVitalRelease :app:connectedDebugAndroidTest :app:assembleDebug :app:assembleRelease --offline --no-daemon`: PASS (`42/42` JVM unit tests including `ExtraGamesEngineTest` 7/7; `29/29` instrumented UI tests on `FakeFrames_Test` Android 16 including `ExtraGamesUiTest` 3/3; `lintDebug` & `lintVitalRelease` 0 errors; signed `app-debug.apk` & `app-release.apk`).
+  - Visually inspected signed R8 release APK screenshots on `FakeFrames_Test` across Home (`13 GAMES`), Spill or Thrill (`Finger Hold`, `Bottle Spin`), `Hot Bomb` (`2P Split Duel`), `Stopwatch Impostor`, `$20 Draft`, `Movie Charades` (`Round 1/3`), and the Party Pack Hub.

@@ -426,14 +426,14 @@ fun HomeScreen(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                         Text("Party Pack", style = MaterialTheme.typography.headlineSmall, color = p.onSky)
                         Text(
-                            "5 more games · Charades, Forehead, Forbidden, Likely & Categories.",
+                            "13 offline party games · Charades, Hot Bomb, Stopwatch, Draft & more.",
                             style = MaterialTheme.typography.bodySmall,
                             color = p.onSky.copy(alpha = 0.88f)
                         )
                     }
                     Surface(shape = FakeFrameShapes.pill, color = Color(0xFF06203F).copy(alpha = 0.88f)) {
                         Text(
-                            text = "5 GAMES",
+                            text = "13 GAMES",
                             color = Color.White,
                             style = MaterialTheme.typography.labelSmall,
                             modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 2.dp)
@@ -1280,6 +1280,33 @@ fun RevealScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .elasticSwipeGesture(
+                        enabled = true,
+                        animationsOn = animationsOn,
+                        onSwipeRight = {
+                            if (!s.reveal) {
+                                feedback?.trigger(HapticEvent.CARD_FLIP)
+                                s.reveal = true
+                            } else {
+                                feedback?.trigger(HapticEvent.SWIPE_STEP)
+                                s.next()
+                            }
+                        },
+                        onSwipeLeft = {
+                            if (!s.reveal) {
+                                feedback?.trigger(HapticEvent.CARD_FLIP)
+                                s.reveal = true
+                            } else {
+                                feedback?.trigger(HapticEvent.SWIPE_STEP)
+                                s.next()
+                            }
+                        }
+                    )
+                    .inkSparkleOverlay(
+                        color = if (isImpostor) p.pink else p.lemon,
+                        triggerKey = s.reveal,
+                        animationsOn = animationsOn
+                    )
                     .graphicsLayer {
                         val angle = flipRotation.value
                         val flipped = angle >= 90f
@@ -1804,7 +1831,11 @@ fun VoteScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
                             ) {
-                                CheckmarkIcon(tint = p.successText, modifier = Modifier.size(Spacing.lg))
+                                CheckmarkIcon(
+                                    tint = p.successText,
+                                    modifier = Modifier.size(Spacing.lg),
+                                    progress = if (animationsOn) ((badgeReveal.value - 0.84f) / 0.16f).coerceIn(0f, 1f) else 1f
+                                )
                                 Text(
                                     text = "Vote ${s.index} sealed",
                                     style = MaterialTheme.typography.labelLarge,
@@ -2011,7 +2042,8 @@ fun ResultScreen(s: GameState, animationsOn: Boolean) {
                 WinnerBlobHero(
                     initial = heroInitial,
                     accentColor = heroAccent,
-                    animationsOn = animationsOn
+                    animationsOn = animationsOn,
+                    modifier = Modifier.expressiveOrbGlow(heroAccent, animationsOn)
                 )
 
                 Text(
@@ -2038,6 +2070,7 @@ fun ResultScreen(s: GameState, animationsOn: Boolean) {
                     color = p.surface,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .inkSparkleOverlay(heroAccent, triggerKey = s.roundsPlayed, animationsOn = animationsOn)
                         .graphicsLayer {
                             scaleX = revealCardScale.value
                             scaleY = revealCardScale.value

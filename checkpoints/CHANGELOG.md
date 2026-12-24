@@ -70,3 +70,14 @@
   - `app/src/androidTest/java/com/fakeframes/game/FakeFramesUiTest.kt`
   - `app/src/androidTest/java/com/fakeframes/game/UpdateAndStarterUiTest.kt`
 - **2026-12-13T05:38:40Z** [CP26]: Completed UI bug fix, design token, WCAG contrast, responsive layout, and GPU micro-animation pass (CP26)
+- **2026-12-24T16:34:35Z** [CP27]: Clean-room Party Pack expansion (8 new games), AGSL shaders, haptics waveforms, Finger Hold/Bottle Spin choosers, 3-Round Charades, and Forehead Tilt.
+  - `FeedbackServices.kt`
+  - `Components.kt`
+  - `Screens.kt`
+  - `PartyMode.kt`
+  - `PartyPackEngine.kt`
+  - `PartyPackScreens.kt`
+  - `ExtraGamesEngine.kt`
+  - `ExtraGamesScreens.kt`
+  - `GameState.kt`
+  - `MainActivity.kt`

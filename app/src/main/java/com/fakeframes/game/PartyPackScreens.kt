@@ -1,6 +1,10 @@
 package com.fakeframes.game
 
 import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -383,7 +387,7 @@ fun PartyPackHubScreen(
         )
 
         Text(
-            text = "Five quick pass-and-play group games working completely offline on one phone.",
+            text = "Thirteen pass-and-play party games working completely offline on one phone.",
             style = MaterialTheme.typography.bodyMedium,
             color = p.textMuted
         )
@@ -449,6 +453,86 @@ fun PartyPackHubScreen(
                 fg = p.onPink,
                 blob = p.softPink,
                 icon = { WordSparkleIcon(tint = p.pink, modifier = Modifier.size(Spacing.xl)) }
+            ),
+            HubGameEntry(
+                id = "stopwatch",
+                title = "Stopwatch Impostor",
+                pitch = "Everyone runs a blind stopwatch toward a secret target; spot who didn't know it.",
+                pill = "3+ players",
+                bg = p.lemon,
+                fg = p.onLemon,
+                blob = p.softCoral,
+                icon = { StopwatchIcon(tint = p.lemon, modifier = Modifier.size(Spacing.xl)) }
+            ),
+            HubGameEntry(
+                id = "hot_bomb",
+                title = "Hot Bomb",
+                pitch = "Shout a matching answer and pass the hidden ticking fuse before it blows (2P duel included).",
+                pill = "2+ players · 2P Split Duel",
+                bg = p.coral,
+                fg = p.onCoral,
+                blob = p.pink,
+                icon = { BombIcon(tint = p.coral, modifier = Modifier.size(Spacing.xl)) }
+            ),
+            HubGameEntry(
+                id = "prompt_impostor",
+                title = "Prompt Impostor",
+                pitch = "Everyone privately answers a question or number—except one impostor with a twist.",
+                pill = "3+ players",
+                bg = p.sky,
+                fg = p.onSky,
+                blob = p.mint,
+                icon = { QuestionBadgeIcon(tint = p.sky, modifier = Modifier.size(Spacing.xl)) }
+            ),
+            HubGameEntry(
+                id = "fact_fiction",
+                title = "Fact or Fiction",
+                pitch = "Crew learns a real surprising fact; the impostor invents a fake one from a topic clue.",
+                pill = "3+ players",
+                bg = p.mint,
+                fg = p.onMint,
+                blob = p.sky,
+                icon = { FactCheckIcon(tint = p.mint, modifier = Modifier.size(Spacing.xl)) }
+            ),
+            HubGameEntry(
+                id = "wrong_answers",
+                title = "Wrong Answers Only",
+                pitch = "Give a totally wrong answer before the 5-second pressure clock expires.",
+                pill = "2+ players",
+                bg = p.pink,
+                fg = p.onPink,
+                blob = p.lemon,
+                icon = { WrongBoltIcon(tint = p.pink, modifier = Modifier.size(Spacing.xl)) }
+            ),
+            HubGameEntry(
+                id = "prove_it",
+                title = "Prove It!",
+                pitch = "Bid how many items you can name for a topic, then beat the 30s clock.",
+                pill = "2+ players",
+                bg = p.coral,
+                fg = p.onCoral,
+                blob = p.lemon,
+                icon = { SolidPlayTriangleIcon(tint = p.coral, modifier = Modifier.size(Spacing.xl)) }
+            ),
+            HubGameEntry(
+                id = "budget_draft",
+                title = "\$20 Draft",
+                pitch = "Secretly build the best 5-pick squad under a \$20 budget, then let the table crown a winner.",
+                pill = "2 players / teams",
+                bg = p.mint,
+                fg = p.onMint,
+                blob = p.lemon,
+                icon = { DraftTicketIcon(tint = p.mint, modifier = Modifier.size(Spacing.xl)) }
+            ),
+            HubGameEntry(
+                id = "wink_murder",
+                title = "Wink Murder",
+                pitch = "Private role deal—put the phone away while murderers secretly wink across the room.",
+                pill = "4+ players",
+                bg = p.sky,
+                fg = p.onSky,
+                blob = p.pink,
+                icon = { MaskEyeIcon(tint = p.sky, modifier = Modifier.size(Spacing.xl)) }
             )
         )
 
@@ -594,6 +678,14 @@ fun MovieCharadesScreen(
                     onCheckedChange = { session.useTeams = it }
                 )
 
+                ExpressiveSwitchRow(
+                    title = "3-Round Escalation",
+                    subtitle = "Round 1 Describe -> Round 2 Mime -> Round 3 One Word (same titles)",
+                    checked = session.fishbowlMode,
+                    animationsOn = animationsOn,
+                    onCheckedChange = { session.fishbowlMode = it }
+                )
+
                 Surface(shape = FakeFrameShapes.card, color = p.surface) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.lg, vertical = Spacing.md),
@@ -684,13 +776,30 @@ fun MovieCharadesScreen(
                     ActionFeedbackBanner(session.lastActionFeedback, animationsOn)
                 }
 
-                ExpressiveHeroCard(cornerIndex = 1, containerColor = p.surfaceHighest, blobColor = p.coral) {
+                ExpressiveHeroCard(
+                    cornerIndex = 1,
+                    containerColor = p.surfaceHighest,
+                    blobColor = p.coral,
+                    animationsOn = animationsOn,
+                    modifier = Modifier.elasticSwipeGesture(
+                        enabled = true,
+                        animationsOn = animationsOn,
+                        onSwipeRight = {
+                            feedback?.trigger(HapticEvent.SUCCESS)
+                            session.markCorrect(s.charadesDeck, rng)
+                        },
+                        onSwipeLeft = {
+                            feedback?.trigger(HapticEvent.SWIPE_STEP)
+                            session.markSkip(s.charadesDeck, rng)
+                        }
+                    )
+                ) {
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(Spacing.xl),
                         verticalArrangement = Arrangement.spacedBy(Spacing.sm),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        SectionLabel("ACT OUT THIS MOVIE SILENTLY", color = p.accentText)
+                        SectionLabel(session.fishbowlStageLabel(), color = p.accentText)
                         Text(
                             text = session.currentPrompt.orEmpty(),
                             style = MaterialTheme.typography.displaySmall,
@@ -775,12 +884,28 @@ fun MovieCharadesScreen(
                     s.playerSlots.getOrElse(nextActorIndex) { PlayerSlot(1, "Player 1") }.name
                 }
 
+                if (session.fishbowlMode && session.fishbowlRound < 3) {
+                    ExpressivePrimaryButton(
+                        label = if (session.fishbowlRound == 1) "Next stage · Round 2 (Mime)" else "Next stage · Round 3 (1 Word)",
+                        containerColor = p.lemon,
+                        contentColor = p.onLemon,
+                        animationsOn = animationsOn,
+                        onClick = {
+                            session.advanceFishbowlRound()
+                            session.prepareTurn(s.charadesDeck, rng)
+                        }
+                    )
+                }
+
                 ExpressivePrimaryButton(
                     label = "Switch to $nextActorLabel · Play again",
                     containerColor = p.coral,
                     contentColor = p.onCoral,
                     animationsOn = animationsOn,
                     onClick = {
+                        if (session.fishbowlMode && session.fishbowlRound >= 3) {
+                            session.advanceFishbowlRound()
+                        }
                         session.advanceNextActor(s.playerSlots.size)
                         session.prepareTurn(s.charadesDeck, rng)
                     }
@@ -908,6 +1033,14 @@ fun ForeheadGuessScreen(
                     session.durationSeconds = it
                 }
 
+                ExpressiveSwitchRow(
+                    title = "Tilt gestures (optional)",
+                    subtitle = "Tilt down = Correct, tilt up = Skip · manual buttons remain active",
+                    checked = session.tiltControlsEnabled,
+                    animationsOn = animationsOn,
+                    onCheckedChange = { session.tiltControlsEnabled = it }
+                )
+
                 MovieFilterSelectors(
                     language = session.languageFilter,
                     decade = session.decadeFilter,
@@ -973,6 +1106,47 @@ fun ForeheadGuessScreen(
             }
 
             ForeheadPhase.PLAYING -> {
+                val context = LocalContext.current
+                val runningTimer = session.timer.isRunning
+                DisposableEffect(session.phase, session.tiltControlsEnabled, runningTimer) {
+                    val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+                    val sensor = sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+                    if (!session.tiltControlsEnabled || !runningTimer || sensor == null) {
+                        onDispose { }
+                    } else {
+                        var awaitingNeutral = false
+                        var lastTriggerAt = 0L
+                        val listener = object : SensorEventListener {
+                            override fun onSensorChanged(ev: SensorEvent) {
+                                val z = ev.values.getOrNull(2) ?: return
+                                if (awaitingNeutral) {
+                                    if (z in -3.0f..3.0f) awaitingNeutral = false
+                                    return
+                                }
+                                val now = android.os.SystemClock.uptimeMillis()
+                                if (now - lastTriggerAt < 850L) return
+                                when {
+                                    z > 6.2f -> {
+                                        awaitingNeutral = true
+                                        lastTriggerAt = now
+                                        feedback?.trigger(HapticEvent.TILT_CORRECT)
+                                        session.markCorrect(s.foreheadDeck, rng)
+                                    }
+                                    z < -6.2f -> {
+                                        awaitingNeutral = true
+                                        lastTriggerAt = now
+                                        feedback?.trigger(HapticEvent.TILT_SKIP)
+                                        session.markSkip(s.foreheadDeck, rng)
+                                    }
+                                }
+                            }
+                            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+                        }
+                        sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+                        onDispose { sm.unregisterListener(listener) }
+                    }
+                }
+
                 RoundTimerBar(timer = session.timer, animationsOn = animationsOn, feedback = feedback)
 
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
@@ -987,7 +1161,24 @@ fun ForeheadGuessScreen(
                     ActionFeedbackBanner(session.lastActionFeedback, animationsOn)
                 }
 
-                ExpressiveHeroCard(cornerIndex = 0, containerColor = p.mint, blobColor = p.sky) {
+                ExpressiveHeroCard(
+                    cornerIndex = 0,
+                    containerColor = p.mint,
+                    blobColor = p.sky,
+                    animationsOn = animationsOn,
+                    modifier = Modifier.elasticSwipeGesture(
+                        enabled = true,
+                        animationsOn = animationsOn,
+                        onSwipeRight = {
+                            feedback?.trigger(HapticEvent.SUCCESS)
+                            session.markCorrect(s.foreheadDeck, rng)
+                        },
+                        onSwipeLeft = {
+                            feedback?.trigger(HapticEvent.SWIPE_STEP)
+                            session.markSkip(s.foreheadDeck, rng)
+                        }
+                    )
+                ) {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier

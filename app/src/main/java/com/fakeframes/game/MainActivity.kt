@@ -329,7 +329,9 @@ fun Game(
         val backTarget = when (s.screen) {
             "setup", "players", "settings", "party_hub" -> "home"
             "library" -> s.libraryReturnScreen
-            "charades", "forehead", "forbidden", "likely", "categories" -> "party_hub"
+            "charades", "forehead", "forbidden", "likely", "categories",
+            "stopwatch", "hot_bomb", "prompt_impostor", "fact_fiction",
+            "wrong_answers", "prove_it", "budget_draft", "wink_murder" -> "party_hub"
             "party" -> "setup"
             "result" -> "setup"
             else -> "setup"
@@ -454,6 +456,54 @@ fun Game(
                                         animationsOn = animationsOn,
                                         onRequestLeave = { navigate("party_hub") },
                                         onShowHelp = { helpMode = "categories" }
+                                    )
+                                    "stopwatch" -> StopwatchImpostorScreen(
+                                        s = s,
+                                        animationsOn = animationsOn,
+                                        onRequestLeave = { navigate("party_hub") },
+                                        onShowHelp = { helpMode = "stopwatch" }
+                                    )
+                                    "hot_bomb" -> HotBombScreen(
+                                        s = s,
+                                        animationsOn = animationsOn,
+                                        onRequestLeave = { navigate("party_hub") },
+                                        onShowHelp = { helpMode = "hot_bomb" }
+                                    )
+                                    "prompt_impostor" -> PromptImpostorScreen(
+                                        s = s,
+                                        animationsOn = animationsOn,
+                                        onRequestLeave = { navigate("party_hub") },
+                                        onShowHelp = { helpMode = "prompt_impostor" }
+                                    )
+                                    "fact_fiction" -> FactFictionScreen(
+                                        s = s,
+                                        animationsOn = animationsOn,
+                                        onRequestLeave = { navigate("party_hub") },
+                                        onShowHelp = { helpMode = "fact_fiction" }
+                                    )
+                                    "wrong_answers" -> WrongAnswersScreen(
+                                        s = s,
+                                        animationsOn = animationsOn,
+                                        onRequestLeave = { navigate("party_hub") },
+                                        onShowHelp = { helpMode = "wrong_answers" }
+                                    )
+                                    "prove_it" -> ProveItScreen(
+                                        s = s,
+                                        animationsOn = animationsOn,
+                                        onRequestLeave = { navigate("party_hub") },
+                                        onShowHelp = { helpMode = "prove_it" }
+                                    )
+                                    "budget_draft" -> BudgetDraftScreen(
+                                        s = s,
+                                        animationsOn = animationsOn,
+                                        onRequestLeave = { navigate("party_hub") },
+                                        onShowHelp = { helpMode = "budget_draft" }
+                                    )
+                                    "wink_murder" -> WinkMurderScreen(
+                                        s = s,
+                                        animationsOn = animationsOn,
+                                        onRequestLeave = { navigate("party_hub") },
+                                        onShowHelp = { helpMode = "wink_murder" }
                                     )
                                     "settings" -> ThemesAndSettingsScreen(
                                         s = s,
@@ -597,6 +647,22 @@ fun Game(
                 "Preview a lighthearted prompt (skip or replace freely), then pass the phone privately so everyone votes for one player. Results show winners and ties neutrally, with optional +1 scoring."
             "categories" -> "How to play · Categories Countdown" to
                 "Pick a category and start the shared per-turn countdown. Each player names something fitting the category before time expires. The host taps Valid answer / Next player or Out when someone repeats, blanks, or times out."
+            "stopwatch" -> "How to play · Stopwatch Impostor" to
+                "3–20 players: crew see the exact stopwatch target time, while impostors see '??.??'. Everyone starts and stops a blind timer (digits hide after 1s), then votes on who guessed off target."
+            "hot_bomb" -> "How to play · Hot Bomb & Duel" to
+                "Name something matching the category and pass the phone before the secret 8–24s fuse blows! Enable 2P Split Duel to place the phone flat between 2 players and toss the bomb back and forth."
+            "prompt_impostor" -> "How to play · Question & Number Impostor" to
+                "Each player secretly answers a question or number estimate. Impostors receive a slightly different prompt on a similar scale. All answers show together for discussion before voting."
+            "fact_fiction" -> "How to play · Fact or Fiction" to
+                "Crew members read an astonishing real trivia fact; the impostor only sees the topic name and must bluff a believable fact aloud before the secret vote."
+            "wrong_answers" -> "How to play · Wrong Answers Only" to
+                "Rapid-fire 5s pressure round: shout an intentionally wrong answer before time expires. Say the true answer or freeze and you're eliminated!"
+            "prove_it" -> "How to play · Prove It!" to
+                "Draw a topic and bid how many items you can shout out loud. Tap Prove it and race the 30s clock while friends tap +1 for each valid answer!"
+            "budget_draft" -> "How to play · \$20 Draft" to
+                "Two players or teams build the ultimate 5-part lineup under a strict \$20 budget (\$5 / \$3 / \$1 tiers), compare squads side-by-side, and let the room crown a winner."
+            "wink_murder" -> "How to play · Wink Murder" to
+                "Deal secret roles (Murderer, optional Detective, Civilians) via pass-and-play cards, then put the phone down. Murderers wink secretly across the room!"
             else -> "How to play · Spill or Thrill" to
                 "Add your own Truth and Dare prompts in-app or import a .txt file ('Truth: ...' / 'Dare: ...' lines). Spin the wheel to pick a player uniformly, draw from Truth or Dare without repeats, and skip or pass freely at no penalty."
         }
