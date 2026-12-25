@@ -55,6 +55,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -2881,7 +2882,7 @@ fun TwoTruthsScreen(
                     var s1 by remember(session.currentRound, session.storytellerIndex) { mutableStateOf("") }
                     var s2 by remember(session.currentRound, session.storytellerIndex) { mutableStateOf("") }
                     var s3 by remember(session.currentRound, session.storytellerIndex) { mutableStateOf("") }
-                    var lieIdx by remember(session.currentRound, session.storytellerIndex) { mutableStateOf(2) }
+                    var lieIdx by remember(session.currentRound, session.storytellerIndex) { mutableIntStateOf(2) }
                     var reviewConfirm by remember(session.currentRound, session.storytellerIndex) { mutableStateOf(false) }
 
                     if (session.showIdeaPrompts) {
@@ -3015,7 +3016,7 @@ fun TwoTruthsScreen(
                         }
                     )
                 } else {
-                    var picked by remember(session.voteCursor) { mutableStateOf(-1) }
+                    var picked by remember(session.voteCursor) { mutableIntStateOf(-1) }
                     SectionLabel("${voter.name}: WHICH ONE IS FALSE?", color = p.dangerText)
                     session.statements.forEachIndexed { idx, statement ->
                         val selected = picked == idx
@@ -3495,14 +3496,14 @@ fun GameNightScreen(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                     partyGameCatalog.forEach { item ->
                         val picked = item.id in session.selectedIds
-                        val enoughPlayers = s.playerSlots.size >= item.minPlayers
+                        val supportsGroup = s.playerSlots.size in item.minPlayers..item.maxPlayers
                         ExpressiveChip(
-                            label = if (enoughPlayers) item.title else "${item.title} (${item.minPlayers}+)",
+                            label = if (supportsGroup) item.title else "${item.title} (${item.minPlayers}–${item.maxPlayers})",
                             selected = picked,
                             selectedColor = p.lemon,
                             selectedContentColor = p.onLemon,
                             animationsOn = animationsOn,
-                            onClick = { if (enoughPlayers) session.toggleGame(item.id) }
+                            onClick = { if (supportsGroup) session.toggleGame(item.id) }
                         )
                     }
                 }

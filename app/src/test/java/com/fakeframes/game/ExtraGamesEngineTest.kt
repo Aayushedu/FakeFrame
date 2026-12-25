@@ -388,13 +388,29 @@ class ExtraGamesEngineTest {
         gn.moveDown(0)
         assertEquals(second, gn.selectedIds[1])
 
-        // 2 players excludes 4-player Wink Murder and 3-player Impostor games cleanly
+        // Catalog stays cached across calls instead of reallocating on every access
+        assertTrue(partyGameCatalog === partyGameCatalog)
+
+        // 2 players excludes 4-player Wink Murder and keeps 2-player defaults cleanly
         gn.toggleGame("wink_murder")
         assertTrue(gn.startPlaylist(playerCount = 2))
         assertFalse("wink_murder" in gn.selectedIds)
 
-        val recsFor2 = recommendNextPartyGames(playerCount = 2, alreadyPlayedIds = setOf("charades"), excludedIds = gn.selectedIds.toSet())
-        assertTrue(recsFor2.all { it.minPlayers <= 2 })
+        val recsFor2 = recommendNextPartyGames(playerCount = 2, alreadyPlayedIds = setOf("wrong_answers"), excludedIds = gn.selectedIds.toSet())
+        assertTrue(recsFor2.isNotEmpty())
+        assertTrue(recsFor2.all { 2 in it.minPlayers..it.maxPlayers })
+
+        // 20 players respects maxPlayers caps (excludes <=12 games like rapid_duel and <=8 reverse_voice)
+        val gn20 = GameNightSession()
+        gn20.toggleGame("rapid_duel")
+        gn20.toggleGame("reverse_voice")
+        assertTrue(gn20.startPlaylist(playerCount = 20))
+        assertFalse("rapid_duel" in gn20.selectedIds)
+        assertFalse("reverse_voice" in gn20.selectedIds)
+
+        val recsFor20 = recommendNextPartyGames(playerCount = 20, alreadyPlayedIds = emptySet(), excludedIds = emptySet())
+        assertTrue(recsFor20.isNotEmpty())
+        assertTrue(recsFor20.all { 20 in it.minPlayers..it.maxPlayers })
 
         gn.advanceStep(skipped = false)
         gn.advanceStep(skipped = true)

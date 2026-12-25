@@ -56,6 +56,7 @@ import com.fakeframes.game.ScreenHeader
 import com.fakeframes.game.SectionLabel
 import com.fakeframes.game.SizeTokens
 import com.fakeframes.game.Spacing
+import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlin.random.Random
 
@@ -491,7 +492,7 @@ fun QuickFireGameScreen(
                                 animationsOn = animationsOn
                             )
                             Text(
-                                text = if (!session.duelBallOnA) "NAME ONE & PASS (${String.format("%.1fs", secLeft)})" else "Wait for ${pA.name}...",
+                                text = if (!session.duelBallOnA) "NAME ONE & PASS (${String.format(Locale.US, "%.1fs", secLeft)})" else "Wait for ${pA.name}...",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = if (!session.duelBallOnA && urgent) p.dangerText else p.text,
                                 textAlign = TextAlign.Center
@@ -526,7 +527,7 @@ fun QuickFireGameScreen(
                                 animationsOn = animationsOn
                             )
                             Text(
-                                text = if (session.duelBallOnA) "NAME ONE & PASS (${String.format("%.1fs", secLeft)})" else "Wait for ${pB.name}...",
+                                text = if (session.duelBallOnA) "NAME ONE & PASS (${String.format(Locale.US, "%.1fs", secLeft)})" else "Wait for ${pB.name}...",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = if (session.duelBallOnA && urgent) p.dangerText else p.text,
                                 textAlign = TextAlign.Center

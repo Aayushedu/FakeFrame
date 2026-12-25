@@ -1681,20 +1681,23 @@ data class GameNightItem(
     val id: String,
     val title: String,
     val minPlayers: Int,
+    val maxPlayers: Int,
     val durationLabel: String,
     val category: String
 )
 
-val partyGameCatalog: List<GameNightItem>
-    get() = allPartyGames.map {
+val partyGameCatalog: List<GameNightItem> by lazy {
+    allPartyGames.map {
         GameNightItem(
             id = it.id,
             title = it.title,
             minPlayers = it.minPlayers,
+            maxPlayers = it.maxPlayers,
             durationLabel = it.durationLabel,
             category = it.legacyCategoryLabel
         )
     }
+}
 
 fun recommendNextPartyGames(
     playerCount: Int,
@@ -1702,7 +1705,7 @@ fun recommendNextPartyGames(
     excludedIds: Set<String> = emptySet()
 ): List<GameNightItem> {
     val eligible = partyGameCatalog.filter {
-        playerCount >= it.minPlayers && it.id !in excludedIds
+        playerCount in it.minPlayers..it.maxPlayers && it.id !in excludedIds
     }
     val unplayed = eligible.filter { it.id !in alreadyPlayedIds }
     return (unplayed.ifEmpty { eligible }).take(3)
@@ -1710,7 +1713,7 @@ fun recommendNextPartyGames(
 
 class GameNightSession {
     var phase by mutableStateOf(GameNightPhase.SETUP)
-    val selectedIds = mutableStateListOf("dont_say_same", "hot_bomb", "secret_scale", "charades")
+    val selectedIds = mutableStateListOf("dont_say_same", "hot_bomb", "secret_scale", "wrong_answers")
     var roundsPerGame by mutableIntStateOf(1)
     var keepScore by mutableStateOf(true)
 
@@ -1744,7 +1747,7 @@ class GameNightSession {
     fun startPlaylist(playerCount: Int): Boolean {
         val playable = selectedIds.filter { id ->
             val item = partyGameCatalog.firstOrNull { it.id == id }
-            item != null && playerCount >= item.minPlayers
+            item != null && playerCount in item.minPlayers..item.maxPlayers
         }
         if (playable.isEmpty()) return false
         selectedIds.clear()

@@ -1,12 +1,17 @@
 # Fake Frame — Android
 
-Native Kotlin + Jetpack Compose + Material 3 Expressive pass-and-play party game app for Android 6.0+ (`minSdk = 23`, `compileSdk = 36`, `targetSdk = 36`), upgraded to the **Fake Frame** Expressive design language while preserving all existing modes, data schemas, and offline gameplay.
+Native Kotlin + Jetpack Compose + Material 3 Expressive offline pass-and-play party game collection for Android 6.0+ (`minSdk = 23`, `compileSdk = 36`, `targetSdk = 36`), preserving existing player/movie/deck data schemas across updates.
 
-## Stack & Bundled Assets
+## Stack, Assets & Permissions
 
-- **UI Stack:** Native Android (Kotlin + Jetpack Compose + Material 3 Expressive)
-- **Bundled Offline Fonts:** `Bricolage Grotesque` (Bold/ExtraBold) and `DM Sans` (Regular/Medium/Bold) in `app/src/main/res/font/` (no runtime internet font fetches)
-- **Data Preservation:** Uses `com.fakeframes.game` and preserves existing `SharedPreferences` (`players`, `appearance`, `movie_filters`, `party_prompts`) and `files/wikidata-genres.json` so existing user data upgrades safely.
+- **UI Stack:** Native Android (Kotlin + Jetpack Compose + Material 3 Expressive) with shared design tokens (`Spacing`, `SizeTokens`, `FakeFrameShapes`, `MotionTokens`), GPU-accelerated micro-animations, and full-viewport / 50-50 split-tabletop 2-player layouts.
+- **Bundled Offline Assets:** `Bricolage Grotesque` (Bold/ExtraBold) and `DM Sans` (Regular/Medium/Bold) in `app/src/main/res/font/`, synthesized WAV sound effects in `app/src/main/res/raw/`, and offline SQLite movie catalog in `app/src/main/assets/movies.db`.
+- **Permissions:**
+  - `INTERNET`: Key-free **Wikidata Action API** movie sync/refresh and GitHub release manifest update checks only.
+  - `VIBRATE`: Haptic feedback cues (respecting the in-app toggle).
+  - `REQUEST_INSTALL_PACKAGES`: Installing user-confirmed APK updates via `FileProvider`.
+  - `RECORD_AUDIO`: Requested at runtime **only inside #46 Reverse Voice Challenge**; captures short 4-second PCM clips strictly in memory (`ShortArray`), reverses them in RAM, and zeroes buffers on exit—zero audio files are saved to disk or uploaded.
+- **Data Preservation:** Keeps `com.fakeframes.game`, existing `SharedPreferences` (`players`, `appearance`, `movie_filters`, `party_prompts`, `party_game_prefs`, `game_hub_prefs`, `app_updates`), and `files/wikidata-genres.json` compatible across updates, with `allowBackup="false"` and explicit `data_extraction_rules.xml`.
 
 ## Build & Sign Commands
 
@@ -43,20 +48,24 @@ Update checks use `UPDATE_MANIFEST_URL` in [`AppUpdater.kt`](app/src/main/java/c
 
 ## Gameplay & Features
 
-- **Movie Impostor (3–20 players):** Private pass-and-play reveals (`1..N` impostors), secret discussion, private ballot with self-vote block, multi-impostor ties, and session scoreboard (`+1 pt` per winning player, `0 pt` on ties). Combines **671 offline verified Malayalam films (2000–2026)** bundled in `app/src/main/assets/movies.db` (indexed, `VACUUM`ed SQLite queried asynchronously on `Dispatchers.IO`), 12 curated starter movies offline, and key-free **Wikidata Action API** downloads/refresh (`CC0 1.0`). Impostors receive strictly the film's **genre and main actor only**, while Crew participants see the movie title, release year, cast, **director**, and genres.
-- **Malayalam Database Pipeline:** Raw IMDb non-commercial datasets (`datasets.imdbws.com`) are kept strictly outside `FakeFrame/` and Git (`tools/malayalam_db_builder.py` + `tools/build_malayalam_movies_2000_2026.py`), verified via Wikidata `P364=Q36236` original language (translated Malayalam AKAs without original-language proof are separated/excluded), and persisted via `checkpoints/` (`CP00`–`CP11`). Use IMDb data strictly within personal, non-commercial terms.
-- **Word Impostor:** Completely offline categories (`Random`, `Animals`, `Objects`, `Jobs`, `Food`, `Nature`, `Places`) with toggleable category hint and non-repeating round picks.
-- **Truth or Dare (Spotlight Shuffle):** Powered solely by participant-supplied prompts entered in-app or imported from `.txt` (`Truth: ...` / `Dare: ...`, max 256 KB; see [`sample_truth_or_dare.txt`](sample_truth_or_dare.txt)). Includes animated wheel spin, optional 60s card timer, flip animations, and pass/decline at zero penalty.
-- **Party Pack (5 Additional Offline Group Games):** Accessible from Home (`2–20` players; teams supported in Charades & Forbidden Words), with lifecycle-safe countdown timers that auto-pause on background (`ON_PAUSE`), neutral pass-the-phone privacy cards, and back confirmation:
-  1. **Movie Charades:** Silent acting from the existing `movies.db` + Wikidata + starter library with language/era filters, `+1` hits, skips, and team/player switching.
-  2. **Forehead Guess:** Arm's-length prompt display drawing from verified `Movies` (default), `Actors`, and `Characters` decks extracted directly from the existing repository without duplicating the database.
-  3. **Forbidden Words:** Curated offline deck (`36` general & curated cinema cards) with explicit `Correct (+1)`, `Skip (0)`, and `Forbidden word used (0)` buttons. Note: single-line `Truth:`/`Dare:` custom `.txt` decks do not encode target + forbidden lists (custom support would require a structured format like `Target | word1, word2, word3`).
-  4. **Most Likely To:** Family-friendly starter deck (`34` prompts) with pre-vote prompt skipping, optional custom prompt composer/import & compatible non-dare `party_prompts` inclusion, private ballot, friendly ties, and optional `+1` scoring.
-  5. **Categories Countdown:** `14` general and movie categories with shared per-turn timer, `Valid answer / Next player`, `Out`, timeout alerts, and elimination down to the last survivor (or early end).
-- **Look and feel:** Five switchable themes (`Midnight Party`, `Sunny Side`, `Neon Arcade`, `Retro Reel`, `AMOLED Black`) plus preserved `Follow device` and custom hue wheel options, paired with `Animations`, `Sound effects`, and `Haptic buzz` toggles.
+### Core Modes on Home
+
+- **Movie Impostor (3–20 players):** Private 3D card-flip reveals (`1..N` impostors), secret discussion, private ballot with self-vote block, multi-impostor ties, and session scoreboard (`+1 pt` per winning player, `0 pt` on ties). Combines **671 offline verified Malayalam films (2000–2026)** in `movies.db` (indexed SQLite queried on `Dispatchers.IO`), **51 curated offline starter movies**, `Popular Hits` / `Balanced` / `Full Library` popularity tiers, and key-free **Wikidata Action API** downloads/refresh (`CC0 1.0`). Impostors receive strictly the film's genre and main actor only; Crew sees title, release year, cast, director, and genres.
+- **Word Impostor (3–20 players):** Completely offline categories (`Random`, `Animals`, `Objects`, `Jobs`, `Food`, `Nature`, `Places`) with toggleable category hints and non-repeating round picks.
+- **Truth or Dare — Spill or Thrill (2–20 players):** Powered solely by participant-supplied prompts entered in-app or imported from `.txt` (`Truth: ...` / `Dare: ...`, max 256 KB; see [`sample_truth_or_dare.txt`](sample_truth_or_dare.txt)). Supports **Wheel**, **Bottle Spin**, and **Finger Hold** player pickers, optional 60s card timer, and pass/decline at zero penalty.
+
+### Party Pack — 49-Game Hub (`All games`)
+
+Accessible from **Party Pack** on Home (`2–20` players), featuring live search, player-count filtering (`2..20`), content-level gates (`Chill`, `Spicy`, host-confirmed `18+`), 7 category filters, House Rules (`2` free skips per player then `-1 pt`, plus non-drinking fallback penalties), and per-game `How to Play` bottom sheets (`Skip the rules next time`):
+
+- **50/50 Facing 2-Player Split Tabletop Modes:** Top player's half rotates 180° for face-to-face play across one phone in **Rapid Duel** (`#23`, trimming `0.3s` per toss), **Category Fuse / Hot Bomb Split Duel** (`#4`), and **Couple Connection** (`#27` facing toggle).
+- **Hidden Roles & Social Deduction:** `Village Mystery` (`#21`), `City Undercover` (`#22`, uniform pass-to-everyone night phase & Secret Missions), `Word Intruder` (`#33`), `Silent Assassin` (`#34`), `Similar Question Intruder` (`#43`), `Number Question Intruder` (`#44`), `Internal Stopwatch` (`#14`, `FLAG_KEEP_SCREEN_ON`, background invalidation), `Wrong Answers Only` (`#3`), `Match-Free Answers` (`#41`), and `Two Truths and a Lie` (`#1`, Classic & Prompt Liar).
+- **Teams, Boards & Drawing:** `Codeword Teams` (`#40`, 5x5 grid with Spymaster confirmation lock), `Three-Round Charades` (`#25`), `Team Performance` (`#11`, sketch pad/act/hum), `Forbidden Clues` (`#24`), `Forehead Guessing` (`#26`), `Name It Challenge (Prove It!)` (`#38`), plus standalone classic `Movie Charades` and `Categories Countdown` routes.
+- **Dials, Cards, Voting & Voice Tools:** `Spectrum Clue` (`#2`, 0–100 gauge dial), `Secret Scale (1-10 Lineup)` (`#15`), `Self-View Grid` (`#39`), `Answer or Penalty` (`#5`), `Truth or Challenge` (`#6`), `Either/Or` (`#12`), `Deep Questions` (`#17`), `Never Have I Ever` (`#18`), `Open Table` (`#28`), `Know My Favorites` (`#29`), `Party Card Mix` (`#35`), `Choose One` (`#20`), `Comedy Vote` (`#32`), `Anonymous Vote` (`#49`, aggregate totals only), `Random Picker` (`#47`, Name Draw & Finger Hold), `Three-Way Choice` (`#48`), `Reverse Voice Challenge` (`#46`, in-RAM PCM reversal with `RECORD_AUDIO`), and **Game Night Playlist** (queue games matching your group's full `[minPlayers..maxPlayers]` range with session scoreboard and smart recommendations).
+
+- **Appearance & Audio:** Five switchable themes (`Midnight Party`, `Sunny Side`, `Neon Arcade`, `Retro Reel`, `AMOLED Black`), `Follow device` + custom hue wheel, and toggles for `Animations`, `Sound effects`, and `Haptic buzz`.
 
 ## Current Scope & Limitations
 
-- Movie records depend on crowd-curated Wikidata and IMDb statements; missing years, cast, directors, or genres are reported honestly, and movies lacking either a safe genre or main actor clue are skipped.
-- Does not ship the hypothetical 90+ rewritten movie list mentioned in early mockups; all starter movies and downloaded Wikidata metadata contain only verified facts.
-- Local pass-and-play only (no online multiplayer); active round state and scores are session-scoped.
+- Movie records depend on crowd-curated Wikidata and IMDb metadata; missing years, cast, directors, or genres are reported honestly, and movies lacking a safe genre or main-actor clue are filtered out.
+- Local pass-and-play only (no online multiplayer or accounts); active round state, Game Night queues, and reversed voice clips are session-scoped and never uploaded.
