@@ -33,7 +33,12 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import com.fakeframes.game.games.ResultPop
+import com.fakeframes.game.games.SpectrumDialCanvas
+import com.fakeframes.game.games.SplitTabletopArena
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -770,7 +775,115 @@ fun HotBombScreen(
         if (session.soundOn) feedback?.playSound(event)
     }
 
-    PinnedScreenScaffold {
+    if (session.phase == HotBombPhase.ACTIVE && session.duelMode) {
+        val prompt = session.currentPrompt
+        val pA = s.playerSlots.getOrNull(0) ?: PlayerSlot(1, "Player 1")
+        val pB = s.playerSlots.getOrNull(1) ?: PlayerSlot(2, "Player 2")
+        if (prompt != null) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                Box(modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.gutter, vertical = Spacing.md)) {
+                    ScreenHeader(
+                        title = "Hot Bomb Duel",
+                        backDescription = "Back",
+                        isClose = true,
+                        onBack = onRequestLeave,
+                        trailing = {
+                            ModeHeaderActions(onShowHelp = onShowHelp) {
+                                if (s.isActiveRound()) onRequestLeave() else s.navigateTo("home")
+                            }
+                        }
+                    )
+                }
+                SplitTabletopArena(
+                    playerA = pA,
+                    playerB = pB,
+                    activeIsA = session.holderIndex == 0,
+                    scoreLabelA = "${session.duelScoreA}/3",
+                    scoreLabelB = "${session.duelScoreB}/3",
+                    animationsOn = animationsOn,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    topHalfContent = {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (session.holderIndex == 1) "YOUR TURN · NAME ONE & TAP PASS" else "Watch ${pA.name}...",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = if (session.holderIndex == 1) p.dangerText else p.textMuted,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                        ExpressivePrimaryButton(
+                            label = if (session.holderIndex == 1) "${pB.name}: Shout & PASS" else "Wait for ${pA.name}...",
+                            containerColor = if (session.holderIndex == 1) p.coral else p.surfaceHigh,
+                            contentColor = if (session.holderIndex == 1) p.onCoral else p.textMuted,
+                            enabled = session.holderIndex == 1 && session.isRunning,
+                            animationsOn = animationsOn,
+                            onClick = {
+                                triggerBombFeedback(HapticEvent.SWIPE_STEP)
+                                session.passBomb(2)
+                            }
+                        )
+                    },
+                    centerBridge = {
+                        Surface(shape = FakeFrameShapes.card, color = p.surfaceHigh, modifier = Modifier.fillMaxWidth()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.md, vertical = Spacing.sm),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+                            ) {
+                                BombFuseVisual(
+                                    fractionRemaining = session.fractionRemaining,
+                                    exploded = false,
+                                    bodyColor = p.coral,
+                                    sparkColor = p.lemon,
+                                    inkColor = p.text,
+                                    animationsOn = animationsOn,
+                                    modifier = Modifier.size(64.dp).graphicsLayer { translationX = passShake.value * 4f }
+                                )
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    SectionLabel(prompt.group, color = p.accentText)
+                                    Text(prompt.text, style = MaterialTheme.typography.titleLarge, color = p.text)
+                                }
+                            }
+                        }
+                    },
+                    bottomHalfContent = {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (session.holderIndex == 0) "YOUR TURN · NAME ONE & TAP PASS" else "Watch ${pB.name}...",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = if (session.holderIndex == 0) p.successText else p.textMuted,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                        ExpressivePrimaryButton(
+                            label = if (session.holderIndex == 0) "${pA.name}: Shout & PASS" else "Wait for ${pB.name}...",
+                            containerColor = if (session.holderIndex == 0) p.mint else p.surfaceHigh,
+                            contentColor = if (session.holderIndex == 0) p.onMint else p.textMuted,
+                            enabled = session.holderIndex == 0 && session.isRunning,
+                            animationsOn = animationsOn,
+                            onClick = {
+                                triggerBombFeedback(HapticEvent.SWIPE_STEP)
+                                session.passBomb(2)
+                            }
+                        )
+                    }
+                )
+            }
+            return
+        }
+    }
+
+    PinnedScreenScaffold(fillMaxViewport = session.phase == HotBombPhase.ACTIVE) {
         ScreenHeader(
             title = "Hot Bomb",
             backDescription = "Back",
@@ -2007,7 +2120,10 @@ fun BudgetDraftScreen(
         else -> null
     }
 
-    PinnedScreenScaffold(bottomBar = draftBottomBar) {
+    PinnedScreenScaffold(
+        fillMaxViewport = session.phase == BudgetDraftPhase.COMPARE,
+        bottomBar = draftBottomBar
+    ) {
         ScreenHeader(
             title = "\$20 Draft",
             backDescription = "Back",
@@ -3091,7 +3207,7 @@ fun SecretScaleScreen(
         LifecycleTimerTicker(timer = session.discussionTimer, feedback = feedback) {}
     }
 
-    PinnedScreenScaffold {
+    PinnedScreenScaffold(fillMaxViewport = session.phase in setOf(SecretScalePhase.CLUE_REVEAL, SecretScalePhase.GUESS, SecretScalePhase.REVEAL)) {
         ScreenHeader(
             title = "Secret Scale",
             backDescription = "Back",
@@ -3232,39 +3348,44 @@ fun SecretScaleScreen(
                 if (session.discussionSeconds > 0) {
                     RoundTimerBar(timer = session.discussionTimer, animationsOn = animationsOn, feedback = feedback)
                 }
-                ExpressiveHeroCard(cornerIndex = 2, containerColor = p.surface, blobColor = p.sky, animationsOn = animationsOn) {
-                    Column(Modifier.fillMaxWidth().padding(Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                        SectionLabel("${giver.name.uppercase()} GAVE A CLUE · DIAL YOUR GUESS", color = p.infoText)
-                        SecretScaleSpectrumBar(
-                            leftLabel = pair.leftLabel,
-                            rightLabel = pair.rightLabel,
-                            markerPos = session.guessValue,
-                            showTargetZones = false,
-                            secretTarget = 0,
-                            showGuessMarker = true,
-                            interactive = true,
+                SectionLabel("${giver.name.uppercase()} GAVE A CLUE · DIAL YOUR GUESS", color = p.infoText)
+                SpectrumDialCanvas(
+                    guessValue = session.guessValue,
+                    targetValue = null,
+                    revealTarget = false,
+                    leftLabel = pair.leftLabel,
+                    rightLabel = pair.rightLabel,
+                    animationsOn = animationsOn,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                SecretScaleSpectrumBar(
+                    leftLabel = pair.leftLabel,
+                    rightLabel = pair.rightLabel,
+                    markerPos = session.guessValue,
+                    showTargetZones = false,
+                    secretTarget = 0,
+                    showGuessMarker = true,
+                    interactive = true,
+                    animationsOn = animationsOn,
+                    onChangePos = { session.setGuess(it) }
+                )
+                Text(
+                    text = "Guess: ${session.guessValue} / 100",
+                    style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
+                    color = p.accentText,
+                    modifier = Modifier.align(Alignment.CenterHorizontally)
+                )
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    listOf(-5 to "-5", -1 to "-1", 1 to "+1", 5 to "+5").forEach { (delta, lbl) ->
+                        ExpressiveSecondaryButton(
+                            label = lbl,
                             animationsOn = animationsOn,
-                            onChangePos = { session.setGuess(it) }
+                            onClick = {
+                                feedback?.trigger(HapticEvent.TAP)
+                                session.nudgeGuess(delta)
+                            },
+                            modifier = Modifier.weight(1f)
                         )
-                        Text(
-                            text = "Guess: ${session.guessValue} / 100",
-                            style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
-                            color = p.accentText,
-                            modifier = Modifier.align(Alignment.CenterHorizontally)
-                        )
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-                            listOf(-5 to "-5", -1 to "-1", 1 to "+1", 5 to "+5").forEach { (delta, lbl) ->
-                                ExpressiveSecondaryButton(
-                                    label = lbl,
-                                    animationsOn = animationsOn,
-                                    onClick = {
-                                        feedback?.trigger(HapticEvent.TAP)
-                                        session.nudgeGuess(delta)
-                                    },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        }
                     }
                 }
                 ExpressivePrimaryButton(
@@ -3284,34 +3405,33 @@ fun SecretScaleScreen(
             SecretScalePhase.REVEAL -> {
                 val pair = session.currentScale ?: return@PinnedScreenScaffold
                 if (session.lastPoints >= 3) ConfettiOverlay(animationsOn = animationsOn)
-                ExpressiveHeroCard(cornerIndex = 3, containerColor = p.surfaceHigh, blobColor = if (session.lastPoints > 0) p.mint else p.pink, animationsOn = animationsOn) {
-                    Column(Modifier.fillMaxWidth().padding(Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                        SectionLabel(if (session.lastPoints == 4) "BULLSEYE!" else "TARGET REVEALED", color = if (session.lastPoints > 0) p.successText else p.dangerText)
-                        SecretScaleSpectrumBar(
-                            leftLabel = pair.leftLabel,
-                            rightLabel = pair.rightLabel,
-                            markerPos = session.guessValue,
-                            showTargetZones = true,
-                            secretTarget = session.secretTarget,
-                            showGuessMarker = true,
-                            interactive = false,
-                            animationsOn = animationsOn,
-                            onChangePos = {}
-                        )
-                        Text(
-                            text = "+${session.lastPoints} pt(s)!",
-                            style = MaterialTheme.typography.displayMedium.copy(fontFeatureSettings = "tnum"),
-                            color = if (session.lastPoints > 0) p.successText else p.dangerText,
-                            modifier = Modifier.align(Alignment.CenterHorizontally)
-                        )
-                        Text(
-                            text = "Target: ${session.secretTarget} · Guess: ${session.guessValue} (Distance: ${session.lastDistance}) · Total team score: ${session.teamScore}",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-                            color = p.text,
-                            textAlign = TextAlign.Center
-                        )
+                SpectrumDialCanvas(
+                    guessValue = session.guessValue,
+                    targetValue = session.secretTarget,
+                    revealTarget = true,
+                    leftLabel = pair.leftLabel,
+                    rightLabel = pair.rightLabel,
+                    animationsOn = animationsOn
+                )
+                ResultPop(popKey = "${session.currentRound}_${session.lastPoints}", animationsOn = animationsOn) {
+                    ExpressiveHeroCard(cornerIndex = 3, containerColor = p.surfaceHigh, blobColor = if (session.lastPoints > 0) p.mint else p.pink, animationsOn = animationsOn) {
+                        Column(Modifier.fillMaxWidth().padding(Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.sm), horizontalAlignment = Alignment.CenterHorizontally) {
+                            SectionLabel(if (session.lastPoints == 4) "BULLSEYE!" else "TARGET REVEALED", color = if (session.lastPoints > 0) p.successText else p.dangerText)
+                            Text(
+                                text = "+${session.lastPoints} pt(s)!",
+                                style = MaterialTheme.typography.displayMedium.copy(fontFeatureSettings = "tnum"),
+                                color = if (session.lastPoints > 0) p.successText else p.dangerText
+                            )
+                            Text(
+                                text = "Target: ${session.secretTarget} · Guess: ${session.guessValue} (Distance: ${session.lastDistance}) · Total team score: ${session.teamScore}",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                                color = p.text,
+                                textAlign = TextAlign.Center
+                            )
+                        }
                     }
                 }
+                Spacer(Modifier.weight(1f, fill = true))
                 val hasNext = session.currentRound < session.totalRounds
                 ExpressivePrimaryButton(
                     label = if (hasNext) "Next round (${session.currentRound + 1}/${session.totalRounds})" else "Play again",
@@ -3448,7 +3568,8 @@ fun GameNightScreen(
                     animationsOn = animationsOn,
                     onClick = {
                         feedback?.trigger(HapticEvent.CONFIRM)
-                        s.navigateTo(item.id)
+                        val dest = com.fakeframes.game.games.findGameDefinition(item.id)?.route ?: item.id
+                        s.navigateTo(dest)
                     }
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {

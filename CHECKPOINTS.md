@@ -219,3 +219,19 @@ No credentials, tokens, signing keystores, or private user data are recorded her
 - **Commands & test results:**
   - `.\gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:lintVitalRelease :app:connectedDebugAndroidTest :app:assembleDebug :app:assembleRelease --offline --no-daemon`: PASS (`50/50` JVM unit tests; `29/29` instrumented Android UI tests on `FakeFrames_Test` Android 16; `lintDebug` & `lintVitalRelease` 0 errors; signed `app-debug.apk` & `app-release.apk`).
   - Visually inspected 10 signed R8 release APK screenshots across Home (`16 GAMES`), Movie Impostor (`MOVIE POPULARITY`), Categorized 16-game Hub, `Game Night Playlist`, `Don't Say the Same`, `Two Truths and a Lie`, `Secret Scale`, `Question Impostor`, `Forbidden Words`, and `Stopwatch Impostor` timeline.
+
+
+---
+
+## Checkpoint 15 — 49-Game Expansion, 50/50 Split-Tabletop & Test Pruning (`CP34`–`CP39`)
+- **Date:** 2026-12-25
+- **Status:** COMPLETED (VERIFIED — SEE `checkpoints/PROGRESS.md` & `checkpoints/state.json`)
+- **Completed work:**
+  - Created Git checkpoint tag `pre-49-games-expansion` before modular expansion.
+  - Built 16 modular files under `app/src/main/java/com/fakeframes/game/games/` covering the searchable/filterable 49-game `GameHubScreen` (`2–20` players, `Chill / Spicy / 18+` gate with host confirmation, `All` + 7 categories, `HowToPlayBottomSheet` with persisted `"Skip the rules next time"`), House Rules (`FreeSkipTracker` 2 free skips then `-1 pt`, non-drinking group penalties), `AnimationKit` (stagger cards, result pop, reveal wipe, shuffle highlight, bar-grow votes, spectrum dial, night moon, mic waveform), and `SplitTabletopArena` (`50/50` 180°-rotated opposing pads for 2-player Rapid Duel, Hot Bomb Split Duel, and Couple Connection).
+  - Implemented all 49 games (`#1–#49`) across 9 shared engine families (`CardDeck`, `Voting`, `QuickFire`, `Intruder`, `BluffAndPick`, `DialAndGrid`, `HiddenRole`, `TeamTimer`, `Special`), including `#46 Reverse Voice` (`RECORD_AUDIO` runtime-gated PCM sample reversal strictly in RAM) and `#40 Codeword Teams` (`5x5` key-protected board), while keeping preserved modes, themes, Home 4-card entry, and 2-tab bottom navigation intact.
+  - Upgraded `PinnedScreenScaffold(fillMaxViewport = true)` and active play screens to utilize the full viewport without clipped controls or dead vertical space.
+  - Pruned redundant/trivial unit and duplicate UI tests (`PartyPackUiTest.kt` deleted; redundant token/duplicate palette/trivial formatting tests removed from `DesignSystemContrastTest.kt`, `GameStateTest.kt`, `PartyPackEngineTest.kt`) and replaced with high-signal fairness (`100,000` picks), contrast (`GameCategory.badgeColors`), engine invariant (`FortyNineGamesEngineTest.kt`), and Compose bounds/split-screen tests (`ExtraGamesUiTest.kt`).
+- **Commands & test results:**
+  - `.\gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:lintVitalRelease :app:connectedDebugAndroidTest :app:assembleDebug :app:assembleRelease --offline --no-daemon`: PASS (`53/53` JVM unit tests; `23/23` instrumented Compose/Android tests on `FakeFrames_Test` Android 16; `lintDebug` & `lintVitalRelease` 0 errors; signed Debug & R8 Release APKs built cleanly).
+  - Visually inspected 11 signed Release APK screenshots (`01`..`10` + `04b`) across Home, Hub (`All games` header + 2-line titles), How-To-Play bottom sheet, 50/50 rotated 2P split tabletops (`Rapid Duel`, `Hot Bomb Duel`), `Codeword Teams` `5x5` board & Spymaster key, `Spectrum Clue` dial/reveal, `Party Card Mix` dark theme, and `1280x800` tablet viewport; logcat showed `0` crashes and `0` StrictMode violations.

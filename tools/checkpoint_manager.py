@@ -44,6 +44,12 @@ CP_ORDER = [
     ("CP31", "Stage 4: Bluff & Deduction (Two Truths & a Lie, Question Impostor, Stopwatch Impostor timeline/decoy/monotonic)"),
     ("CP32", "Stage 5: Creativity & Challenges (Secret Scale 0-100 spectrum & Prove It! live bidding loop)"),
     ("CP33", "Stage 6: Categorized Party Pack hub (16 games), Game Night playlist, full tests, APKs & ZIP"),
+    ("CP34", "Phase 1: Audit 2P/full-screen layouts, test redundancy, and setup modular games package + checkpoints"),
+    ("CP35", "Phase 2: Build HouseRules, 49-game GameCatalog, All Games Hub, HowToPlay sheet, and split legacy games cleanly"),
+    ("CP36", "Phase 3: Build AnimationKit, SplitTabletopArena (50/50 2P screens), and full-height layout upgrades"),
+    ("CP37", "Phase 4a: Implement CardDeck, Voting, QuickFire, and BluffPick shared engines (Batches 1-3)"),
+    ("CP38", "Phase 4b: Implement Dial/Grid, HiddenRole, TeamTimer, and ReverseVoice/Random/3Way (Batches 4-6)"),
+    ("CP39", "Phase 5: Prune trivial tests, add fairness/UI/screen-usage tests, inspect screenshots, build APKs & ZIP"),
 ]
 
 

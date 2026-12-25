@@ -10,6 +10,25 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.fakeframes.game.games.BluffAndPickSession
+import com.fakeframes.game.games.BluffPickPhase
+import com.fakeframes.game.games.CardDeckPhase
+import com.fakeframes.game.games.CardDeckSession
+import com.fakeframes.game.games.DialAndGridSession
+import com.fakeframes.game.games.DialGridPhase
+import com.fakeframes.game.games.HiddenRolePhase
+import com.fakeframes.game.games.HiddenRoleSession
+import com.fakeframes.game.games.IntruderGamesSession
+import com.fakeframes.game.games.IntruderPhase
+import com.fakeframes.game.games.PartyHubState
+import com.fakeframes.game.games.QuickFirePhase
+import com.fakeframes.game.games.QuickFireSession
+import com.fakeframes.game.games.ReverseVoiceStage
+import com.fakeframes.game.games.SpecialGamesSession
+import com.fakeframes.game.games.TeamAndCodewordSession
+import com.fakeframes.game.games.TeamEnginePhase
+import com.fakeframes.game.games.VotingGamePhase
+import com.fakeframes.game.games.VotingGamesSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -239,6 +258,19 @@ class GameState(
     val gameNightSession = GameNightSession()
     val budgetDraftSession = BudgetDraftSession()
     val winkMurderSession = WinkMurderSession()
+    val hubState = PartyHubState(
+        prefs = appContextForPrefs?.getSharedPreferences("game_hub_prefs", android.content.Context.MODE_PRIVATE),
+        initialPlayers = 4
+    )
+    val cardDeckSession = CardDeckSession()
+    val votingGamesSession = VotingGamesSession()
+    val quickFireSession = QuickFireSession()
+    val intruderGamesSession = IntruderGamesSession()
+    val bluffPickSession = BluffAndPickSession()
+    val dialGridSession = DialAndGridSession()
+    val hiddenRoleSession = HiddenRoleSession()
+    val teamCodewordSession = TeamAndCodewordSession()
+    val specialGamesSession = SpecialGamesSession()
 
     var arcadeDeckLoading by mutableStateOf(false)
     var arcadeDeckItems by mutableStateOf<List<String>>(emptyList())
@@ -637,6 +669,22 @@ class GameState(
         twoTruthsSession.discussionTimer.pause(fromLifecycle = false)
         secretScaleSession.discussionTimer.pause(fromLifecycle = false)
         proveItSession.timer.pause(fromLifecycle = false)
+        cardDeckSession.openTableTimer.pause(fromLifecycle = false)
+        hiddenRoleSession.dayTimer.pause(fromLifecycle = false)
+        teamCodewordSession.timer.pause(fromLifecycle = false)
+        specialGamesSession.defendTimer.pause(fromLifecycle = false)
+        if (screen.startsWith("game_card/") && target != screen) cardDeckSession.resetMatch()
+        if (screen.startsWith("game_vote/") && target != screen) votingGamesSession.resetMatch()
+        if (screen.startsWith("game_quick/") && target != screen) quickFireSession.resetMatch()
+        if (screen.startsWith("game_intruder/") && target != screen) intruderGamesSession.resetMatch()
+        if (screen.startsWith("game_bluff/") && target != screen) bluffPickSession.resetMatch()
+        if (screen.startsWith("game_dial/") && target != screen) dialGridSession.resetMatch()
+        if (screen.startsWith("game_role/") && target != screen) hiddenRoleSession.resetMatch()
+        if (screen.startsWith("game_team/") && target != screen) teamCodewordSession.resetMatch()
+        if (screen.startsWith("game_special/") && target != screen) {
+            specialGamesSession.clearAllAudioBuffers()
+            specialGamesSession.defendTimer.stop()
+        }
         if (screen == "charades" && target != "charades") charadesSession.resetToSetup()
         if (screen == "forehead" && target != "forehead") foreheadSession.resetToSetup()
         if (screen == "forbidden" && target != "forbidden") forbiddenSession.resetToSetup()
@@ -782,7 +830,16 @@ class GameState(
         (screen == "secret_scale" && secretScaleSession.phase in setOf(SecretScalePhase.CLUE_HANDOFF, SecretScalePhase.CLUE_REVEAL, SecretScalePhase.GUESS)) ||
         (screen == "game_night" && gameNightSession.phase == GameNightPhase.RUNNING) ||
         (screen == "budget_draft" && budgetDraftSession.phase in setOf(BudgetDraftPhase.DRAFT_A, BudgetDraftPhase.HANDOFF_B, BudgetDraftPhase.DRAFT_B)) ||
-        (screen == "wink_murder" && winkMurderSession.phase in setOf(WinkMurderPhase.DEAL, WinkMurderPhase.LIVE_ROOM))
+        (screen == "wink_murder" && winkMurderSession.phase in setOf(WinkMurderPhase.DEAL, WinkMurderPhase.LIVE_ROOM)) ||
+        (screen.startsWith("game_card/") && cardDeckSession.phase in setOf(CardDeckPhase.HANDOFF_SECRET, CardDeckPhase.PLAY)) ||
+        (screen.startsWith("game_vote/") && votingGamesSession.phase in setOf(VotingGamePhase.ENTRY_PASS, VotingGamePhase.VOTE_PASS)) ||
+        (screen.startsWith("game_quick/") && quickFireSession.phase in setOf(QuickFirePhase.PLAY, QuickFirePhase.PASS_ENTRY, QuickFirePhase.MERGE_REVIEW)) ||
+        (screen.startsWith("game_intruder/") && intruderGamesSession.phase in setOf(IntruderPhase.PASS_REVEAL, IntruderPhase.CLUE_DISCUSSION, IntruderPhase.VOTE, IntruderPhase.WORD_LAST_GUESS)) ||
+        (screen.startsWith("game_bluff/") && bluffPickSession.phase in setOf(BluffPickPhase.HOLDER_OR_PASS, BluffPickPhase.PLAY, BluffPickPhase.VOTE_OR_MERGE)) ||
+        (screen.startsWith("game_dial/") && dialGridSession.phase in setOf(DialGridPhase.PASS_PRIVATE, DialGridPhase.PLAY)) ||
+        (screen.startsWith("game_role/") && hiddenRoleSession.phase in setOf(HiddenRolePhase.NIGHT_PASS, HiddenRolePhase.DAY_DEBATE, HiddenRolePhase.DAY_VOTE)) ||
+        (screen.startsWith("game_team/") && teamCodewordSession.phase in setOf(TeamEnginePhase.PREP_POOL, TeamEnginePhase.PLAY, TeamEnginePhase.CODEWORD_BOARD)) ||
+        (screen.startsWith("game_special/reverse_voice") && specialGamesSession.rvStage in setOf(ReverseVoiceStage.RECORD_ORIGINAL, ReverseVoiceStage.HEAR_REVERSED_IMITATE, ReverseVoiceStage.COMPARE_AND_VOTE))
 
     fun refreshArcadeDeck(
         deckType: ForeheadDeckType,

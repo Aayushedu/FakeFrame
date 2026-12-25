@@ -326,15 +326,18 @@ fun Game(
     }
 
     BackHandler(enabled = s.screen != "home") {
-        val backTarget = when (s.screen) {
-            "setup", "players", "settings", "party_hub" -> "home"
-            "library" -> s.libraryReturnScreen
-            "charades", "forehead", "forbidden", "likely", "categories",
-            "stopwatch", "hot_bomb", "prompt_impostor", "fact_fiction",
-            "wrong_answers", "prove_it", "budget_draft", "wink_murder",
-            "dont_say_same", "two_truths", "secret_scale", "game_night" -> "party_hub"
-            "party" -> "setup"
-            "result" -> "setup"
+        val backTarget = when {
+            s.screen in setOf("setup", "players", "settings", "party_hub") -> "home"
+            s.screen == "library" -> s.libraryReturnScreen
+            s.screen.startsWith("game_") -> "party_hub"
+            s.screen in setOf(
+                "charades", "forehead", "forbidden", "likely", "categories",
+                "stopwatch", "hot_bomb", "prompt_impostor", "fact_fiction",
+                "wrong_answers", "prove_it", "budget_draft", "wink_murder",
+                "dont_say_same", "two_truths", "secret_scale", "game_night"
+            ) -> "party_hub"
+            s.screen == "party" -> "setup"
+            s.screen == "result" -> "setup"
             else -> "setup"
         }
         navigate(backTarget)
@@ -423,10 +426,11 @@ fun Game(
                                         animationsOn = animationsOn,
                                         onShowHelp = { helpMode = "party" }
                                     )
-                                    "party_hub" -> PartyPackHubScreen(
+                                    "party_hub" -> com.fakeframes.game.games.GameHubScreen(
                                         s = s,
+                                        hubState = s.hubState,
                                         animationsOn = animationsOn,
-                                        onShowHelp = { helpMode = it }
+                                        onLaunchRoute = { route -> s.navigateTo(route) }
                                     )
                                     "charades" -> MovieCharadesScreen(
                                         s = s,
@@ -564,6 +568,107 @@ fun Game(
                                         onRequestLeave = { navigate("setup") }
                                     )
                                     "result" -> ResultScreen(s = s, animationsOn = animationsOn)
+                                    else -> when {
+                                        targetScreen.startsWith("game_card/") -> {
+                                            val gid = targetScreen.removePrefix("game_card/")
+                                            com.fakeframes.game.games.CardDeckGameScreen(
+                                                gameId = gid,
+                                                s = s,
+                                                session = s.cardDeckSession,
+                                                animationsOn = animationsOn,
+                                                onRequestLeave = { navigate("party_hub") },
+                                                onShowHelp = { helpMode = gid }
+                                            )
+                                        }
+                                        targetScreen.startsWith("game_vote/") -> {
+                                            val gid = targetScreen.removePrefix("game_vote/")
+                                            com.fakeframes.game.games.VotingGameScreen(
+                                                gameId = gid,
+                                                s = s,
+                                                session = s.votingGamesSession,
+                                                animationsOn = animationsOn,
+                                                onRequestLeave = { navigate("party_hub") },
+                                                onShowHelp = { helpMode = gid }
+                                            )
+                                        }
+                                        targetScreen.startsWith("game_quick/") -> {
+                                            val gid = targetScreen.removePrefix("game_quick/")
+                                            com.fakeframes.game.games.QuickFireGameScreen(
+                                                gameId = gid,
+                                                s = s,
+                                                session = s.quickFireSession,
+                                                animationsOn = animationsOn,
+                                                onRequestLeave = { navigate("party_hub") },
+                                                onShowHelp = { helpMode = gid }
+                                            )
+                                        }
+                                        targetScreen.startsWith("game_intruder/") -> {
+                                            val gid = targetScreen.removePrefix("game_intruder/")
+                                            com.fakeframes.game.games.IntruderGameScreen(
+                                                gameId = gid,
+                                                s = s,
+                                                session = s.intruderGamesSession,
+                                                animationsOn = animationsOn,
+                                                onRequestLeave = { navigate("party_hub") },
+                                                onShowHelp = { helpMode = gid }
+                                            )
+                                        }
+                                        targetScreen.startsWith("game_bluff/") -> {
+                                            val gid = targetScreen.removePrefix("game_bluff/")
+                                            com.fakeframes.game.games.BluffAndPickGameScreen(
+                                                gameId = gid,
+                                                s = s,
+                                                session = s.bluffPickSession,
+                                                animationsOn = animationsOn,
+                                                onRequestLeave = { navigate("party_hub") },
+                                                onShowHelp = { helpMode = gid }
+                                            )
+                                        }
+                                        targetScreen.startsWith("game_dial/") -> {
+                                            val gid = targetScreen.removePrefix("game_dial/")
+                                            com.fakeframes.game.games.DialAndGridGameScreen(
+                                                gameId = gid,
+                                                s = s,
+                                                session = s.dialGridSession,
+                                                animationsOn = animationsOn,
+                                                onRequestLeave = { navigate("party_hub") },
+                                                onShowHelp = { helpMode = gid }
+                                            )
+                                        }
+                                        targetScreen.startsWith("game_role/") -> {
+                                            val gid = targetScreen.removePrefix("game_role/")
+                                            com.fakeframes.game.games.HiddenRoleGameScreen(
+                                                gameId = gid,
+                                                s = s,
+                                                session = s.hiddenRoleSession,
+                                                animationsOn = animationsOn,
+                                                onRequestLeave = { navigate("party_hub") },
+                                                onShowHelp = { helpMode = gid }
+                                            )
+                                        }
+                                        targetScreen.startsWith("game_team/") -> {
+                                            val gid = targetScreen.removePrefix("game_team/")
+                                            com.fakeframes.game.games.TeamAndCodewordGameScreen(
+                                                gameId = gid,
+                                                s = s,
+                                                session = s.teamCodewordSession,
+                                                animationsOn = animationsOn,
+                                                onRequestLeave = { navigate("party_hub") },
+                                                onShowHelp = { helpMode = gid }
+                                            )
+                                        }
+                                        targetScreen.startsWith("game_special/") -> {
+                                            val gid = targetScreen.removePrefix("game_special/")
+                                            com.fakeframes.game.games.SpecialGameScreen(
+                                                gameId = gid,
+                                                s = s,
+                                                session = s.specialGamesSession,
+                                                animationsOn = animationsOn,
+                                                onRequestLeave = { navigate("party_hub") },
+                                                onShowHelp = { helpMode = gid }
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -657,6 +762,19 @@ fun Game(
 
     if (helpMode != null) {
         val mode = helpMode!!
+        val catalogDef = com.fakeframes.game.games.findGameDefinition(mode)
+        if (catalogDef != null) {
+            com.fakeframes.game.games.HowToPlayBottomSheet(
+                game = catalogDef,
+                animationsOn = animationsOn,
+                onDismiss = { helpMode = null },
+                onStartGame = { helpMode = null },
+                onSkipRulesNextTime = {
+                    s.hubState.setSkipRules(catalogDef.id, true)
+                    helpMode = null
+                }
+            )
+        } else {
         val (title, body) = when (mode) {
             "movie" -> "How to play · Movie Impostor" to
                 "Choose 3–20 players and movie filters. Everyone passes the phone and checks their private card: crew players see the movie title, release year, cast, director, and genres; impostors see only the movie's genre and main actor. One player kicks off the discussion clockwise, then everyone votes privately. Winning team players earn +1 point each; ties earn 0 points."
@@ -714,5 +832,6 @@ fun Game(
                 )
             }
         )
+        }
     }
 }

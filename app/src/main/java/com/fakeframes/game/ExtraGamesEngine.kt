@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.fakeframes.game.games.allPartyGames
 import kotlin.math.abs
 import kotlin.random.Random
 
@@ -1684,24 +1685,16 @@ data class GameNightItem(
     val category: String
 )
 
-val partyGameCatalog: List<GameNightItem> = listOf(
-    GameNightItem("dont_say_same", "Don't Say the Same", 2, "~5 min", "Quick & Funny"),
-    GameNightItem("hot_bomb", "Hot Bomb", 2, "~4 min", "Quick & Funny"),
-    GameNightItem("wrong_answers", "Wrong Answers Only", 2, "~4 min", "Quick & Funny"),
-    GameNightItem("prompt_impostor", "Question Impostor", 3, "~7 min", "Bluff & Deduction"),
-    GameNightItem("stopwatch", "Stopwatch Impostor", 3, "~6 min", "Bluff & Deduction"),
-    GameNightItem("two_truths", "Two Truths and a Lie", 2, "~8 min", "Bluff & Deduction"),
-    GameNightItem("charades", "Movie Charades", 2, "~6 min", "Movie & Performance"),
-    GameNightItem("forbidden", "Forbidden Words", 2, "~6 min", "Movie & Performance"),
-    GameNightItem("prove_it", "Prove It!", 2, "~5 min", "Creativity & Challenges"),
-    GameNightItem("secret_scale", "Secret Scale", 2, "~7 min", "Creativity & Challenges"),
-    GameNightItem("forehead", "Forehead Guess", 2, "~5 min", "Classic Favorites"),
-    GameNightItem("likely", "Most Likely To", 3, "~5 min", "Classic Favorites"),
-    GameNightItem("categories", "Categories Countdown", 2, "~4 min", "Classic Favorites"),
-    GameNightItem("fact_fiction", "Fact or Fiction", 3, "~6 min", "Classic Favorites"),
-    GameNightItem("budget_draft", "\$20 Draft", 2, "~5 min", "Classic Favorites"),
-    GameNightItem("wink_murder", "Wink Murder", 4, "~6 min", "Classic Favorites")
-)
+val partyGameCatalog: List<GameNightItem>
+    get() = allPartyGames.map {
+        GameNightItem(
+            id = it.id,
+            title = it.title,
+            minPlayers = it.minPlayers,
+            durationLabel = it.durationLabel,
+            category = it.legacyCategoryLabel
+        )
+    }
 
 fun recommendNextPartyGames(
     playerCount: Int,

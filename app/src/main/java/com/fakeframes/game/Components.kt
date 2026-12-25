@@ -29,6 +29,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -1046,27 +1047,54 @@ fun StaggeredEntry(
 fun PinnedScreenScaffold(
     modifier: Modifier = Modifier,
     hasOuterBottomNav: Boolean = false,
+    fillMaxViewport: Boolean = false,
     bottomBar: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val p = LocalFakeFramePalette.current
     val scrollState = rememberScrollState()
     Column(modifier = modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(scrollState)
-                .padding(horizontal = Spacing.gutter, vertical = Spacing.lg),
-            verticalArrangement = Arrangement.spacedBy(Spacing.lg)
-        ) {
-            content()
-            if (bottomBar == null && !hasOuterBottomNav) {
-                Spacer(
-                    Modifier
+        if (fillMaxViewport) {
+            BoxWithConstraints(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
                         .fillMaxWidth()
-                        .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
-                )
+                        .verticalScroll(scrollState)
+                        .heightIn(min = maxHeight)
+                        .padding(horizontal = Spacing.gutter, vertical = Spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.lg)
+                ) {
+                    content()
+                    if (bottomBar == null && !hasOuterBottomNav) {
+                        Spacer(
+                            Modifier
+                                .fillMaxWidth()
+                                .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
+                        )
+                    }
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(scrollState)
+                    .padding(horizontal = Spacing.gutter, vertical = Spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(Spacing.lg)
+            ) {
+                content()
+                if (bottomBar == null && !hasOuterBottomNav) {
+                    Spacer(
+                        Modifier
+                            .fillMaxWidth()
+                            .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
+                    )
+                }
             }
         }
         if (bottomBar != null) {

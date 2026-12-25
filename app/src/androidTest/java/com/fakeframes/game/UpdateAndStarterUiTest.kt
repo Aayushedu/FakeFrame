@@ -146,7 +146,7 @@ class UpdateAndStarterUiTest {
         composeRule.onNodeWithText("Party Pack").performScrollTo().performClick()
         composeRule.onAllNodesWithContentDescription("Settings").assertCountEquals(0)
         composeRule.onAllNodesWithText("Choose theme").assertCountEquals(0)
-        composeRule.onNodeWithContentDescription("Back to Home").performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription("Back to Home").performClick()
 
         // Start a Movie Impostor round -> reveal -> check displayed starter is not in impostors
         composeRule.onNodeWithText("Movie Impostor").performScrollTo().performClick()

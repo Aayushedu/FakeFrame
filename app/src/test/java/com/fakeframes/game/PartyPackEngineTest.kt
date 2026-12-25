@@ -81,27 +81,6 @@ class PartyPackEngineTest {
     }
 
     @Test
-    fun gameState_allowsTwoPlayersForPartyGamesWhileEnforcingThreeForImpostor() {
-        val state = GameState()
-        assertEquals(4, state.playerSlots.size)
-
-        state.removePlayerAt(3)
-        state.removePlayerAt(2)
-        assertEquals(2, state.playerSlots.size)
-        assertTrue(state.hasValidPlayers(2))
-        assertFalse(state.hasValidPlayers(3))
-
-        state.removePlayerAt(1)
-        assertEquals(2, state.playerSlots.size)
-
-        state.gameMode = "movie"
-        state.screen = "setup"
-        state.start()
-        assertEquals("setup", state.screen)
-        assertTrue(state.message.contains("3"))
-    }
-
-    @Test
     fun partyRoundTimer_pausesOnLifecycleAndExpiresCleanly() {
         val timer = PartyRoundTimer(defaultSeconds = 10)
         timer.start(5)

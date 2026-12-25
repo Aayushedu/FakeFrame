@@ -426,14 +426,14 @@ fun HomeScreen(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                         Text("Party Pack", style = MaterialTheme.typography.headlineSmall, color = p.onSky)
                         Text(
-                            "16 offline party games · Don't Say the Same, Hot Bomb, Secret Scale & more.",
+                            "49 offline party games · Quick-fire, Bluffing, Teams, Roles & Talk decks.",
                             style = MaterialTheme.typography.bodySmall,
                             color = p.onSky.copy(alpha = 0.88f)
                         )
                     }
                     Surface(shape = FakeFrameShapes.pill, color = Color(0xFF06203F).copy(alpha = 0.88f)) {
                         Text(
-                            text = "16 GAMES",
+                            text = "49 GAMES",
                             color = Color.White,
                             style = MaterialTheme.typography.labelSmall,
                             modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 2.dp)

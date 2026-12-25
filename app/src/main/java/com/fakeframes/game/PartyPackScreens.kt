@@ -810,7 +810,7 @@ fun MovieCharadesScreen(
         }.name
     }
 
-    PinnedScreenScaffold {
+    PinnedScreenScaffold(fillMaxViewport = session.phase == CharadesPhase.PLAYING) {
         ScreenHeader(
             title = "Movie Charades",
             backDescription = "Back",
@@ -984,7 +984,9 @@ fun MovieCharadesScreen(
                     containerColor = p.surfaceHighest,
                     blobColor = p.coral,
                     animationsOn = animationsOn,
-                    modifier = Modifier.elasticSwipeGesture(
+                    modifier = Modifier
+                        .weight(1f, fill = true)
+                        .elasticSwipeGesture(
                         enabled = true,
                         animationsOn = animationsOn,
                         onSwipeRight = {
@@ -1160,7 +1162,7 @@ fun ForeheadGuessScreen(
         PlayerSlot(1, "Player 1")
     }
 
-    PinnedScreenScaffold {
+    PinnedScreenScaffold(fillMaxViewport = session.phase == ForeheadPhase.PLAYING) {
         ScreenHeader(
             title = "Forehead Guess",
             backDescription = "Back",
@@ -1369,7 +1371,9 @@ fun ForeheadGuessScreen(
                     containerColor = p.mint,
                     blobColor = p.sky,
                     animationsOn = animationsOn,
-                    modifier = Modifier.elasticSwipeGesture(
+                    modifier = Modifier
+                        .weight(1f, fill = true)
+                        .elasticSwipeGesture(
                         enabled = true,
                         animationsOn = animationsOn,
                         onSwipeRight = {
@@ -1386,7 +1390,7 @@ fun ForeheadGuessScreen(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 190.dp)
+                            .heightIn(min = 240.dp)
                             .padding(horizontal = Spacing.gutter, vertical = Spacing.xl)
                     ) {
                         Text(
@@ -1394,8 +1398,8 @@ fun ForeheadGuessScreen(
                             color = p.onMint,
                             fontFamily = BricolageFontFamily,
                             fontWeight = FontWeight.ExtraBold,
-                            fontSize = 32.sp,
-                            lineHeight = 38.sp,
+                            fontSize = 38.sp,
+                            lineHeight = 44.sp,
                             textAlign = TextAlign.Center
                         )
                     }
@@ -1510,7 +1514,7 @@ fun ForbiddenWordsScreen(
         }.name
     }
 
-    PinnedScreenScaffold {
+    PinnedScreenScaffold(fillMaxViewport = session.phase == ForbiddenPhase.PLAYING) {
         ScreenHeader(
             title = "Forbidden Words",
             backDescription = "Back",
@@ -1661,6 +1665,7 @@ fun ForbiddenWordsScreen(
 
                 AnimatedContent(
                     targetState = card,
+                    modifier = Modifier.weight(1f, fill = true),
                     transitionSpec = {
                         if (animationsOn) (fadeIn(tween(200)) + scaleIn(tween(200), 0.96f)) togetherWith fadeOut(tween(130))
                         else fadeIn(tween(0)) togetherWith fadeOut(tween(0))
@@ -2279,7 +2284,7 @@ fun CategoriesCountdownScreen(
         }
     }
 
-    PinnedScreenScaffold {
+    PinnedScreenScaffold(fillMaxViewport = session.phase == CategoriesPhase.PLAYING) {
         ScreenHeader(
             title = "Categories Countdown",
             backDescription = "Back",

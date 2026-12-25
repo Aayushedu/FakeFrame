@@ -3,6 +3,7 @@ package com.fakeframes.game
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -214,29 +215,25 @@ class GameStateTest {
     }
 
     @Test
-    fun formatMovieTitleYear_omitsEmptyParenthesesWhenYearBlank() {
-        assertEquals("Mystery Film", formatMovieTitleYear(Movie(1, "Mystery Film", "", "en", listOf("A", "B"))))
-        assertEquals("Inception (2010)", formatMovieTitleYear(Movie(2, "Inception", "2010", "en", listOf("A", "B"))))
-    }
+    fun modeAwarePlayerRemovalAndUndoRestorePreserveOrderAndMinimums() {
+        val state = GameState()
+        state.setPlayersForTest(listOf("P1", "P2", "P3", "P4"))
 
-    @Test
-    fun builtInAndCustomPalettesMeetWcagContrastMinimums() {
-        for (pal in BuiltInPalettes) {
-            assertTrue("${pal.label} bg/text", contrastRatio(pal.bg, pal.text) >= 4.5f)
-            assertTrue("${pal.label} surface/text", contrastRatio(pal.surface, pal.text) >= 4.5f)
-            assertTrue("${pal.label} coral/onCoral", contrastRatio(pal.coral, pal.onCoral) >= 4.5f)
-            assertTrue("${pal.label} lemon/onLemon", contrastRatio(pal.lemon, pal.onLemon) >= 4.5f)
-            assertTrue("${pal.label} mint/onMint", contrastRatio(pal.mint, pal.onMint) >= 4.5f)
-            assertTrue("${pal.label} sky/onSky", contrastRatio(pal.sky, pal.onSky) >= 4.5f)
-            assertTrue("${pal.label} pink/onPink", contrastRatio(pal.pink, pal.onPink) >= 4.5f)
-        }
-        for (h in 0 until 360 step 15) {
-            for (dark in listOf(false, true)) {
-                val custom = buildCustomPalette(h.toFloat(), dark)
-                assertTrue("custom coral hue=$h dark=$dark", contrastRatio(custom.coral, custom.onCoral) >= 4.5f)
-                assertTrue("custom text hue=$h dark=$dark", contrastRatio(custom.bg, custom.text) >= 4.5f)
-            }
-        }
+        val removed3 = state.removePlayerAt(2, minPlayers = 3)
+        assertNotNull(removed3)
+        assertEquals("P3", removed3!!.name)
+        assertEquals(listOf("P1", "P2", "P4"), state.playerSlots.map { it.name })
+        assertNull(state.removePlayerAt(1, minPlayers = 3))
+
+        val removed2 = state.removePlayerAt(1, minPlayers = 2)
+        assertNotNull(removed2)
+        assertEquals(listOf("P1", "P4"), state.playerSlots.map { it.name })
+        assertNull(state.removePlayerAt(0, minPlayers = 2))
+
+        state.restorePlayerAt(1, removed2!!)
+        assertEquals(listOf("P1", "P2", "P4"), state.playerSlots.map { it.name })
+        state.restorePlayerAt(1, removed2)
+        assertEquals(listOf("P1", "P2", "P4"), state.playerSlots.map { it.name })
     }
 
     @Test

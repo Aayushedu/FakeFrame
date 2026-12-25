@@ -1,8 +1,8 @@
 # Fake Frame — Offline Malayalam Database Progress
 
-- **Updated (UTC):** 2026-12-24T17:54:33Z
+- **Updated (UTC):** 2026-12-25T11:57:55Z
 - **Paused:** `False`
-- **Git:** branch=`main`, commit=`a6593b2`, dirty=`True`
+- **Git:** branch=`main`, commit=`db94334`, dirty=`True`
 
 ## Checkpoints
 
@@ -458,6 +458,60 @@
   - Verified 50 unit tests, 29 UI tests, lint clean, signed release/debug APKs, and 10 screenshots
 - **Next action:** Delivered CP28-CP33 complete expansion and packaged artifacts.
 
+### CP34 — Phase 1: Audit 2P/full-screen layouts, test redundancy, and setup modular games package + checkpoints `[DONE]` (completed)
+- **Last update:** 2026-12-25T08:09:30Z
+- **Completed:**
+  - Created pre-49-games-expansion git tag
+  - Audited PinnedScreenScaffold scroll weight bug cramping 2P Hot Bomb Duel and card layouts
+  - Audited 50 unit tests and 29 UI tests to prune trivial checks and focus on fairness/contrast/end-to-end UX
+- **Next action:** Implement HouseRules, GameCatalog (all 49 games), GameHubScreen, and HowToPlaySheet
+
+### CP35 — Phase 2: Build HouseRules, 49-game GameCatalog, All Games Hub, HowToPlay sheet, and split legacy games cleanly `[DONE]` (completed)
+- **Last update:** 2026-12-25T08:26:07Z
+- **Completed:**
+  - Created HouseRules (ContentLevel, GroupPenalty, FreeSkipTracker, PartyHubState)
+  - Created GameCatalog (all 49 games #1-#49) deriving partyGameCatalog
+  - Created HowToPlaySheet & GameHubScreen (All games + Search + 48dp Players stepper + 18+ gate)
+
+### CP36 — Phase 3: Build AnimationKit, SplitTabletopArena (50/50 2P screens), and full-height layout upgrades `[DONE]` (completed)
+- **Last update:** 2026-12-25T08:26:07Z
+- **Completed:**
+  - Created AnimationKit (StaggerIn, DealCard, ResultPop, RevealWipe, ShuffleHighlight, BarGrowVoteRow, SpectrumDialCanvas, NightMoonHeader, LiveWaveformBars)
+  - Added PinnedScreenScaffold fillMaxViewport + SplitTabletopArena 50/50 2P rotated halves
+  - Upgraded Hot Bomb Duel, Secret Scale, Charades, Forehead, Forbidden, Budget Draft screen usage
+
+### CP37 — Phase 4a: Implement CardDeck, Voting, QuickFire, and BluffPick shared engines (Batches 1-3) `[DONE]` (completed)
+- **Last update:** 2026-12-25T08:26:07Z
+- **Completed:**
+  - Implemented Batch 1 CardDeck & Voting engines (12 games + 40-prompt Chill/Spicy banks)
+  - Implemented Batch 2 QuickFire & Intruder engines (#9, #23 50/50 Duel, #33, #42, #44, #45)
+  - Implemented Batch 3 BluffAndPick engines (#8, #10, #16, #30, #31, #36, #37 with verified facts)
+
+### CP38 — Phase 4b: Implement Dial/Grid, HiddenRole, TeamTimer, and ReverseVoice/Random/3Way (Batches 4-6) `[DONE]` (completed)
+- **Last update:** 2026-12-25T08:26:07Z
+- **Completed:**
+  - Implemented Batch 4 Dial/Grid (#15 Intensity Lineup, #39 Self-View Grid)
+  - Implemented Batch 5 HiddenRole & Team/Codeword (#21, #22 uniform Night privacy, #11 draw pad, #25, #40 5x5)
+  - Implemented Batch 6 Special (#46 Reverse Voice RAM PCM + RECORD_AUDIO, #47 Picker, #48 3-Way Choice)
+
+### CP39 — Phase 5: Prune trivial tests, add fairness/UI/screen-usage tests, inspect screenshots, build APKs & ZIP `[DONE]` (completed)
+- **Last update:** 2026-12-25T11:57:55Z
+- **Completed:**
+  - Pruned trivial/duplicate unit and UI tests (deleted PartyPackUiTest.kt; trimmed redundant checks from DesignSystemContrastTest.kt, GameStateTest.kt, PartyPackEngineTest.kt)
+  - Added high-signal FortyNineGamesEngineTest.kt (7 tests including 100k-pick fairness) and ExtraGamesUiTest.kt (4 focused E2E/split-screen/hub tests)
+  - Polished All games header headlineMedium sizing and 2-line GameCatalogRow titles after live screenshot inspection
+  - Verified 53/53 JVM unit tests, 23/23 instrumented UI tests, lintDebug, lintVitalRelease, assembleDebug, assembleRelease, and 11 Release APK screenshots
+- **Artifacts:**
+  - `FakeFrame-debug.apk`
+  - `FakeFrame-release.apk`
+  - `FakeFrame-Android-Source.zip`
+- **Validation:**
+  - :app:testDebugUnitTest -> 53/53 passed, 0 failed, 0 skipped
+  - :app:connectedDebugAndroidTest -> 23/23 passed, 0 failed, 0 skipped on FakeFrames_Test (Android 16)
+  - :app:lintDebug and :app:lintVitalRelease -> 0 errors
+  - 11 signed R8 Release APK screenshots inspected across phone and 1280x800 tablet layouts; 0 logcat crashes or StrictMode violations
+- **Next action:** Deliver APKs, clean source ZIP, and final verification report
+
 ## Metrics
 
 - **raw_imdb_bytes:** `1961897058`
@@ -480,6 +534,8 @@
 - **updated_release_apk_bytes:** `9721794`
 - **five_games_debug_apk_bytes:** `13397871`
 - **five_games_release_apk_bytes:** `9852866`
-- **unit_tests_passed:** `42/42`
-- **ui_tests_passed:** `29/29`
+- **unit_tests_passed:** `53`
+- **ui_tests_passed:** `23`
 - **party_pack_games:** `13`
+- **lint_errors:** `0`
+- **party_games_count:** `49`

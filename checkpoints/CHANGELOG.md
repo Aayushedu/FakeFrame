@@ -91,3 +91,15 @@
   - `app/src/main/java/com/fakeframes/game/PartyPackScreens.kt`
   - `app/src/main/java/com/fakeframes/game/ExtraGamesEngine.kt`
   - `app/src/main/java/com/fakeframes/game/ExtraGamesScreens.kt`
+- **2026-12-25T11:57:55Z** [CP39]: Completed CP34-CP39: 49-game Party Pack, Game Hub, Animation Kit, 50/50 Split Tabletop, test pruning & verification
+  - `app/src/main/AndroidManifest.xml`
+  - `app/src/main/java/com/fakeframes/game/Components.kt`
+  - `app/src/main/java/com/fakeframes/game/ExtraGamesEngine.kt`
+  - `app/src/main/java/com/fakeframes/game/ExtraGamesScreens.kt`
+  - `app/src/main/java/com/fakeframes/game/GameState.kt`
+  - `app/src/main/java/com/fakeframes/game/MainActivity.kt`
+  - `app/src/main/java/com/fakeframes/game/PartyPackScreens.kt`
+  - `app/src/main/java/com/fakeframes/game/Screens.kt`
+  - `app/src/main/java/com/fakeframes/game/games/`
+  - `app/src/test/java/com/fakeframes/game/FortyNineGamesEngineTest.kt`
+  - `app/src/androidTest/java/com/fakeframes/game/ExtraGamesUiTest.kt`
