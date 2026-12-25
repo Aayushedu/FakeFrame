@@ -1,8 +1,8 @@
 {
   "versionCode": 3,
   "versionName": "2.1.0",
-  "apkUrl": "https://github.com/<user>/<repo>/releases/download/v2.1.0/FakeFrame-release.apk",
-  "notes": "Non-impostor starter spotlight, unified Settings hub, in-app updates, and smoother performance.",
+  "apkUrl": "https://github.com/Aayushedu/FakeFrame/releases/download/v2.1.0/FakeFrame-release.apk",
+  "notes": "49-game offline Party Pack Hub, 50/50 split-tabletop 2P modes, Reverse Voice Challenge, Codeword Teams 5x5, Game Night bounds & cached catalog, and priority lint/UI polish.",
   "mandatory": false,
-  "sha256": "<sha256-of-signed-release-apk>"
+  "sha256": "4ca124511ce8e57e36bdcf18785728144c59f320e495774cb4a89a36d7284738"
 }

@@ -34,9 +34,9 @@ import java.net.UnknownHostException
 import java.security.MessageDigest
 import java.util.Locale
 
-// Update this URL after pushing your repository to GitHub (pointing to updates/latest.json on main).
+// Raw GitHub URL pointing to updates/latest.json on main for in-app updates.
 const val UPDATE_MANIFEST_URL =
-    "https://raw.githubusercontent.com/<user>/<repo>/main/updates/latest.json"
+    "https://raw.githubusercontent.com/Aayushedu/FakeFrame/main/updates/latest.json"
 
 private const val UPDATE_CHECK_TIMEOUT_MS = 5_000
 private const val UPDATE_DOWNLOAD_READ_TIMEOUT_MS = 20_000
