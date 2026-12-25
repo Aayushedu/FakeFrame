@@ -1,71 +1,93 @@
-# Fake Frame — Android
+<div align="center">
 
-Native Kotlin + Jetpack Compose + Material 3 Expressive offline pass-and-play party game collection for Android 6.0+ (`minSdk = 23`, `compileSdk = 36`, `targetSdk = 36`), preserving existing player/movie/deck data schemas across updates.
+<img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png" width="112" alt="Fake Frame app icon">
 
-## Stack, Assets & Permissions
+# Fake Frame
 
-- **UI Stack:** Native Android (Kotlin + Jetpack Compose + Material 3 Expressive) with shared design tokens (`Spacing`, `SizeTokens`, `FakeFrameShapes`, `MotionTokens`), GPU-accelerated micro-animations, and full-viewport / 50-50 split-tabletop 2-player layouts.
-- **Bundled Offline Assets:** `Bricolage Grotesque` (Bold/ExtraBold) and `DM Sans` (Regular/Medium/Bold) in `app/src/main/res/font/`, synthesized WAV sound effects in `app/src/main/res/raw/`, and offline SQLite movie catalog in `app/src/main/assets/movies.db`.
-- **Permissions:**
-  - `INTERNET`: Key-free **Wikidata Action API** movie sync/refresh and GitHub release manifest update checks only.
-  - `VIBRATE`: Haptic feedback cues (respecting the in-app toggle).
-  - `REQUEST_INSTALL_PACKAGES`: Installing user-confirmed APK updates via `FileProvider`.
-  - `RECORD_AUDIO`: Requested at runtime **only inside #46 Reverse Voice Challenge**; captures short 4-second PCM clips strictly in memory (`ShortArray`), reverses them in RAM, and zeroes buffers on exit—zero audio files are saved to disk or uploaded.
-- **Data Preservation:** Keeps `com.fakeframes.game`, existing `SharedPreferences` (`players`, `appearance`, `movie_filters`, `party_prompts`, `party_game_prefs`, `game_hub_prefs`, `app_updates`), and `files/wikidata-genres.json` compatible across updates, with `allowBackup="false"` and explicit `data_extraction_rules.xml`.
+**One phone. Your people. 3 signature modes + 49 Party Pack games.**
 
-## Build & Sign Commands
+Bluff your way through movie clues, beat the clock, act out a scene or find out who knows the group best.
 
-Requires **JDK 17**, **Android SDK 36** (`platforms;android-36`, `build-tools;35.0.0`), and the bundled **Gradle 8.11.1** wrapper:
+[![Download APK](https://img.shields.io/badge/Download-Android%20APK-635BFF?style=for-the-badge)](https://github.com/Aayushedu/FakeFrame/releases/latest)
 
-```bash
-# Build debug APK (debug-signed)
-./gradlew assembleDebug
+Android 6.0+ · Local multiplayer · Offline games
 
-# Run JVM unit tests and Android Lint
-./gradlew testDebugUnitTest lintDebug
+</div>
 
-# Run instrumentation UI tests on a connected device/emulator
-./gradlew connectedDebugAndroidTest
+---
 
-# Build and sign a release APK (after configuring signingConfig or signing with apksigner)
-./gradlew assembleRelease
-apksigner sign --ks path/to/release.jks --out app-release-signed.apk app/build/outputs/apk/release/app-release-unsigned.apk
+## Ready for game night?
+
+1. **Download** the APK from the [latest release](https://github.com/Aayushedu/FakeFrame/releases/latest).
+2. **Install** it on your Android phone. If prompted, allow installs from the app you used to open the APK.
+3. **Add players** and pick a mode on Home or open **Party Pack**.
+4. **Read How to Play**, start the round and pass the phone when prompted.
+
+Most games need just one shared phone. Grab a few friends and let the guessing begin.
+
+## Pick your kind of fun
+
+| If your group likes… | Try… |
+| --- | --- |
+| 🎬 Movies and acting | Movie Impostor, Three-Round Charades, Forehead Guessing, Forbidden Clues |
+| 🕵️ Bluffing | Word Impostor, Word Intruder, Similar Question Intruder, City Undercover |
+| ⚡ Quick reactions | Wrong Answers Only, Category Fuse (Hot Bomb), Rapid Duel, Letter Sprint |
+| 💬 Getting to know each other | Two Truths and a Lie, Most Likely, Never Have I Ever, Choose One |
+| 🎨 Creative challenges | Spectrum Clue, Secret Scale (1-10 Lineup), Budget Draft, Comedy Vote |
+| 🎉 Taking it easy | Spill or Thrill, Deep Questions, Random Picker, Anonymous Vote |
+
+Explore the full 49-game collection in the **Party Pack** hub alongside the 3 signature modes on Home. Use player-count, search, and content filters to fit the room, or build a **Game Night** playlist with shared session scores.
+
+## Made for your group
+
+- **Pass and play** — private role cards and ballots keep secrets hidden during handoffs.
+- **Face-to-face 2-player modes** — split-tabletop modes like **Hot Bomb Duel** and **Rapid Duel** rotate the top half 180° for across-the-table play on one phone.
+- **Play offline** — locally available games, word packs, and bundled movies work without an internet connection. Wikidata movie syncing and GitHub update checks require internet access.
+- **Set the mood** — pick a theme and tune animations, sound effects and haptics in **Settings**.
+- **Choose your content** — start with **Chill** prompts or switch to **Spicy** and host-confirmed **18+** decks inside the Party Pack hub.
+- **Bring your own prompts** — add Truth or Dare prompts inside **Spill or Thrill** or import a plain text file.
+- **Try a voice challenge** — **Reverse Voice Challenge** uses microphone permission (`RECORD_AUDIO`) to capture and reverse short clips strictly in RAM—no audio is saved to disk or uploaded.
+
+## Your own Truth or Dare deck
+
+Create a plain text file with one prompt per line, then import it in **Spill or Thrill**.
+
+```text
+Truth: What is your favourite party snack?
+Dare: Give a dramatic ten-second acceptance speech.
 ```
 
-- Debug APK output: `app/build/outputs/apk/debug/app-debug.apk`
-- Signed release APK output: `app/build/outputs/apk/release/app-release.apk` (when `RELEASE_*` keys are configured in gitignored `local.properties` or env)
+You can also use [the sample deck](sample_truth_or_dare.txt).
 
-## In-App Updates & Release Checklist
+## Installing updates
 
-Update checks use `UPDATE_MANIFEST_URL` in [`AppUpdater.kt`](app/src/main/java/com/fakeframes/game/AppUpdater.kt) pointing to `updates/latest.json` on GitHub (`raw.githubusercontent.com`). Never change `applicationId` (`com.fakeframes.game`) or switch signing keystores, or friends cannot install updates in place.
+Fake Frame can check for new releases directly in **Settings → Check for updates** (verified by SHA-256 against [`updates/latest.json`](updates/latest.json)), or you can download a newer APK from [Releases](https://github.com/Aayushedu/FakeFrame/releases). Android can update the installed app in place when the new version shares the same signing key. Uninstalling the app clears saved players, custom decks, and cached movies.
 
-1. Bump `versionCode` (integer) and `versionName` in `app/build.gradle.kts`.
-2. Build signed release APK: `./gradlew assembleRelease` (keep keystore and passwords outside Git in `local.properties` / environment variables).
-3. Compute hash: `sha256sum app/build/outputs/apk/release/app-release.apk`.
-4. Create a GitHub Release (tag `v<versionName>`) and attach `app-release.apk`.
-5. Update `updates/latest.json` (`versionCode`, `versionName`, `apkUrl`, `notes`, `mandatory`, `sha256`) for `Aayushedu/FakeFrame` (already wired in `UPDATE_MANIFEST_URL`).
-6. Open an older installed build (with the same signing key) to confirm the update dialog appears and installs cleanly over the top.
+## For developers
 
-## Gameplay & Features
+Fake Frame is a native Android project written in Kotlin with Jetpack Compose and Material 3.
 
-### Core Modes on Home
+You need **JDK 17** and **Android SDK Platform 36** (`minSdk = 23`, `targetSdk = 36`), using the included **Gradle 8.11.1** wrapper. Open the project root in Android Studio or run from a terminal:
 
-- **Movie Impostor (3–20 players):** Private 3D card-flip reveals (`1..N` impostors), secret discussion, private ballot with self-vote block, multi-impostor ties, and session scoreboard (`+1 pt` per winning player, `0 pt` on ties). Combines **671 offline verified Malayalam films (2000–2026)** in `movies.db` (indexed SQLite queried on `Dispatchers.IO`), **51 curated offline starter movies**, `Popular Hits` / `Balanced` / `Full Library` popularity tiers, and key-free **Wikidata Action API** downloads/refresh (`CC0 1.0`). Impostors receive strictly the film's genre and main actor only; Crew sees title, release year, cast, director, and genres.
-- **Word Impostor (3–20 players):** Completely offline categories (`Random`, `Animals`, `Objects`, `Jobs`, `Food`, `Nature`, `Places`) with toggleable category hints and non-repeating round picks.
-- **Truth or Dare — Spill or Thrill (2–20 players):** Powered solely by participant-supplied prompts entered in-app or imported from `.txt` (`Truth: ...` / `Dare: ...`, max 256 KB; see [`sample_truth_or_dare.txt`](sample_truth_or_dare.txt)). Supports **Wheel**, **Bottle Spin**, and **Finger Hold** player pickers, optional 60s card timer, and pass/decline at zero penalty.
+```bash
+./gradlew :app:assembleDebug
+./gradlew :app:testDebugUnitTest :app:lintDebug
+```
 
-### Party Pack — 49-Game Hub (`All games`)
+On Windows, use `.\gradlew.bat` in place of `./gradlew`. For instrumentation tests, run `:app:connectedDebugAndroidTest` with an emulator or Android device connected.
 
-Accessible from **Party Pack** on Home (`2–20` players), featuring live search, player-count filtering (`2..20`), content-level gates (`Chill`, `Spicy`, host-confirmed `18+`), 7 category filters, House Rules (`2` free skips per player then `-1 pt`, plus non-drinking fallback penalties), and per-game `How to Play` bottom sheets (`Skip the rules next time`):
+The debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`. Release signing (`RELEASE_*` properties/env) and GitHub update settings live in [`app/build.gradle.kts`](app/build.gradle.kts) and [`AppUpdater.kt`](app/src/main/java/com/fakeframes/game/AppUpdater.kt).
 
-- **50/50 Facing 2-Player Split Tabletop Modes:** Top player's half rotates 180° for face-to-face play across one phone in **Rapid Duel** (`#23`, trimming `0.3s` per toss), **Category Fuse / Hot Bomb Split Duel** (`#4`), and **Couple Connection** (`#27` facing toggle).
-- **Hidden Roles & Social Deduction:** `Village Mystery` (`#21`), `City Undercover` (`#22`, uniform pass-to-everyone night phase & Secret Missions), `Word Intruder` (`#33`), `Silent Assassin` (`#34`), `Similar Question Intruder` (`#43`), `Number Question Intruder` (`#44`), `Internal Stopwatch` (`#14`, `FLAG_KEEP_SCREEN_ON`, background invalidation), `Wrong Answers Only` (`#3`), `Match-Free Answers` (`#41`), and `Two Truths and a Lie` (`#1`, Classic & Prompt Liar).
-- **Teams, Boards & Drawing:** `Codeword Teams` (`#40`, 5x5 grid with Spymaster confirmation lock), `Three-Round Charades` (`#25`), `Team Performance` (`#11`, sketch pad/act/hum), `Forbidden Clues` (`#24`), `Forehead Guessing` (`#26`), `Name It Challenge (Prove It!)` (`#38`), plus standalone classic `Movie Charades` and `Categories Countdown` routes.
-- **Dials, Cards, Voting & Voice Tools:** `Spectrum Clue` (`#2`, 0–100 gauge dial), `Secret Scale (1-10 Lineup)` (`#15`), `Self-View Grid` (`#39`), `Answer or Penalty` (`#5`), `Truth or Challenge` (`#6`), `Either/Or` (`#12`), `Deep Questions` (`#17`), `Never Have I Ever` (`#18`), `Open Table` (`#28`), `Know My Favorites` (`#29`), `Party Card Mix` (`#35`), `Choose One` (`#20`), `Comedy Vote` (`#32`), `Anonymous Vote` (`#49`, aggregate totals only), `Random Picker` (`#47`, Name Draw & Finger Hold), `Three-Way Choice` (`#48`), `Reverse Voice Challenge` (`#46`, in-RAM PCM reversal with `RECORD_AUDIO`), and **Game Night Playlist** (queue games matching your group's full `[minPlayers..maxPlayers]` range with session scoreboard and smart recommendations).
+## Data and credits
 
-- **Appearance & Audio:** Five switchable themes (`Midnight Party`, `Sunny Side`, `Neon Arcade`, `Retro Reel`, `AMOLED Black`), `Follow device` + custom hue wheel, and toggles for `Animations`, `Sound effects`, and `Haptic buzz`.
+Movie metadata uses [Wikidata](https://www.wikidata.org/wiki/Wikidata:Licensing) (`CC0`) and the bundled `movies.db` includes IMDb-derived data. Review [IMDb's usage terms](https://help.imdb.com/article/imdb/general-information/can-i-use-imdb-data-in-my-software/G5JTRESSHJBBHTGX) before redistributing that database or APK; public distribution requires appropriately licensed data or permission.
 
-## Current Scope & Limitations
+The app bundles **Bricolage Grotesque** (Copyright 2022 The Bricolage Grotesque Project Authors) and **DM Sans** (Copyright 2014 The DM Sans Project Authors), licensed under the [SIL Open Font License 1.1](https://scripts.sil.org/OFL). Applicable font license notices should accompany redistributed font files.
 
-- Movie records depend on crowd-curated Wikidata and IMDb metadata; missing years, cast, directors, or genres are reported honestly, and movies lacking a safe genre or main-actor clue are filtered out.
-- Local pass-and-play only (no online multiplayer or accounts); active round state, Game Night queues, and reversed voice clips are session-scoped and never uploaded.
+---
+
+<div align="center">
+
+**Pick a game, pass the phone and have fun.**
+
+</div>
