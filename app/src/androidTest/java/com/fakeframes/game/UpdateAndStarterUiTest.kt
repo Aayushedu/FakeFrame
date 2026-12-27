@@ -75,7 +75,7 @@ class UpdateAndStarterUiTest {
 
         // Unknown-apps permission state
         state = state.copy(phase = UpdateDialogPhase.NEEDS_PERMISSION)
-        composeRule.onNodeWithText("Allow Fake Frame to install updates").assertIsDisplayed()
+        composeRule.onNodeWithText("Allow FakeFrames Party to install updates").assertIsDisplayed()
         composeRule.onNodeWithText("Allow install permission").assertIsDisplayed()
 
         // Download error / SHA mismatch state
@@ -163,5 +163,48 @@ class UpdateAndStarterUiTest {
         composeRule.onNodeWithText("$starterName starts first").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Start the discussion, then go clockwise.").performScrollTo().assertIsDisplayed()
         composeRule.onAllNodesWithText("Non-impostor", substring = true, ignoreCase = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun whatsNewToggleAndFeedbackAndCreatorCardWorkCleanly() {
+        val state = GameState()
+        composeRule.setContent {
+            FakeFrameTheme(themeMode = "midnight", customHue = 184f, animationsOn = false) {
+                Game(
+                    s = state,
+                    animationsOn = false,
+                    whatsNewUnread = true
+                )
+            }
+        }
+
+        // Switch Home from Games to What's New
+        composeRule.onNodeWithText("What's New").performClick()
+        composeRule.onNodeWithText("What's New in v2.2.0").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Clearer 49-Game Rules & Polish").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Made by Aayush").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Made by Aayush. Double-tap to open GitHub.")
+            .performScrollTo()
+            .assertIsDisplayed()
+
+        // Toggle back to Games
+        composeRule.onNodeWithText("Games").performScrollTo().performClick()
+        composeRule.onNodeWithText("Movie Impostor").performScrollTo().assertIsDisplayed()
+
+        // Open Settings -> check badge keeps "Made by Aayush" below logo, no email exposed, and What's New switch removed
+        composeRule.onNodeWithContentDescription("Settings").performClick()
+        composeRule.onAllNodesWithText("Auto-show What's New", substring = true).assertCountEquals(0)
+        composeRule.onAllNodesWithText("aayushcwfh", substring = true).assertCountEquals(0)
+        composeRule.onNodeWithText("Made by Aayush").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Made by Aayush. Double-tap to open GitHub.")
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithText("Request feature").performScrollTo().performClick()
+        composeRule.onNodeWithText("Feedback & Bugs").performScrollTo().assertIsDisplayed()
+        composeRule.onAllNodesWithText("aayushcwfh", substring = true).assertCountEquals(0)
+        composeRule.onNodeWithText("Send report").assertIsDisplayed()
+        composeRule.onNodeWithText("Email").assertIsDisplayed()
+        composeRule.onNodeWithText("GitHub").assertIsDisplayed()
+        composeRule.onNodeWithText("Copy").assertIsDisplayed()
     }
 }

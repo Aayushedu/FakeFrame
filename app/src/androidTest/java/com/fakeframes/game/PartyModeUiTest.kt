@@ -58,4 +58,15 @@ class PartyModeUiTest {
         assertEquals(1, res.addedCount)
         f.delete()
     }
+
+    @Test
+    fun starterPackButtonLoadsAll48BalancedPrompts() {
+        rule.onNodeWithText("Truth or Dare").performScrollTo().performClick()
+        rule.onNodeWithText("Start Spill or Thrill").performClick()
+        rule.onNodeWithText("Truths: 0 (0 unused) · Dares: 0 (0 unused)").assertExists()
+
+        rule.onNodeWithText("All 4 packs (+48)").performScrollTo().performClick()
+        rule.onNodeWithText("Truths: 24 (24 unused) · Dares: 24 (24 unused)").assertExists()
+        rule.onNodeWithText("All packs (Added)").assertExists()
+    }
 }

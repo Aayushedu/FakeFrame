@@ -15,8 +15,8 @@ jobs:
           yes | "$SDKMGR" --licenses > /dev/null || true
           "$SDKMGR" "platforms;android-36" "build-tools;35.0.0"
       - uses: gradle/actions/setup-gradle@v6
-      - name: Run unit tests & build Debug APK
-        run: bash ./gradlew :app:testDebugUnitTest :app:assembleDebug --no-daemon
+      - name: Run unit tests, lint & build Debug APK
+        run: bash ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --no-daemon
       - uses: actions/upload-artifact@v7
         with:
           name: FakeFrame-debug

@@ -44,7 +44,9 @@ fun AppUpdateDialog(
     onOpenInstallPermission: () -> Unit,
     onRetryInstall: () -> Unit,
     onRetryDownload: () -> Unit,
-    onDismissError: () -> Unit
+    onDismissError: () -> Unit,
+    onNeverMention: () -> Unit = {},
+    onKeepReminding: () -> Unit = {}
 ) {
     val manifest = updateState.manifest ?: return
     if (updateState.phase == UpdateDialogPhase.HIDDEN) return
@@ -66,7 +68,11 @@ fun AppUpdateDialog(
         onDismissRequest = {
             if (canDismiss) {
                 feedback?.trigger(HapticEvent.TAP)
-                if (updateState.phase == UpdateDialogPhase.ERROR) onDismissError() else onLater()
+                when (updateState.phase) {
+                    UpdateDialogPhase.ERROR -> onDismissError()
+                    UpdateDialogPhase.CONFIRM_NEVER_MENTION -> onKeepReminding()
+                    else -> onLater()
+                }
             }
         },
         properties = DialogProperties(
@@ -185,6 +191,56 @@ fun AppUpdateDialog(
                                         onClick = onLater
                                     )
                                 }
+                                if (updateState.dismissCount >= 2 && !updateState.neverMentionUpdates) {
+                                    Box(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        ExpressiveTextAction(
+                                            label = "Don't mention updates again",
+                                            color = p.accentText,
+                                            onClick = onNeverMention
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        UpdateDialogPhase.CONFIRM_NEVER_MENTION -> {
+                            Surface(
+                                shape = FakeFrameShapes.medium,
+                                color = p.surfaceHigh
+                            ) {
+                                Text(
+                                    text = "You closed the update popup 3 times. Keep showing update popups on launch, or stop mentioning them automatically?",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = p.text,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(Spacing.lg)
+                                )
+                            }
+                            Text(
+                                text = "You can always check for updates manually anytime from Settings → Updates.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = p.textMuted
+                            )
+                            ExpressivePrimaryButton(
+                                label = "Keep showing updates",
+                                containerColor = p.mint,
+                                contentColor = p.onMint,
+                                animationsOn = animationsOn,
+                                onClick = onKeepReminding
+                            )
+                            Box(
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                ExpressiveTextAction(
+                                    label = "Don't mention updates again",
+                                    color = p.dangerText,
+                                    onClick = onNeverMention
+                                )
                             }
                         }
 
@@ -248,7 +304,7 @@ fun AppUpdateDialog(
                                 color = p.surfaceHigh
                             ) {
                                 Text(
-                                    text = "Allow Fake Frame to install updates",
+                                    text = "Allow FakeFrames Party to install updates",
                                     style = MaterialTheme.typography.titleSmall,
                                     color = p.accentText,
                                     modifier = Modifier

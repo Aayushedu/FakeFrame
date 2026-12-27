@@ -48,7 +48,8 @@ fun HowToPlayBottomSheet(
     animationsOn: Boolean,
     onDismiss: () -> Unit,
     onStartGame: () -> Unit,
-    onSkipRulesNextTime: () -> Unit
+    onSkipRulesNextTime: () -> Unit,
+    onReportBug: (GameDefinition) -> Unit = {}
 ) {
     val p = LocalFakeFramePalette.current
     val feedback = LocalFeedback.current
@@ -79,10 +80,16 @@ fun HowToPlayBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = Spacing.gutter, vertical = Spacing.sm),
-            verticalArrangement = Arrangement.spacedBy(Spacing.md)
+                .padding(horizontal = Spacing.gutter)
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+                    .padding(top = Spacing.sm, bottom = Spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(Spacing.md)
+            ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Top,
@@ -195,9 +202,11 @@ fun HowToPlayBottomSheet(
             }
 
             SectionLabel("SCORING")
-            Row(
+            androidx.compose.foundation.layout.FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+                maxItemsInEachRow = if (game.howToPlay.scoringPills.size == 4) 2 else 3
             ) {
                 game.howToPlay.scoringPills.forEachIndexed { idx, (value, label) ->
                     val valColor = when (idx % 3) {
@@ -211,22 +220,24 @@ fun HowToPlayBottomSheet(
                         modifier = Modifier.weight(1f)
                     ) {
                         Column(
-                            modifier = Modifier.padding(vertical = Spacing.md, horizontal = Spacing.xs),
+                            modifier = Modifier.padding(vertical = Spacing.md, horizontal = Spacing.sm),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                            verticalArrangement = Arrangement.spacedBy(Spacing.xs)
                         ) {
                             Text(
                                 text = value,
                                 color = valColor,
-                                style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
+                                style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
                                 fontWeight = FontWeight.ExtraBold,
-                                maxLines = 1
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                maxLines = 2
                             )
                             Text(
                                 text = label,
                                 color = p.textMuted,
                                 style = MaterialTheme.typography.bodySmall,
-                                maxLines = 1
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                maxLines = 3
                             )
                         }
                     }
@@ -266,6 +277,7 @@ fun HowToPlayBottomSheet(
                 }
             }
 
+            }
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -293,6 +305,11 @@ fun HowToPlayBottomSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(SizeTokens.minTouchTarget)
+                )
+                ExpressiveTextAction(
+                    label = "Report a bug",
+                    color = p.coral,
+                    onClick = { onReportBug(game) }
                 )
             }
         }

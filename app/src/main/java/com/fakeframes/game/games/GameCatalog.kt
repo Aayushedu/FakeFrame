@@ -51,7 +51,7 @@ data class GameDefinition(
  * Single data-driven registry covering all 49 Fake Frame Party Pack games (#1-#49),
  * reconciling Fake Frame's top-performing existing modes cleanly with the 49-game rules.
  */
-val allPartyGames: List<GameDefinition> = listOf(
+private val basePartyGames: List<GameDefinition> = listOf(
     GameDefinition(
         id = "two_truths",
         ruleNumber = 1,
@@ -1198,6 +1198,8 @@ val allPartyGames: List<GameDefinition> = listOf(
         )
     )
 )
+
+val allPartyGames: List<GameDefinition> = basePartyGames.map { it.withFullRules() }
 
 fun findGameDefinition(id: String): GameDefinition? =
     allPartyGames.firstOrNull { it.id == id }

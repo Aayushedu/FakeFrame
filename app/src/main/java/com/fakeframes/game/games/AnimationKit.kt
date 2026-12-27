@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -388,14 +389,15 @@ fun BarGrowVoteRow(
 fun pressScaleModifier(animationsOn: Boolean): Pair<MutableInteractionSource, Modifier> {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
-    val scale by animateFloatAsState(
+    val scaleState = animateFloatAsState(
         targetValue = if (pressed && animationsOn) 0.96f else 1f,
         animationSpec = if (animationsOn) MotionTokens.bouncySpring() else tween(0),
         label = "pressScale"
     )
     return src to Modifier.graphicsLayer {
-        scaleX = scale
-        scaleY = scale
+        val sc = scaleState.value
+        scaleX = sc
+        scaleY = sc
     }
 }
 
@@ -424,7 +426,7 @@ fun SpectrumDialCanvas(
         }
     }
 
-    val revealExpand by animateFloatAsState(
+    val revealExpandState = animateFloatAsState(
         targetValue = if (revealTarget) 1f else 0f,
         animationSpec = if (animationsOn) tween(450, easing = MotionTokens.easeStandard) else tween(0),
         label = "bandSweep"
@@ -472,6 +474,7 @@ fun SpectrumDialCanvas(
                 )
 
                 // Revealed scoring zones around secret target
+                val revealExpand = revealExpandState.value
                 if (revealExpand > 0.01f && targetValue != null) {
                     val centerDeg = 180f + (targetValue.coerceIn(0, 100) / 100f) * 180f
                     val drawBand: (Float, Color) -> Unit = { widthDeg, col ->
@@ -558,16 +561,15 @@ fun NightMoonHeader(
         onDispose { lifecycle.removeObserver(obs) }
     }
 
-    val scalePulse = if (animationsOn && activeLifecycle) {
+    val scalePulseState: State<Float>? = if (animationsOn && activeLifecycle) {
         val inf = rememberInfiniteTransition(label = "moonPulse")
-        val s by inf.animateFloat(
+        inf.animateFloat(
             initialValue = 1f,
             targetValue = 1.07f,
             animationSpec = infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Reverse),
             label = "moonScale"
         )
-        s
-    } else 1f
+    } else null
 
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -579,8 +581,9 @@ fun NightMoonHeader(
             modifier = Modifier
                 .size(72.dp)
                 .graphicsLayer {
-                    scaleX = scalePulse
-                    scaleY = scalePulse
+                    val sc = scalePulseState?.value ?: 1f
+                    scaleX = sc
+                    scaleY = sc
                 }
                 .clip(FakeFrameShapes.pill)
                 .background(p.lemon)
@@ -622,16 +625,15 @@ fun LiveWaveformBars(
         onDispose { lifecycle.removeObserver(obs) }
     }
 
-    val phase = if (active && animationsOn && isForeground) {
+    val phaseState: State<Float>? = if (active && animationsOn && isForeground) {
         val inf = rememberInfiniteTransition(label = "wave")
-        val v by inf.animateFloat(
+        inf.animateFloat(
             initialValue = 0f,
             targetValue = 6.283f,
             animationSpec = infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Restart),
             label = "wavePhase"
         )
-        v
-    } else 0f
+    } else null
 
     val baseHeights = remember { listOf(0.32f, 0.65f, 0.95f, 0.50f, 0.78f, 0.98f, 0.40f, 0.70f, 0.88f, 0.36f, 0.60f, 0.82f, 0.44f, 0.74f, 0.28f, 0.54f) }
     Row(
@@ -642,16 +644,20 @@ fun LiveWaveformBars(
         verticalAlignment = Alignment.CenterVertically
     ) {
         baseHeights.forEachIndexed { i, hFrac ->
-            val modScale = if (active && animationsOn) {
-                0.55f + 0.45f * kotlin.math.abs(kotlin.math.sin(phase + i * 0.55f)).toFloat()
-            } else {
-                0.65f
-            }
+            val phaseOffset = i * 0.55f
             Box(
                 modifier = Modifier
                     .width(6.dp)
                     .fillMaxHeight(hFrac)
-                    .graphicsLayer { scaleY = modScale }
+                    .graphicsLayer {
+                        val modScale = if (active && animationsOn) {
+                            val ph = phaseState?.value ?: 0f
+                            0.55f + 0.45f * kotlin.math.abs(kotlin.math.sin((ph + phaseOffset).toDouble())).toFloat()
+                        } else {
+                            0.65f
+                        }
+                        scaleY = modScale
+                    }
                     .clip(FakeFrameShapes.pill)
                     .background(color)
             )

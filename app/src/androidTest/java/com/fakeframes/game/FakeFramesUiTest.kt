@@ -36,7 +36,7 @@ internal fun clearAllFakeFrameState(context: Context) {
     listOf("wikidata-genres.json", "wikidata-genres.json.bak").forEach {
         File(context.filesDir, it).delete()
     }
-    listOf("players", "appearance", "movie_filters", "party_prompts", "most_likely_custom", "app_updates", "party_game_prefs", "game_hub_prefs").forEach { name ->
+    listOf("players", "player_profile", "appearance", "movie_filters", "party_prompts", "most_likely_custom", "app_updates", "party_game_prefs", "game_hub_prefs").forEach { name ->
         context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit()
     }
 }
@@ -69,7 +69,7 @@ class FakeFramesUiTest {
 
     @Test
     fun homeDisplaysAllThreePreservedModesAndAbandonGuardWorks() {
-        composeRule.onNodeWithText("Fake Frame").assertIsDisplayed()
+        composeRule.onNodeWithText("FakeFrames Party").assertIsDisplayed()
         composeRule.onNodeWithText("Movie Impostor").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Word Impostor").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Truth or Dare").performScrollTo().assertIsDisplayed()

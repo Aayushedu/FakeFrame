@@ -4,11 +4,14 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.compose.runtime.Immutable
 import androidx.core.content.FileProvider
+import androidx.core.content.edit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -63,6 +66,10 @@ data class UpdateManifest(
 interface UpdateSkipStore {
     fun getSkippedVersionCode(): Int
     fun setSkippedVersionCode(versionCode: Int)
+    fun getDismissCount(): Int = 0
+    fun setDismissCount(count: Int) {}
+    fun isNeverMentionUpdates(): Boolean = false
+    fun setNeverMentionUpdates(never: Boolean) {}
 }
 
 class SharedPreferencesUpdateSkipStore(
@@ -70,7 +77,17 @@ class SharedPreferencesUpdateSkipStore(
 ) : UpdateSkipStore {
     override fun getSkippedVersionCode(): Int = prefs.getInt("skipped_version_code", 0)
     override fun setSkippedVersionCode(versionCode: Int) {
-        prefs.edit().putInt("skipped_version_code", versionCode).apply()
+        prefs.edit { putInt("skipped_version_code", versionCode) }
+    }
+
+    override fun getDismissCount(): Int = prefs.getInt("dismiss_count", 0)
+    override fun setDismissCount(count: Int) {
+        prefs.edit { putInt("dismiss_count", count.coerceAtLeast(0)) }
+    }
+
+    override fun isNeverMentionUpdates(): Boolean = prefs.getBoolean("never_mention_updates", false)
+    override fun setNeverMentionUpdates(never: Boolean) {
+        prefs.edit { putBoolean("never_mention_updates", never) }
     }
 }
 
@@ -112,7 +129,7 @@ class HttpUrlUpdateTransport : UpdateTransport {
                 connectTimeout = connectTimeoutMs
                 readTimeout = readTimeoutMs
                 setRequestProperty("Accept", "application/json, application/vnd.android.package-archive, */*")
-                setRequestProperty("User-Agent", "FakeFrame/${BuildConfig.VERSION_NAME} (Android)")
+                setRequestProperty("User-Agent", "FakeFramesParty/${BuildConfig.VERSION_NAME} (Android)")
             }
             val code = conn.responseCode
             if (code in setOf(301, 302, 303, 307, 308)) {
@@ -220,7 +237,8 @@ class AppUpdateRepository(
                 return@withContext UpdateCheckResult.UpToDate(currentVersionCode)
             }
             val skipped = skipStore?.getSkippedVersionCode() ?: 0
-            if (!manifest.mandatory && !isManual && manifest.versionCode <= skipped) {
+            val neverMention = skipStore?.isNeverMentionUpdates() == true
+            if (!manifest.mandatory && !isManual && (neverMention || manifest.versionCode <= skipped)) {
                 return@withContext UpdateCheckResult.SuppressedSkipped(manifest)
             }
             UpdateCheckResult.UpdateAvailable(manifest)
@@ -233,7 +251,12 @@ class AppUpdateRepository(
         } catch (e: SecurityException) {
             UpdateCheckResult.Error(e.message ?: "Blocked untrusted update source.")
         } catch (e: Exception) {
-            UpdateCheckResult.Error(e.message?.takeIf { it.isNotBlank() } ?: "Could not check for updates.")
+            val msg = if (e.message == "HTTP 404") {
+                "No release published yet on GitHub."
+            } else {
+                e.message?.takeIf { it.isNotBlank() } ?: "Could not check for updates."
+            }
+            UpdateCheckResult.Error(msg)
         }
     }
 
@@ -246,6 +269,22 @@ class AppUpdateRepository(
 
     suspend fun getSkippedVersionCode(): Int = withContext(Dispatchers.IO) {
         skipStore?.getSkippedVersionCode() ?: 0
+    }
+
+    suspend fun getDismissCount(): Int = withContext(Dispatchers.IO) {
+        skipStore?.getDismissCount() ?: 0
+    }
+
+    suspend fun setDismissCount(count: Int) = withContext(Dispatchers.IO) {
+        skipStore?.setDismissCount(count)
+    }
+
+    suspend fun isNeverMentionUpdates(): Boolean = withContext(Dispatchers.IO) {
+        skipStore?.isNeverMentionUpdates() == true
+    }
+
+    suspend fun setNeverMentionUpdates(never: Boolean) = withContext(Dispatchers.IO) {
+        skipStore?.setNeverMentionUpdates(never)
     }
 
     suspend fun downloadAndVerifyApk(
@@ -361,6 +400,7 @@ class AppUpdateRepository(
 enum class UpdateDialogPhase {
     HIDDEN,
     AVAILABLE,
+    CONFIRM_NEVER_MENTION,
     DOWNLOADING,
     NEEDS_PERMISSION,
     READY_OR_INSTALLING,
@@ -378,7 +418,9 @@ data class UpdateUiState(
     val errorMessage: String = "",
     val isChecking: Boolean = false,
     val settingsStatusText: String = "",
-    val skippedVersionCode: Int = 0
+    val skippedVersionCode: Int = 0,
+    val dismissCount: Int = 0,
+    val neverMentionUpdates: Boolean = false
 )
 
 class AppUpdateController(
@@ -398,35 +440,59 @@ class AppUpdateController(
     private val _uiState = MutableStateFlow(UpdateUiState())
     val uiState: StateFlow<UpdateUiState> = _uiState.asStateFlow()
 
-    private var launchCheckStarted = false
+    private var launchCheckCompleted = false
+    private var launchCheckInFlight = false
     private var activeDownloadJob: Job? = null
 
     init {
         scope.launch(Dispatchers.IO) {
             val skipped = repository.getSkippedVersionCode()
+            val dismissCount = repository.getDismissCount()
+            val neverMention = repository.isNeverMentionUpdates()
             val configured = isManifestUrlConfigured()
             _uiState.value = _uiState.value.copy(
                 skippedVersionCode = skipped,
-                settingsStatusText = if (configured) {
-                    "Current v${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})"
-                } else {
-                    "Current v${BuildConfig.VERSION_NAME} · Ready for your GitHub release URL"
+                dismissCount = dismissCount,
+                neverMentionUpdates = neverMention,
+                settingsStatusText = when {
+                    neverMention -> "Auto update popups paused (tap Check for updates anytime)"
+                    configured -> "Current v${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})"
+                    else -> "Current v${BuildConfig.VERSION_NAME} · Ready for your GitHub release URL"
                 }
             )
         }
     }
 
     fun checkOnLaunchOnce() {
-        if (launchCheckStarted) return
-        launchCheckStarted = true
+        checkOnLaunchIfNeeded(isDeviceOnlineCompat(appContext))
+    }
+
+    fun checkOnLaunchIfNeeded(isOnline: Boolean = isDeviceOnlineCompat(appContext)) {
+        if (!isOnline || launchCheckCompleted || launchCheckInFlight) return
+        if (_uiState.value.neverMentionUpdates) return
+        launchCheckInFlight = true
         scope.launch {
-            val manifest = repository.checkForUpdateOrNullOnLaunch() ?: return@launch
-            _uiState.value = _uiState.value.copy(
-                phase = UpdateDialogPhase.AVAILABLE,
-                manifest = manifest,
-                errorMessage = "",
-                settingsStatusText = "Update v${manifest.versionName} available"
-            )
+            try {
+                when (val res = repository.checkForUpdate(isManual = false)) {
+                    is UpdateCheckResult.UpdateAvailable -> {
+                        launchCheckCompleted = true
+                        _uiState.value = _uiState.value.copy(
+                            phase = UpdateDialogPhase.AVAILABLE,
+                            manifest = res.manifest,
+                            errorMessage = "",
+                            settingsStatusText = "Update v${res.manifest.versionName} available"
+                        )
+                    }
+                    is UpdateCheckResult.UpToDate,
+                    is UpdateCheckResult.SuppressedSkipped,
+                    is UpdateCheckResult.NotConfigured -> {
+                        launchCheckCompleted = true
+                    }
+                    is UpdateCheckResult.Error -> Unit
+                }
+            } finally {
+                launchCheckInFlight = false
+            }
         }
     }
 
@@ -481,13 +547,51 @@ class AppUpdateController(
         val m = _uiState.value.manifest ?: return
         if (m.mandatory) return
         activeDownloadJob?.cancel()
+        val (nextCount, showOptOutStep) = computeNextUpdateDismissOutcome(
+            currentDismissCount = _uiState.value.dismissCount,
+            neverMentionAlready = _uiState.value.neverMentionUpdates
+        )
         _uiState.value = _uiState.value.copy(
-            phase = UpdateDialogPhase.HIDDEN,
-            skippedVersionCode = m.versionCode,
+            phase = if (showOptOutStep) UpdateDialogPhase.CONFIRM_NEVER_MENTION else UpdateDialogPhase.HIDDEN,
+            dismissCount = nextCount,
             errorMessage = ""
         )
         scope.launch {
-            repository.markVersionSkipped(m.versionCode)
+            repository.setDismissCount(nextCount)
+        }
+    }
+
+    fun neverMentionUpdatesAgain() {
+        activeDownloadJob?.cancel()
+        _uiState.value = _uiState.value.copy(
+            phase = UpdateDialogPhase.HIDDEN,
+            neverMentionUpdates = true,
+            errorMessage = "",
+            settingsStatusText = "Auto update popups paused (tap Check for updates anytime)"
+        )
+        scope.launch {
+            repository.setNeverMentionUpdates(true)
+        }
+    }
+
+    fun keepUpdateRemindersOnDismiss() {
+        _uiState.value = _uiState.value.copy(
+            phase = UpdateDialogPhase.HIDDEN,
+            errorMessage = ""
+        )
+    }
+
+    fun resumeUpdateReminders() {
+        _uiState.value = _uiState.value.copy(
+            neverMentionUpdates = false,
+            dismissCount = 0,
+            skippedVersionCode = 0,
+            settingsStatusText = "Update reminders turned back on"
+        )
+        scope.launch {
+            repository.setNeverMentionUpdates(false)
+            repository.setDismissCount(0)
+            repository.markVersionSkipped(0)
         }
     }
 
@@ -544,7 +648,7 @@ class AppUpdateController(
             _uiState.value = _uiState.value.copy(
                 phase = UpdateDialogPhase.NEEDS_PERMISSION,
                 downloadedApk = apkFile,
-                errorMessage = "Allow Fake Frame to install updates"
+                errorMessage = "Allow FakeFrames Party to install updates"
             )
             return
         }
@@ -592,6 +696,22 @@ class AppUpdateController(
         }
     }
 }
+
+fun computeNextUpdateDismissOutcome(
+    currentDismissCount: Int,
+    neverMentionAlready: Boolean
+): Pair<Int, Boolean> {
+    val next = (currentDismissCount.coerceAtLeast(0)) + 1
+    return next to (!neverMentionAlready && next >= 3)
+}
+
+fun isDeviceOnlineCompat(context: Context): Boolean = runCatching {
+    val cm = context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        ?: return@runCatching false
+    val net = cm.activeNetwork ?: return@runCatching false
+    val caps = cm.getNetworkCapabilities(net) ?: return@runCatching false
+    caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+}.getOrDefault(false)
 
 fun canRequestPackageInstallsCompat(context: Context): Boolean =
     if (Build.VERSION.SDK_INT >= 26) {

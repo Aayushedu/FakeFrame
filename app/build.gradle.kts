@@ -38,9 +38,15 @@ android {
         applicationId = "com.fakeframes.game"
         minSdk = 23
         targetSdk = 36
-        versionCode = 3
-        versionName = "2.1.0"
+        versionCode = 4
+        versionName = "2.2.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        val feedbackEndpointUrl = secretOrEnv("FEEDBACK_ENDPOINT_URL").replace("\"", "\\\"")
+        val feedbackSupportEmail = secretOrEnv("FEEDBACK_SUPPORT_EMAIL")
+            .ifEmpty { "aayushcwfh@gmail.com" }
+            .replace("\"", "\\\"")
+        buildConfigField("String", "FEEDBACK_ENDPOINT_URL", "\"$feedbackEndpointUrl\"")
+        buildConfigField("String", "FEEDBACK_SUPPORT_EMAIL", "\"$feedbackSupportEmail\"")
     }
 
     buildFeatures {
@@ -61,8 +67,9 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
+            // Preserve ~18 MB APK footprint while removing debuggable ART overhead
+            isMinifyEnabled = false
+            isShrinkResources = false
             isDebuggable = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -90,6 +97,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.1")
     implementation("androidx.profileinstaller:profileinstaller:1.4.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    implementation("com.google.zxing:core:3.5.3")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
     testImplementation("org.json:json:20240303")

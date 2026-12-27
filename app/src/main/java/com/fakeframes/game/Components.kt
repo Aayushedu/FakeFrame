@@ -65,6 +65,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -96,6 +97,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -710,21 +712,6 @@ fun PlaylistIcon(tint: Color, modifier: Modifier = Modifier) {
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private object AgslShaders {
-    const val ORB_SRC = """
-        uniform float2 uResolution;
-        uniform float uTime;
-        uniform float4 uColor;
-        half4 main(float2 fragCoord) {
-            float2 uv = fragCoord / max(uResolution, float2(1.0));
-            float2 center = float2(0.76 + 0.07 * sin(uTime), 0.28 + 0.06 * cos(uTime * 0.8));
-            float d = distance(uv, center);
-            float halo = smoothstep(0.72, 0.0, d);
-            float core = smoothstep(0.32, 0.0, d);
-            float a = uColor.a * (0.35 * halo + 0.45 * core);
-            return half4(uColor.rgb * a, a);
-        }
-    """
-
     const val SPARKLE_SRC = """
         uniform float2 uResolution;
         uniform float uProgress;
@@ -765,40 +752,34 @@ fun Modifier.expressiveOrbGlow(
         lifecycleOwner.lifecycle.addObserver(obs)
         onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
     }
-    val phase = if (animationsOn && started) {
+    val phaseState: State<Float>? = if (animationsOn && started) {
         val inf = rememberInfiniteTransition(label = "orbPhase")
-        val v by inf.animateFloat(
+        inf.animateFloat(
             initialValue = 0f,
             targetValue = (2f * PI).toFloat(),
             animationSpec = infiniteRepeatable(tween(7200, easing = LinearEasing)),
             label = "orbVal"
         )
-        v
     } else {
-        0f
-    }
-    val shader = remember {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            runCatching { RuntimeShader(AgslShaders.ORB_SRC) }.getOrNull()
-        } else {
-            null
-        }
+        null
     }
     drawWithCache {
-        val radius = size.maxDimension * 0.65f
-        val fallbackBrush = Brush.radialGradient(
-            colors = listOf(color.copy(alpha = 0.18f), Color.Transparent),
-            center = Offset(size.width * 0.78f, size.height * 0.25f),
-            radius = radius.coerceAtLeast(1f)
+        val radius = (size.maxDimension * 0.62f).coerceAtLeast(1f)
+        val cx = size.width * 0.76f
+        val cy = size.height * 0.28f
+        val glowBrush = Brush.radialGradient(
+            colors = listOf(color.copy(alpha = 0.20f), color.copy(alpha = 0.06f), Color.Transparent),
+            center = Offset(cx, cy),
+            radius = radius
         )
+        val driftX = size.width * 0.06f
+        val driftY = size.height * 0.05f
         onDrawBehind {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && shader != null) {
-                shader.setFloatUniform("uResolution", size.width, size.height)
-                shader.setFloatUniform("uTime", phase)
-                shader.setFloatUniform("uColor", color.red, color.green, color.blue, 0.22f)
-                drawRect(ShaderBrush(shader))
-            } else {
-                drawRect(fallbackBrush)
+            val ph = phaseState?.value ?: 0f
+            val ox = if (ph != 0f) cos(ph.toDouble()).toFloat() * driftX else 0f
+            val oy = if (ph != 0f) sin((ph * 0.8f).toDouble()).toFloat() * driftY else 0f
+            translate(left = ox, top = oy) {
+                drawCircle(brush = glowBrush, radius = radius, center = Offset(cx, cy))
             }
         }
     }
@@ -920,29 +901,31 @@ fun BombFuseVisual(
         lifecycleOwner.lifecycle.addObserver(obs)
         onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
     }
-    val jitter = if (animationsOn && started && !exploded) {
+    val jitterState: State<Float>? = if (animationsOn && started && !exploded) {
         val inf = rememberInfiniteTransition(label = "bombPulse")
-        val f by inf.animateFloat(
+        inf.animateFloat(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(tween(240, easing = LinearEasing), RepeatMode.Reverse),
             label = "bombFlicker"
         )
-        f
     } else {
-        0.5f
+        null
     }
-    val scale = if (exploded && animationsOn) 1.12f else 1f + (1f - fractionRemaining.coerceIn(0f, 1f)) * 0.05f * jitter
+    val fusePath = remember { Path() }
 
     Canvas(
         modifier
             .requiredSize(128.dp)
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-                rotationZ = if (!exploded && animationsOn && fractionRemaining < 0.35f) (jitter - 0.5f) * 6f else 0f
+                val j = jitterState?.value ?: 0.5f
+                val sc = if (exploded && animationsOn) 1.12f else 1f + (1f - fractionRemaining.coerceIn(0f, 1f)) * 0.05f * j
+                scaleX = sc
+                scaleY = sc
+                rotationZ = if (!exploded && animationsOn && fractionRemaining < 0.35f) (j - 0.5f) * 6f else 0f
             }
     ) {
+        val jitter = jitterState?.value ?: 0.5f
         val w = size.width; val h = size.height
         val bodyCenter = Offset(w * 0.44f, h * 0.62f)
         val bodyRadius = w * 0.27f
@@ -983,10 +966,9 @@ fun BombFuseVisual(
             fuseStart.x + (w * 0.86f - fuseStart.x) * frac,
             fuseStart.y + (h * 0.24f - fuseStart.y) * frac
         )
-        val fusePath = Path().apply {
-            moveTo(fuseStart.x, fuseStart.y)
-            quadraticTo(fuseCtrl.x, fuseCtrl.y, fuseEnd.x, fuseEnd.y)
-        }
+        fusePath.reset()
+        fusePath.moveTo(fuseStart.x, fuseStart.y)
+        fusePath.quadraticTo(fuseCtrl.x, fuseCtrl.y, fuseEnd.x, fuseEnd.y)
         drawPath(fusePath, inkColor.copy(alpha = 0.75f), style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round))
 
         val sparkR = (7.dp.toPx()) + (5.dp.toPx()) * jitter
@@ -1003,14 +985,15 @@ internal fun Modifier.pressScale(
     animationsOn: Boolean
 ): Modifier {
     val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
+    val scaleState = animateFloatAsState(
         targetValue = if (pressed && animationsOn) 0.96f else 1f,
         animationSpec = if (pressed) tween(MotionTokens.DURATION_FAST) else MotionTokens.bouncySpring(),
         label = "btnPressScale"
     )
     return graphicsLayer {
-        scaleX = scale
-        scaleY = scale
+        val sc = scaleState.value
+        scaleX = sc
+        scaleY = sc
     }
 }
 
@@ -1520,6 +1503,7 @@ fun ExpressiveSwitchRow(
     subtitle: String? = null,
     checked: Boolean,
     animationsOn: Boolean,
+    enabled: Boolean = true,
     containerColor: Color = LocalFakeFramePalette.current.surface,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
@@ -1527,7 +1511,7 @@ fun ExpressiveSwitchRow(
     val p = LocalFakeFramePalette.current
     val feedback = LocalFeedback.current
     val trackColor = if (checked) p.mint else p.toggleOffTrack
-    val thumbOffset by animateDpAsState(
+    val thumbOffsetState = animateDpAsState(
         targetValue = if (checked) 24.dp else 4.dp,
         animationSpec = if (animationsOn) MotionTokens.bouncySpring() else tween(0),
         label = "toggleThumb"
@@ -1539,7 +1523,9 @@ fun ExpressiveSwitchRow(
         color = containerColor,
         modifier = modifier
             .fillMaxWidth()
+            .graphicsLayer { alpha = if (enabled) 1f else 0.56f }
             .clickable(
+                enabled = enabled,
                 role = Role.Switch,
                 onClickLabel = title
             ) {
@@ -1574,7 +1560,7 @@ fun ExpressiveSwitchRow(
             ) {
                 Box(
                     modifier = Modifier
-                        .offset { IntOffset(thumbOffset.roundToPx(), 0) }
+                        .offset { IntOffset(thumbOffsetState.value.roundToPx(), 0) }
                         .size(22.dp)
                         .clip(CircleShape)
                         .background(thumbColor)
@@ -1655,9 +1641,9 @@ fun CountdownRing(
 ) {
     val p = LocalFakeFramePalette.current
     val targetFraction = (secondsLeft.toFloat() / totalSeconds.coerceAtLeast(1)).coerceIn(0f, 1f)
-    val smoothFraction by animateFloatAsState(
+    val smoothFractionState = animateFloatAsState(
         targetValue = targetFraction,
-        animationSpec = if (animationsOn) tween(300, easing = LinearEasing) else tween(0),
+        animationSpec = if (animationsOn) tween(260, easing = LinearEasing) else tween(0),
         label = "ringSweep"
     )
     val inWarning = secondsLeft <= 10
@@ -1687,17 +1673,16 @@ fun CountdownRing(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    val pulseScale = if (secondsLeft in 1..10 && animationsOn && lifecycleStarted) {
+    val pulseScaleState: State<Float>? = if (secondsLeft in 1..10 && animationsOn && lifecycleStarted) {
         val inf = rememberInfiniteTransition(label = "ringPulse")
-        val value by inf.animateFloat(
+        inf.animateFloat(
             initialValue = 1f,
             targetValue = 1.07f,
             animationSpec = infiniteRepeatable(tween(480), RepeatMode.Reverse),
             label = "ringPulseVal"
         )
-        value
     } else {
-        1f
+        null
     }
     val density = LocalDensity.current.density
     Box(
@@ -1706,16 +1691,19 @@ fun CountdownRing(
             .requiredSize(SizeTokens.timerRingSize)
             .testTag("countdown_ring")
             .graphicsLayer {
-                scaleX = pulseScale
-                scaleY = pulseScale
+                val ps = pulseScaleState?.value ?: 1f
+                scaleX = ps
+                scaleY = ps
                 translationX = zeroShake.value * density
             }
     ) {
         Canvas(Modifier.fillMaxSize()) {
+            val frac = smoothFractionState.value
             val sw = SizeTokens.timerRingStroke.toPx()
             val inset = sw * 0.5f
             val arcSize = Size(size.width - sw, size.height - sw)
             val topLeft = Offset(inset, inset)
+            val ringStroke = Stroke(width = sw, cap = StrokeCap.Round)
             drawArc(
                 color = trackColor,
                 startAngle = 0f,
@@ -1723,17 +1711,17 @@ fun CountdownRing(
                 useCenter = false,
                 topLeft = topLeft,
                 size = arcSize,
-                style = Stroke(width = sw, cap = StrokeCap.Round)
+                style = ringStroke
             )
-            if (smoothFraction > 0.001f) {
+            if (frac > 0.001f) {
                 drawArc(
                     color = ringColor,
                     startAngle = -90f,
-                    sweepAngle = 360f * smoothFraction,
+                    sweepAngle = 360f * frac,
                     useCenter = false,
                     topLeft = topLeft,
                     size = arcSize,
-                    style = Stroke(width = sw, cap = StrokeCap.Round)
+                    style = ringStroke
                 )
             }
         }
@@ -1783,6 +1771,7 @@ fun ConfettiOverlay(
     }
     val progress = remember { Animatable(0f) }
     var visible by remember { mutableStateOf(true) }
+    val sharedPath = remember { Path() }
     LaunchedEffect(Unit) {
         progress.animateTo(1f, tween(1800, easing = LinearEasing))
         visible = false
@@ -1812,32 +1801,30 @@ fun ConfettiOverlay(
                 ConfettiShape.DIAMOND -> {
                     rotate(degrees = t * piece.spinSpeed, pivot = Offset(x, y)) {
                         val r = s * 0.55f
-                        val dPath = Path().apply {
-                            moveTo(x, y - r)
-                            lineTo(x + r * 0.75f, y)
-                            lineTo(x, y + r)
-                            lineTo(x - r * 0.75f, y)
-                            close()
-                        }
-                        drawPath(dPath, color)
+                        sharedPath.reset()
+                        sharedPath.moveTo(x, y - r)
+                        sharedPath.lineTo(x + r * 0.75f, y)
+                        sharedPath.lineTo(x, y + r)
+                        sharedPath.lineTo(x - r * 0.75f, y)
+                        sharedPath.close()
+                        drawPath(sharedPath, color)
                     }
                 }
                 ConfettiShape.STAR -> {
                     rotate(degrees = t * piece.spinSpeed, pivot = Offset(x, y)) {
                         val outer = s * 0.65f
                         val inner = s * 0.25f
-                        val sPath = Path().apply {
-                            moveTo(x, y - outer)
-                            lineTo(x + inner, y - inner)
-                            lineTo(x + outer, y)
-                            lineTo(x + inner, y + inner)
-                            lineTo(x, y + outer)
-                            lineTo(x - inner, y + inner)
-                            lineTo(x - outer, y)
-                            lineTo(x - inner, y - inner)
-                            close()
-                        }
-                        drawPath(sPath, color)
+                        sharedPath.reset()
+                        sharedPath.moveTo(x, y - outer)
+                        sharedPath.lineTo(x + inner, y - inner)
+                        sharedPath.lineTo(x + outer, y)
+                        sharedPath.lineTo(x + inner, y + inner)
+                        sharedPath.lineTo(x, y + outer)
+                        sharedPath.lineTo(x - inner, y + inner)
+                        sharedPath.lineTo(x - outer, y)
+                        sharedPath.lineTo(x - inner, y - inner)
+                        sharedPath.close()
+                        drawPath(sharedPath, color)
                     }
                 }
                 ConfettiShape.RECT -> {
@@ -1887,17 +1874,16 @@ fun WinnerBlobHero(
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    val ringRot = if (animationsOn && lifecycleStarted) {
+    val ringRotState: State<Float>? = if (animationsOn && lifecycleStarted) {
         val inf = rememberInfiniteTransition(label = "ringRot")
-        val angle by inf.animateFloat(
+        inf.animateFloat(
             initialValue = 0f,
             targetValue = 360f,
             animationSpec = infiniteRepeatable(tween(14000, easing = LinearEasing)),
             label = "ringAngle"
         )
-        angle
     } else {
-        0f
+        null
     }
     val dashEffect = remember { PathEffect.dashPathEffect(floatArrayOf(14f, 12f), 0f) }
     val ringTint = remember(accentColor) { accentColor.copy(alpha = 0.85f) }
@@ -1914,7 +1900,7 @@ fun WinnerBlobHero(
         Canvas(
             Modifier
                 .size(204.dp)
-                .graphicsLayer { rotationZ = ringRot }
+                .graphicsLayer { rotationZ = ringRotState?.value ?: 0f }
         ) {
             drawCircle(
                 color = ringTint,
@@ -2121,5 +2107,281 @@ fun FloatingPillBottomNav(
                 }
             }
         }
+    }
+}
+
+@Composable
+fun WifiLanIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val sw = size.minDimension * 0.095f
+        val cx = w * 0.50f
+        val cy = h * 0.78f
+        listOf(0.54f, 0.36f, 0.19f).forEach { radiusFrac ->
+            val r = size.minDimension * radiusFrac
+            drawArc(
+                color = tint,
+                startAngle = -135f,
+                sweepAngle = 90f,
+                useCenter = false,
+                topLeft = Offset(cx - r, cy - r),
+                size = Size(r * 2f, r * 2f),
+                style = Stroke(width = sw, cap = StrokeCap.Round)
+            )
+        }
+        drawCircle(
+            color = tint,
+            radius = size.minDimension * 0.068f,
+            center = Offset(cx, cy)
+        )
+    }
+}
+
+@Composable
+fun QrCodeIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val m = size.minDimension
+        val sw = m * 0.085f
+        val box = m * 0.28f
+        val pad = m * 0.15f
+        // Top-left, top-right, bottom-left finder squares
+        listOf(
+            Offset(pad, pad),
+            Offset(m - pad - box, pad),
+            Offset(pad, m - pad - box)
+        ).forEach { tl ->
+            drawRoundRect(
+                color = tint,
+                topLeft = tl,
+                size = Size(box, box),
+                cornerRadius = CornerRadius(m * 0.04f, m * 0.04f),
+                style = Stroke(width = sw)
+            )
+            drawRect(
+                color = tint,
+                topLeft = Offset(tl.x + box * 0.33f, tl.y + box * 0.33f),
+                size = Size(box * 0.34f, box * 0.34f)
+            )
+        }
+        // Bottom-right data modules
+        val dot = m * 0.10f
+        val brBase = m - pad - box
+        drawRect(tint, topLeft = Offset(brBase, brBase), size = Size(dot, dot))
+        drawRect(tint, topLeft = Offset(brBase + dot * 1.8f, brBase), size = Size(dot, dot))
+        drawRect(tint, topLeft = Offset(brBase, brBase + dot * 1.8f), size = Size(dot, dot))
+        drawRect(tint, topLeft = Offset(brBase + dot * 1.8f, brBase + dot * 1.8f), size = Size(dot, dot))
+    }
+}
+
+@Composable
+fun LockRoomIcon(tint: Color, locked: Boolean = true, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val sw = size.minDimension * 0.095f
+        // Body
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(w * 0.24f, h * 0.45f),
+            size = Size(w * 0.52f, h * 0.38f),
+            cornerRadius = CornerRadius(w * 0.10f, w * 0.10f),
+            style = Stroke(width = sw)
+        )
+        // Shackle
+        val shackleTop = if (locked) h * 0.18f else h * 0.12f
+        val sweep = if (locked) 180f else 135f
+        val start = if (locked) 180f else 160f
+        drawArc(
+            color = tint,
+            startAngle = start,
+            sweepAngle = sweep,
+            useCenter = false,
+            topLeft = Offset(w * 0.33f, shackleTop),
+            size = Size(w * 0.34f, h * 0.36f),
+            style = Stroke(width = sw, cap = StrokeCap.Round)
+        )
+        drawCircle(
+            color = tint,
+            radius = size.minDimension * 0.055f,
+            center = Offset(w * 0.50f, h * 0.64f)
+        )
+    }
+}
+
+@Composable
+fun EyePeekIcon(tint: Color, hidden: Boolean = false, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val sw = size.minDimension * 0.09f
+        val path = Path().apply {
+            moveTo(w * 0.12f, h * 0.50f)
+            quadraticTo(w * 0.50f, h * 0.14f, w * 0.88f, h * 0.50f)
+            quadraticTo(w * 0.50f, h * 0.86f, w * 0.12f, h * 0.50f)
+        }
+        drawPath(path, color = tint, style = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawCircle(
+            color = tint,
+            radius = size.minDimension * 0.13f,
+            center = Offset(w * 0.50f, h * 0.50f),
+            style = Stroke(width = sw)
+        )
+        if (hidden) {
+            drawLine(
+                color = tint,
+                start = Offset(w * 0.18f, h * 0.82f),
+                end = Offset(w * 0.82f, h * 0.18f),
+                strokeWidth = sw,
+                cap = StrokeCap.Round
+            )
+        }
+    }
+}
+
+@Composable
+fun SpeakerOrderIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val m = size.minDimension
+        val sw = m * 0.095f
+        val pad = m * 0.18f
+        val arcSize = m - pad * 2f
+        // Clockwise open loop from 12 o'clock sweeping 290 deg clockwise
+        drawArc(
+            color = tint,
+            startAngle = -65f,
+            sweepAngle = 285f,
+            useCenter = false,
+            topLeft = Offset(pad, pad),
+            size = Size(arcSize, arcSize),
+            style = Stroke(width = sw, cap = StrokeCap.Round)
+        )
+        // Arrowhead near upper-right end pointing clockwise
+        val arrowPath = Path().apply {
+            moveTo(m * 0.58f, m * 0.12f)
+            lineTo(m * 0.72f, m * 0.25f)
+            lineTo(m * 0.54f, m * 0.31f)
+        }
+        drawPath(
+            path = arrowPath,
+            color = tint,
+            style = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+        // Center dot
+        drawCircle(tint, radius = m * 0.08f, center = Offset(m * 0.50f, m * 0.50f))
+    }
+}
+
+@Composable
+fun SunflowerIcon(
+    modifier: Modifier = Modifier,
+    petalColor: Color = Color(0xFFFFCA3A),
+    innerPetalColor: Color = Color(0xFFF59E0B),
+    seedColor: Color = Color(0xFF4A2511),
+    seedHighlight: Color = Color(0xFF7A4422)
+) {
+    Canvas(modifier) {
+        val m = size.minDimension
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val petalLen = m * 0.25f
+        val petalWidth = m * 0.145f
+        val outerRingDist = m * 0.29f
+
+        // 10 outer golden petals
+        for (i in 0 until 10) {
+            val angleDeg = i * 36f
+            rotate(degrees = angleDeg, pivot = Offset(cx, cy)) {
+                drawOval(
+                    color = innerPetalColor,
+                    topLeft = Offset(cx - petalWidth * 0.55f, cy - outerRingDist - petalLen * 0.52f),
+                    size = Size(petalWidth * 1.1f, petalLen)
+                )
+            }
+        }
+        // 10 offset bright front petals
+        for (i in 0 until 10) {
+            val angleDeg = i * 36f + 18f
+            rotate(degrees = angleDeg, pivot = Offset(cx, cy)) {
+                drawOval(
+                    color = petalColor,
+                    topLeft = Offset(cx - petalWidth * 0.5f, cy - outerRingDist - petalLen * 0.45f),
+                    size = Size(petalWidth, petalLen * 0.92f)
+                )
+            }
+        }
+        // Dark brown seed center & subtle stipple ring
+        drawCircle(color = seedColor, radius = m * 0.22f, center = Offset(cx, cy))
+        drawCircle(
+            color = seedHighlight,
+            radius = m * 0.145f,
+            center = Offset(cx, cy),
+            style = Stroke(width = m * 0.032f)
+        )
+        drawCircle(color = seedHighlight, radius = m * 0.045f, center = Offset(cx, cy))
+    }
+}
+
+@Composable
+fun WhatsNewSparkIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val m = size.minDimension
+        val spark = Path().apply {
+            moveTo(m * 0.46f, m * 0.10f)
+            lineTo(m * 0.54f, m * 0.38f)
+            lineTo(m * 0.82f, m * 0.46f)
+            lineTo(m * 0.54f, m * 0.54f)
+            lineTo(m * 0.46f, m * 0.82f)
+            lineTo(m * 0.38f, m * 0.54f)
+            lineTo(m * 0.10f, m * 0.46f)
+            lineTo(m * 0.38f, m * 0.38f)
+            close()
+        }
+        drawPath(
+            path = spark,
+            color = tint,
+            style = Stroke(width = m * 0.085f, join = StrokeJoin.Round, cap = StrokeCap.Round)
+        )
+        drawCircle(color = tint, radius = m * 0.075f, center = Offset(m * 0.79f, m * 0.20f))
+        drawCircle(color = tint, radius = m * 0.055f, center = Offset(m * 0.77f, m * 0.78f))
+    }
+}
+
+@Composable
+fun FeedbackBubbleIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val m = size.minDimension
+        val sw = m * 0.09f
+        drawRoundRect(
+            color = tint,
+            topLeft = Offset(m * 0.14f, m * 0.18f),
+            size = Size(m * 0.72f, m * 0.54f),
+            cornerRadius = CornerRadius(m * 0.16f, m * 0.16f),
+            style = Stroke(width = sw, join = StrokeJoin.Round)
+        )
+        val tail = Path().apply {
+            moveTo(m * 0.28f, m * 0.72f)
+            lineTo(m * 0.22f, m * 0.88f)
+            lineTo(m * 0.44f, m * 0.72f)
+        }
+        drawPath(
+            path = tail,
+            color = tint,
+            style = Stroke(width = sw, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+        drawLine(
+            color = tint,
+            start = Offset(m * 0.30f, m * 0.38f),
+            end = Offset(m * 0.70f, m * 0.38f),
+            strokeWidth = sw,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = tint,
+            start = Offset(m * 0.30f, m * 0.52f),
+            end = Offset(m * 0.56f, m * 0.52f),
+            strokeWidth = sw,
+            cap = StrokeCap.Round
+        )
     }
 }

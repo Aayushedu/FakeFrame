@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.os.Build
 import android.provider.Settings
+import android.view.Display
+import android.view.WindowManager
 import androidx.core.view.WindowCompat
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Spring
@@ -19,6 +21,8 @@ import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -73,13 +77,13 @@ object FakeFrameShapes {
 }
 
 object MotionTokens {
-    const val DURATION_FAST = 120
-    const val DURATION_BASE = 250
-    const val DURATION_SLOW = 400
-    const val DURATION_FLIP = 440
-    const val DURATION_WHEEL_SPIN = 3400
-    const val STAGGER_STEP_MS = 40
-    const val MAX_STAGGER_ITEMS = 8
+    const val DURATION_FAST = 110
+    const val DURATION_BASE = 210
+    const val DURATION_SLOW = 360
+    const val DURATION_FLIP = 400
+    const val DURATION_WHEEL_SPIN = 3200
+    const val STAGGER_STEP_MS = 24
+    const val MAX_STAGGER_ITEMS = 4
 
     val easeStandard = CubicBezierEasing(0.2f, 0f, 0f, 1f)
     val easeEmphasized = CubicBezierEasing(0.3f, 0f, 0f, 1f)
@@ -228,39 +232,60 @@ data class FakeFramePalette(
     val onPink: Color,
     val softPink: Color
 ) {
-    val dotColors: List<Color> get() = listOf(coral, lemon, mint)
+    private val allSurfaces: List<Color> = listOf(bg, surface, surfaceHigh, surfaceHighest)
+
+    val dotColors: List<Color> = listOf(coral, lemon, mint)
 
     /** High-contrast warm accent text (>= 4.5:1 against all surface elevations, including Sunny Side & Retro Reel). */
-    val accentText: Color
-        get() = ensureReadableText(
-            preferred = if (isDark) lemon else Color(0xFF7A4E00),
-            surfaces = listOf(bg, surface, surfaceHigh, surfaceHighest),
-            isDark = isDark
-        )
+    val accentText: Color = ensureReadableText(
+        preferred = if (isDark) lemon else Color(0xFF7A4E00),
+        surfaces = allSurfaces,
+        isDark = isDark
+    )
 
     /** High-contrast positive/mint text (>= 4.5:1 against all surface elevations). */
-    val successText: Color
-        get() = ensureReadableText(
-            preferred = if (isDark) mint else Color(0xFF0A6642),
-            surfaces = listOf(bg, surface, surfaceHigh, surfaceHighest),
-            isDark = isDark
-        )
+    val successText: Color = ensureReadableText(
+        preferred = if (isDark) mint else Color(0xFF0A6642),
+        surfaces = allSurfaces,
+        isDark = isDark
+    )
 
     /** High-contrast error/warning text (>= 4.5:1 against all surface elevations). */
-    val dangerText: Color
-        get() = ensureReadableText(
-            preferred = if (isDark) softPink else Color(0xFF9F164D),
-            surfaces = listOf(bg, surface, surfaceHigh, surfaceHighest),
-            isDark = isDark
-        )
+    val dangerText: Color = ensureReadableText(
+        preferred = if (isDark) softPink else Color(0xFF9F164D),
+        surfaces = allSurfaces,
+        isDark = isDark
+    )
 
     /** High-contrast info/sky text (>= 4.5:1 against all surface elevations). */
-    val infoText: Color
-        get() = ensureReadableText(
-            preferred = if (isDark) sky else Color(0xFF0E4FA8),
-            surfaces = listOf(bg, surface, surfaceHigh, surfaceHighest),
-            isDark = isDark
-        )
+    val infoText: Color = ensureReadableText(
+        preferred = if (isDark) sky else Color(0xFF0E4FA8),
+        surfaces = allSurfaces,
+        isDark = isDark
+    )
+
+    internal val cachedPlayerColors: List<PlayerColorSpec> = listOf(
+        PlayerColorSpec("Coral", coral),
+        PlayerColorSpec("Lemon", lemon),
+        PlayerColorSpec("Mint", mint),
+        PlayerColorSpec("Sky", sky),
+        PlayerColorSpec("Pink", pink),
+        PlayerColorSpec("Soft Coral", softCoral),
+        PlayerColorSpec("Soft Pink", softPink),
+        PlayerColorSpec("Teal", Color(0xFF28B899)),
+        PlayerColorSpec("Cobalt", Color(0xFF3E7BFA)),
+        PlayerColorSpec("Gold", Color(0xFFF5B731)),
+        PlayerColorSpec("Berry", Color(0xFFD9468F)),
+        PlayerColorSpec("Lime", Color(0xFF7AD957)),
+        PlayerColorSpec("Tangerine", Color(0xFFFF884D)),
+        PlayerColorSpec("Periwinkle", Color(0xFF8B80FF)),
+        PlayerColorSpec("Cyan", Color(0xFF3FD5EB)),
+        PlayerColorSpec("Rose", Color(0xFFFF6D8A)),
+        PlayerColorSpec("Amber", Color(0xFFFFAC38)),
+        PlayerColorSpec("Emerald", Color(0xFF24C97A)),
+        PlayerColorSpec("Azure", Color(0xFF66B5FF)),
+        PlayerColorSpec("Orchid", Color(0xFFC86BFF))
+    )
 }
 
 fun ensureReadableText(
@@ -497,7 +522,134 @@ fun buildCustomPalette(hue: Float, dark: Boolean): FakeFramePalette {
     }
 }
 
-fun resolvePalette(themeMode: String, customHue: Float, systemDark: Boolean): FakeFramePalette =
+fun isDynamicThemeSupported(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
+private fun guaranteeAccentPair(raw: Color, dark: Boolean): Pair<Color, Color> {
+    var c = raw
+    var ink = bestInkFor(c)
+    if (contrastRatio(c, ink) >= 4.6f) return c to ink
+    val shiftTarget = if (dark) Color.White else Color(0xFF140D24)
+    for (step in 1..16) {
+        val t = step / 16f
+        c = Color(
+            red = raw.red + (shiftTarget.red - raw.red) * t,
+            green = raw.green + (shiftTarget.green - raw.green) * t,
+            blue = raw.blue + (shiftTarget.blue - raw.blue) * t,
+            alpha = 1f
+        )
+        ink = bestInkFor(c)
+        if (contrastRatio(c, ink) >= 4.6f) return c to ink
+    }
+    return c to ink
+}
+
+internal fun buildDynamicPaletteFromTokens(
+    id: String,
+    label: String,
+    dark: Boolean,
+    primary: Color,
+    secondary: Color,
+    tertiary: Color,
+    error: Color,
+    background: Color,
+    surface: Color,
+    surfaceContainerHigh: Color,
+    surfaceContainerHighest: Color,
+    onSurface: Color,
+    onSurfaceVariant: Color,
+    outline: Color
+): FakeFramePalette {
+    val surfaces = listOf(background, surface, surfaceContainerHigh, surfaceContainerHighest)
+    val safeText = ensureReadableText(onSurface, surfaces, dark)
+    val safeMuted = ensureReadableText(onSurfaceVariant, surfaces, dark)
+    val safeOutline = ensureReadableText(outline, listOf(background, surface), dark, minRatio = 2.6f)
+    val toggleTrack = Color(
+        red = (surfaceContainerHighest.red * 0.78f + safeOutline.red * 0.22f).coerceIn(0f, 1f),
+        green = (surfaceContainerHighest.green * 0.78f + safeOutline.green * 0.22f).coerceIn(0f, 1f),
+        blue = (surfaceContainerHighest.blue * 0.78f + safeOutline.blue * 0.22f).coerceIn(0f, 1f)
+    )
+    // Derive distinguishable secondary sky/pink accents harmoniously from Material You seeds
+    val skyRaw = Color(
+        red = (tertiary.red * 0.55f + primary.red * 0.25f + (if (dark) 0.30f else 0.12f)).coerceIn(0f, 1f),
+        green = (tertiary.green * 0.55f + secondary.green * 0.25f + (if (dark) 0.32f else 0.14f)).coerceIn(0f, 1f),
+        blue = (tertiary.blue * 0.45f + primary.blue * 0.35f + (if (dark) 0.42f else 0.24f)).coerceIn(0f, 1f)
+    )
+    val softCoral = Color(
+        red = (primary.red + (if (dark) 0.18f else 0.10f)).coerceIn(0f, 1f),
+        green = (primary.green + (if (dark) 0.16f else 0.08f)).coerceIn(0f, 1f),
+        blue = (primary.blue + (if (dark) 0.16f else 0.08f)).coerceIn(0f, 1f)
+    )
+    val softPink = Color(
+        red = (error.red + (if (dark) 0.18f else 0.10f)).coerceIn(0f, 1f),
+        green = (error.green + (if (dark) 0.18f else 0.10f)).coerceIn(0f, 1f),
+        blue = (error.blue + (if (dark) 0.18f else 0.10f)).coerceIn(0f, 1f)
+    )
+    val (coralC, onCoralC) = guaranteeAccentPair(primary, dark)
+    val (lemonC, onLemonC) = guaranteeAccentPair(secondary, dark)
+    val (mintC, onMintC) = guaranteeAccentPair(tertiary, dark)
+    val (skyC, onSkyC) = guaranteeAccentPair(skyRaw, dark)
+    val (pinkC, onPinkC) = guaranteeAccentPair(error, dark)
+    return FakeFramePalette(
+        id = id,
+        label = label,
+        isDark = dark,
+        bg = background,
+        surface = surface,
+        surfaceHigh = surfaceContainerHigh,
+        surfaceHighest = surfaceContainerHighest,
+        text = safeText,
+        textMuted = safeMuted,
+        outline = safeOutline,
+        toggleOffTrack = toggleTrack,
+        coral = coralC,
+        onCoral = onCoralC,
+        softCoral = softCoral,
+        lemon = lemonC,
+        onLemon = onLemonC,
+        mint = mintC,
+        onMint = onMintC,
+        sky = skyC,
+        onSky = onSkyC,
+        pink = pinkC,
+        onPink = onPinkC,
+        softPink = softPink
+    )
+}
+
+fun buildDynamicPalette(
+    context: Context,
+    dark: Boolean,
+    id: String = "dynamic",
+    label: String = "Wallpaper"
+): FakeFramePalette {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+        return (if (dark) MidnightPartyPalette else SunnySidePalette).copy(id = id, label = label)
+    }
+    val scheme = if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    return buildDynamicPaletteFromTokens(
+        id = id,
+        label = label,
+        dark = dark,
+        primary = scheme.primary,
+        secondary = scheme.secondary,
+        tertiary = scheme.tertiary,
+        error = if (dark) Color(0xFFFF6B9E) else Color(0xFFB91C4C),
+        background = scheme.background,
+        surface = scheme.surfaceContainerLow,
+        surfaceContainerHigh = scheme.surfaceContainerHigh,
+        surfaceContainerHighest = scheme.surfaceContainerHighest,
+        onSurface = scheme.onSurface,
+        onSurfaceVariant = scheme.onSurfaceVariant,
+        outline = scheme.outline
+    )
+}
+
+fun resolvePalette(
+    themeMode: String,
+    customHue: Float,
+    systemDark: Boolean,
+    context: Context? = null
+): FakeFramePalette =
     when (themeMode) {
         "midnight", "dark" -> MidnightPartyPalette
         "sunny", "light" -> SunnySidePalette
@@ -506,6 +658,21 @@ fun resolvePalette(themeMode: String, customHue: Float, systemDark: Boolean): Fa
         "amoled" -> AmoledBlackPalette
         "custom_dark" -> buildCustomPalette(customHue, dark = true)
         "custom_light" -> buildCustomPalette(customHue, dark = false)
+        "dynamic" -> if (context != null) {
+            buildDynamicPalette(context, dark = systemDark, id = "dynamic", label = "Wallpaper")
+        } else {
+            if (systemDark) MidnightPartyPalette else SunnySidePalette
+        }
+        "dynamic_light" -> if (context != null) {
+            buildDynamicPalette(context, dark = false, id = "dynamic_light", label = "Wallpaper Light")
+        } else {
+            SunnySidePalette
+        }
+        "dynamic_dark" -> if (context != null) {
+            buildDynamicPalette(context, dark = true, id = "dynamic_dark", label = "Wallpaper Dark")
+        } else {
+            MidnightPartyPalette
+        }
         else -> if (systemDark) MidnightPartyPalette else SunnySidePalette // "system" follows device on first launch
     }
 
@@ -540,28 +707,72 @@ data class PlayerColorSpec(val name: String, val fill: Color) {
     val onFill: Color get() = bestInkFor(fill)
 }
 
-fun playerColorPalette(p: FakeFramePalette): List<PlayerColorSpec> = listOf(
-    PlayerColorSpec("Coral", p.coral),
-    PlayerColorSpec("Lemon", p.lemon),
-    PlayerColorSpec("Mint", p.mint),
-    PlayerColorSpec("Sky", p.sky),
-    PlayerColorSpec("Pink", p.pink),
-    PlayerColorSpec("Soft Coral", p.softCoral),
-    PlayerColorSpec("Soft Pink", p.softPink),
-    PlayerColorSpec("Teal", Color(0xFF28B899)),
-    PlayerColorSpec("Cobalt", Color(0xFF3E7BFA)),
-    PlayerColorSpec("Gold", Color(0xFFF5B731)),
-    PlayerColorSpec("Berry", Color(0xFFD9468F)),
-    PlayerColorSpec("Lime", Color(0xFF7AD957)),
-    PlayerColorSpec("Tangerine", Color(0xFFFF884D)),
-    PlayerColorSpec("Periwinkle", Color(0xFF8B80FF)),
-    PlayerColorSpec("Cyan", Color(0xFF3FD5EB)),
-    PlayerColorSpec("Rose", Color(0xFFFF6D8A)),
-    PlayerColorSpec("Amber", Color(0xFFFFAC38)),
-    PlayerColorSpec("Emerald", Color(0xFF24C97A)),
-    PlayerColorSpec("Azure", Color(0xFF66B5FF)),
-    PlayerColorSpec("Orchid", Color(0xFFC86BFF))
-)
+fun playerColorPalette(p: FakeFramePalette): List<PlayerColorSpec> = p.cachedPlayerColors
+
+@Suppress("DEPRECATION")
+fun currentDisplayCompat(context: Context): Display? = runCatching {
+    if (Build.VERSION.SDK_INT >= 30) {
+        context.display ?: (context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager)?.defaultDisplay
+    } else {
+        (context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager)?.defaultDisplay
+    }
+}.getOrNull()
+
+fun supportedRefreshRates(context: Context): List<Int> {
+    val display = currentDisplayCompat(context) ?: return listOf(60)
+    val curMode = runCatching { display.mode }.getOrNull()
+    val modes = runCatching { display.supportedModes }.getOrNull().orEmpty()
+    val rates = modes
+        .filter { curMode == null || (it.physicalWidth == curMode.physicalWidth && it.physicalHeight == curMode.physicalHeight) }
+        .map { kotlin.math.round(it.refreshRate).toInt() }
+        .filter { it >= 50 }
+        .distinct()
+        .sorted()
+    return rates.ifEmpty { listOf(60) }
+}
+
+fun chooseTargetRefreshRate(availableRates: List<Float>, targetFps: Int): Float? {
+    if (targetFps <= 0 || availableRates.isEmpty()) return null
+    val sortedByDist = availableRates.sortedBy { kotlin.math.abs(it - targetFps.toFloat()) }
+    return sortedByDist.firstOrNull { it <= targetFps + 2f } ?: sortedByDist.firstOrNull()
+}
+
+fun selectBestDisplayModeId(modes: List<Display.Mode>, curMode: Display.Mode?, targetFps: Int): Int {
+    if (targetFps <= 0 || modes.isEmpty()) return 0
+    val sameRes = modes.filter {
+        curMode == null || (it.physicalWidth == curMode.physicalWidth && it.physicalHeight == curMode.physicalHeight)
+    }.ifEmpty { modes }
+    val targetRate = chooseTargetRefreshRate(sameRes.map { it.refreshRate }, targetFps) ?: return 0
+    return sameRes.minByOrNull { kotlin.math.abs(it.refreshRate - targetRate) }?.modeId ?: 0
+}
+
+@Suppress("DEPRECATION")
+fun applyWindowFrameRate(activity: Activity, targetFps: Int) {
+    val window = activity.window ?: return
+    val display = if (Build.VERSION.SDK_INT >= 30) {
+        activity.display ?: activity.windowManager?.defaultDisplay
+    } else {
+        activity.windowManager?.defaultDisplay
+    }
+    val curMode = runCatching { display?.mode }.getOrNull()
+    val modes = runCatching { display?.supportedModes?.toList().orEmpty() }.getOrDefault(emptyList())
+    val desiredModeId = selectBestDisplayModeId(modes, curMode, targetFps)
+    val desiredRate = if (targetFps > 0) targetFps.toFloat() else 0f
+
+    val attrs = window.attributes
+    var changed = false
+    if (attrs.preferredDisplayModeId != desiredModeId) {
+        attrs.preferredDisplayModeId = desiredModeId
+        changed = true
+    }
+    if (Build.VERSION.SDK_INT >= 30 && attrs.preferredRefreshRate != desiredRate) {
+        attrs.preferredRefreshRate = desiredRate
+        changed = true
+    }
+    if (changed) {
+        window.attributes = attrs
+    }
+}
 
 fun areAnimationsAllowed(context: Context, userPrefersAnimations: Boolean): Boolean {
     if (!userPrefersAnimations) return false
@@ -580,9 +791,10 @@ fun FakeFrameTheme(
     animationsOn: Boolean,
     content: @Composable () -> Unit
 ) {
+    val context = LocalContext.current
     val systemDark = isSystemInDarkTheme()
-    val p = remember(themeMode, customHue, systemDark) {
-        resolvePalette(themeMode, customHue, systemDark)
+    val p = remember(themeMode, customHue, systemDark, context) {
+        resolvePalette(themeMode, customHue, systemDark, context)
     }
 
     val colorScheme: ColorScheme = remember(p) {

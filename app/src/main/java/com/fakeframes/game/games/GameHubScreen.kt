@@ -598,6 +598,10 @@ fun GameHubScreen(
                 activeRuleSheetGame = null
                 showSnackbar?.invoke("Skipped intro rules for ${g.title} — tap ? anytime", null, null)
                 onLaunchRoute(g.route)
+            },
+            onReportBug = { game ->
+                activeRuleSheetGame = null
+                s.openFeedback(com.fakeframes.game.FeedbackKind.BUG, "${game.title}: ")
             }
         )
     }
@@ -740,7 +744,7 @@ private fun GameCatalogRow(
         "${game.minPlayers} to ${game.maxPlayers} players"
     }
 
-    StaggerIn(index = index.coerceAtMost(8), animationsOn = animationsOn) {
+    StaggerIn(index = index, animationsOn = animationsOn && index < 6) {
         Surface(
             onClick = onClick,
             shape = RoundedCornerShape(32.dp, 32.dp, 32.dp, 12.dp),

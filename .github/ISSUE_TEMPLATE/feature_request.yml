@@ -1,0 +1,12 @@
+name: Feature Request
+description: Suggest a new party game, filter, or improvement for FakeFrames Party
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Your idea
+      description: How should the feature work for pass-and-play or LAN groups?
+    validations:
+      required: true

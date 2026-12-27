@@ -29,6 +29,8 @@ import com.fakeframes.game.games.TeamAndCodewordSession
 import com.fakeframes.game.games.TeamEnginePhase
 import com.fakeframes.game.games.VotingGamePhase
 import com.fakeframes.game.games.VotingGamesSession
+import com.fakeframes.game.lan.LanPhase
+import com.fakeframes.game.lan.LanSessionController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -196,15 +198,26 @@ class GameState(
     private val repo: MovieRepository? = null,
     private var playerPrefs: SharedPreferences? = null,
     private var filterPrefs: SharedPreferences? = null,
-    private val appContextForPrefs: android.content.Context? = null
+    private val appContextForPrefs: android.content.Context? = null,
+    private var profilePrefs: SharedPreferences? = null
 ) : ViewModel() {
 
     private var nextPlayerId = 5
 
     var screen by mutableStateOf("home")
     var topTab by mutableStateOf("home") // "home" | "players"
+    var homePlayMode by mutableStateOf("local") // "local" | "lan"
+    var homeShowsWhatsNew by mutableStateOf(false)
+    var feedbackInitialKind by mutableStateOf(FeedbackKind.FEATURE)
+    var feedbackPrefillTitle by mutableStateOf("")
+    var lastTrackedScreen by mutableStateOf("home")
     var libraryReturnScreen by mutableStateOf("setup")
     var gameMode by mutableStateOf("movie") // "movie" | "word" | "party"
+
+    var localProfile by mutableStateOf(parseProfileJson(null))
+    var profileReturnScreen by mutableStateOf("settings")
+    var profileOnboardingNext by mutableStateOf<String?>(null)
+    var profileIsOnboarding by mutableStateOf(false)
 
     var wordHint by mutableStateOf(true)
     var wordCategory by mutableStateOf("Random")
@@ -271,6 +284,16 @@ class GameState(
     val hiddenRoleSession = HiddenRoleSession()
     val teamCodewordSession = TeamAndCodewordSession()
     val specialGamesSession = SpecialGamesSession()
+    val lanSession by lazy {
+        LanSessionController(
+            scope = viewModelScope,
+            appContext = appContextForPrefs,
+            repo = repo,
+            profileProvider = { localProfile },
+            combinedLibraryProvider = { combinedLibrary() },
+            bundledReadyProvider = { bundledDbReady }
+        )
+    }
 
     var arcadeDeckLoading by mutableStateOf(false)
     var arcadeDeckItems by mutableStateOf<List<String>>(emptyList())
@@ -388,20 +411,24 @@ class GameState(
     private var statsRefreshJob: Job? = null
     private var prefsModifiedByUser = false
     private var filtersModifiedByUser = false
+    private var profileModifiedByUser = false
     internal var partyPrefs: SharedPreferences? = null
     private val rng = SecureRandom().asKotlinRandom()
 
     init {
         recomputeInMemoryStats()
-        val hasPrefsOrRepo = playerPrefs != null || filterPrefs != null || appContextForPrefs != null || repo != null
+        val hasPrefsOrRepo = playerPrefs != null || filterPrefs != null || profilePrefs != null || appContextForPrefs != null || repo != null
         if (hasPrefsOrRepo) {
             viewModelScope.launch {
-                val (loadedPlayers, loadedFilters) = withContext(Dispatchers.IO) {
+                val (loadedPlayers, loadedFilters, loadedProfile) = withContext(Dispatchers.IO) {
                     val pPrefs = playerPrefs ?: appContextForPrefs?.getSharedPreferences("players", android.content.Context.MODE_PRIVATE)?.also {
                         playerPrefs = it
                     }
                     val fPrefs = filterPrefs ?: appContextForPrefs?.getSharedPreferences("movie_filters", android.content.Context.MODE_PRIVATE)?.also {
                         filterPrefs = it
+                    }
+                    val profPrefs = profilePrefs ?: appContextForPrefs?.getSharedPreferences(ProfileStore.PREFS_NAME, android.content.Context.MODE_PRIVATE)?.also {
+                        profilePrefs = it
                     }
                     if (partyPrefs == null) {
                         partyPrefs = appContextForPrefs?.getSharedPreferences("party_game_prefs", android.content.Context.MODE_PRIVATE)
@@ -430,7 +457,8 @@ class GameState(
                             prefs.getString("popularity_tier", "popular") ?: "popular"
                         )
                     }
-                    playersList to filtersTuple
+                    val loadedProf = profPrefs?.let { ProfileStore(it).load() }
+                    Triple(playersList, filtersTuple, loadedProf)
                 }
                 if (loadedPlayers != null && !prefsModifiedByUser) {
                     playerSlots.clear()
@@ -443,6 +471,9 @@ class GameState(
                     allowCharacters = loadedFilters[2] as Boolean
                     clueCount = loadedFilters[3] as Int
                     popularityTier = loadedFilters[4] as String
+                }
+                if (loadedProfile != null && !profileModifiedByUser) {
+                    localProfile = loadedProfile
                 }
                 loadSavedPartySettings()
                 recomputeInMemoryStats()
@@ -468,6 +499,97 @@ class GameState(
     }
 
     fun playerNames(): List<String> = playerSlots.map { it.name }
+
+    fun openProfileEditor(
+        returnTo: String = "settings",
+        onboarding: Boolean = false,
+        continueToAfterSave: String? = null
+    ) {
+        profileReturnScreen = returnTo
+        profileIsOnboarding = onboarding
+        profileOnboardingNext = continueToAfterSave
+        navigateTo("profile")
+    }
+
+    fun saveLocalProfile(
+        displayName: String,
+        avatarIndex: Int,
+        colorIndex: Int,
+        frame: ProfileFrame
+    ) {
+        profileModifiedByUser = true
+        val updated = localProfile.copy(
+            displayName = sanitizeProfileName(displayName),
+            avatarIndex = avatarIndex.mod(20),
+            colorIndex = colorIndex.mod(20),
+            frame = frame,
+            configured = true
+        )
+        localProfile = updated
+        val prefs = profilePrefs
+        if (prefs != null) {
+            viewModelScope.launch(Dispatchers.IO) {
+                ProfileStore(prefs).save(updated)
+            }
+        }
+        val dest = profileOnboardingNext ?: profileReturnScreen
+        profileOnboardingNext = null
+        profileIsOnboarding = false
+        navigateTo(dest)
+    }
+
+    fun skipProfileOnboarding() {
+        profileModifiedByUser = true
+        val skipped = localProfile.copy(configured = true)
+        localProfile = skipped
+        val prefs = profilePrefs
+        if (prefs != null) {
+            viewModelScope.launch(Dispatchers.IO) {
+                ProfileStore(prefs).save(skipped)
+            }
+        }
+        val dest = profileOnboardingNext ?: profileReturnScreen
+        profileOnboardingNext = null
+        profileIsOnboarding = false
+        navigateTo(dest)
+    }
+
+    fun resetLocalProfile() {
+        profileModifiedByUser = true
+        val fresh = ProfileStore(profilePrefs).reset()
+        localProfile = fresh
+    }
+
+    fun isLocalProfileInSquad(): Boolean {
+        if (!localProfile.configured) return false
+        val target = localProfile.displayName.trim()
+        if (target.isEmpty()) return false
+        return playerSlots.any { it.name.trim().equals(target, ignoreCase = true) }
+    }
+
+    fun addLocalProfileToSquad() {
+        val targetName = sanitizeProfileName(localProfile.displayName)
+        if (playerSlots.any { it.name.trim().equals(targetName, ignoreCase = true) }) return
+        val first = playerSlots.firstOrNull()
+        if (first != null && first.name.trim() == "Player 1") {
+            playerSlots[0] = first.copy(
+                name = targetName,
+                colorIndex = localProfile.colorIndex.mod(20),
+                avatarIndex = localProfile.avatarIndex.mod(20)
+            )
+            savePlayers()
+        } else if (playerSlots.size < 20) {
+            playerSlots.add(
+                PlayerSlot(
+                    id = nextPlayerId++,
+                    name = targetName,
+                    colorIndex = localProfile.colorIndex.mod(20),
+                    avatarIndex = localProfile.avatarIndex.mod(20)
+                )
+            )
+            savePlayers()
+        }
+    }
 
     private fun savePlayers() {
         prefsModifiedByUser = true
@@ -591,6 +713,14 @@ class GameState(
         savePlayers()
     }
 
+    fun shufflePlayers() {
+        if (playerSlots.size < 2) return
+        val shuffled = playerSlots.toList().shuffled()
+        playerSlots.clear()
+        playerSlots.addAll(shuffled)
+        savePlayers()
+    }
+
     fun removePlayerAt(i: Int, minPlayers: Int = 2): PlayerSlot? {
         if (playerSlots.size <= minPlayers || i !in playerSlots.indices) return null
         val removed = playerSlots.removeAt(i)
@@ -700,10 +830,17 @@ class GameState(
         if (screen == "secret_scale" && target != "secret_scale") secretScaleSession.resetToSetup()
         if (screen == "budget_draft" && target != "budget_draft") budgetDraftSession.resetToSetup()
         if (screen == "wink_murder" && target != "wink_murder") winkMurderSession.resetToSetup()
+        if (screen == "lan_join" && target != "lan_join") lanSession.stopDiscovery()
+        if ((screen == "lan_lobby" || screen == "lan_game") && target != "lan_lobby" && target != "lan_game") {
+            lanSession.closeOrLeaveRoom()
+        }
         if (target in setOf("home", "players", "settings", "setup")) {
             startingPlayerIndex = -1
         }
         message = ""
+        if (target !in setOf("feedback", "settings", "library", "profile")) {
+            lastTrackedScreen = if (target == "setup") "setup ($gameMode)" else target
+        }
         screen = target
         when (target) {
             "home" -> topTab = "home"
@@ -714,6 +851,12 @@ class GameState(
     fun openLibraryFrom(origin: String) {
         libraryReturnScreen = origin
         navigateTo("library")
+    }
+
+    fun openFeedback(kind: FeedbackKind = FeedbackKind.FEATURE, prefillTitle: String = "") {
+        feedbackInitialKind = kind
+        feedbackPrefillTitle = prefillTitle.trim().take(100)
+        navigateTo("feedback")
     }
 
     fun combinedLibrary(): List<Movie> =
@@ -839,7 +982,15 @@ class GameState(
         (screen.startsWith("game_dial/") && dialGridSession.phase in setOf(DialGridPhase.PASS_PRIVATE, DialGridPhase.PLAY)) ||
         (screen.startsWith("game_role/") && hiddenRoleSession.phase in setOf(HiddenRolePhase.NIGHT_PASS, HiddenRolePhase.DAY_DEBATE, HiddenRolePhase.DAY_VOTE)) ||
         (screen.startsWith("game_team/") && teamCodewordSession.phase in setOf(TeamEnginePhase.PREP_POOL, TeamEnginePhase.PLAY, TeamEnginePhase.CODEWORD_BOARD)) ||
-        (screen.startsWith("game_special/reverse_voice") && specialGamesSession.rvStage in setOf(ReverseVoiceStage.RECORD_ORIGINAL, ReverseVoiceStage.HEAR_REVERSED_IMITATE, ReverseVoiceStage.COMPARE_AND_VOTE))
+        (screen.startsWith("game_special/reverse_voice") && specialGamesSession.rvStage in setOf(ReverseVoiceStage.RECORD_ORIGINAL, ReverseVoiceStage.HEAR_REVERSED_IMITATE, ReverseVoiceStage.COMPARE_AND_VOTE)) ||
+        (screen == "lan_game" && lanSession.snapshot?.phase in setOf(
+            LanPhase.ROLE_REVEAL,
+            LanPhase.SPEAKING_ORDER,
+            LanPhase.DISCUSSION,
+            LanPhase.VOTING,
+            LanPhase.PAUSED
+        )) ||
+        (screen == "lan_lobby" && (lanSession.snapshot?.members?.count { it.connectionStatus != "disconnected" } ?: 0) > 1)
 
     fun refreshArcadeDeck(
         deckType: ForeheadDeckType,
@@ -1153,6 +1304,7 @@ class GameState(
     }
 
     override fun onCleared() {
+        lanSession.onViewModelCleared()
         repo?.close()
         super.onCleared()
     }

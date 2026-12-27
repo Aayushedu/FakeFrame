@@ -1,8 +1,8 @@
 # Fake Frame — Offline Malayalam Database Progress
 
-- **Updated (UTC):** 2026-12-25T11:57:55Z
+- **Updated (UTC):** 2026-12-27T06:37:22Z
 - **Paused:** `False`
-- **Git:** branch=`main`, commit=`db94334`, dirty=`True`
+- **Git:** branch=`main`, commit=`b995cb3`, dirty=`True`
 
 ## Checkpoints
 
@@ -512,6 +512,239 @@
   - 11 signed R8 Release APK screenshots inspected across phone and 1280x800 tablet layouts; 0 logcat crashes or StrictMode violations
 - **Next action:** Deliver APKs, clean source ZIP, and final verification report
 
+### CP40 — Stage 1 Profile Foundation: Persistent local Player Profile store, editor, and Pass & Play shortcut `[DONE]` (completed)
+- **Last update:** 2026-12-26T02:12:31Z
+- **Completed:**
+  - Persistent local Player Profile store, editor, and Pass & Play shortcut
+- **Artifacts:**
+  - `app/src/main/java/com/fakeframes/game/ProfileStore.kt`
+  - `app/src/main/java/com/fakeframes/game/ProfileScreens.kt`
+  - `app/src/test/java/com/fakeframes/game/ProfileStoreTest.kt`
+- **Validation:**
+  - ProfileStoreTest (4 tests) passed
+- **Next action:** Stage 1 complete; Stage 2 can expand LAN to remaining Party Pack games.
+
+### CP41 — Stage 1 LAN Protocol & Crypto: Versioned TLS P-256 identity, cert pinning, HMAC pairing, and privacy isolation `[DONE]` (completed)
+- **Last update:** 2026-12-26T02:12:31Z
+- **Completed:**
+  - Versioned TLS P-256 identity, cert pinning, HMAC pairing, and privacy isolation
+- **Artifacts:**
+  - `app/src/main/java/com/fakeframes/game/lan/LanProtocol.kt`
+  - `app/src/main/java/com/fakeframes/game/lan/LanCrypto.kt`
+- **Validation:**
+  - LanProtocolAndCryptoTest (4 tests) passed
+- **Next action:** Stage 1 complete; Stage 2 can expand LAN to remaining Party Pack games.
+
+### CP42 — Stage 1 LAN Engine, Discovery & QR: Host-authoritative state machine, NSD discovery, Camera2+ZXing QR, and service `[DONE]` (completed)
+- **Last update:** 2026-12-26T02:12:32Z
+- **Completed:**
+  - Host-authoritative state machine, NSD discovery, Camera2+ZXing QR, and service
+- **Artifacts:**
+  - `app/src/main/java/com/fakeframes/game/lan/LanRoomEngine.kt`
+  - `app/src/main/java/com/fakeframes/game/lan/LanTransport.kt`
+  - `app/src/main/java/com/fakeframes/game/lan/LanDiscovery.kt`
+  - `app/src/main/java/com/fakeframes/game/lan/LanQrCode.kt`
+  - `app/src/main/java/com/fakeframes/game/lan/LanHostService.kt`
+- **Validation:**
+  - LanRoomAndPrivacyTest (3 tests) passed
+- **Next action:** Stage 1 complete; Stage 2 can expand LAN to remaining Party Pack games.
+
+### CP43 — Stage 1 LAN Controller & UI: Home Pass&Play/LAN toggle, Host/Join/Lobby/QR popup, card flip, clockwise order & tie UI `[DONE]` (completed)
+- **Last update:** 2026-12-26T02:12:32Z
+- **Completed:**
+  - Home Pass&Play/LAN toggle, Host/Join/Lobby/QR popup, card flip, clockwise order & tie UI
+- **Artifacts:**
+  - `app/src/main/java/com/fakeframes/game/lan/LanSessionController.kt`
+  - `app/src/main/java/com/fakeframes/game/lan/LanScreens.kt`
+  - `app/src/main/java/com/fakeframes/game/Screens.kt`
+  - `app/src/main/java/com/fakeframes/game/MainActivity.kt`
+  - `app/src/main/java/com/fakeframes/game/Components.kt`
+- **Validation:**
+  - compileDebugKotlin & compileDebugAndroidTestKotlin passed
+- **Next action:** Stage 1 complete; Stage 2 can expand LAN to remaining Party Pack games.
+
+### CP44 — Stage 1 LAN Automated Verification: Unit tests for framing/crypto/privacy/ties + real localhost multi-client TLS round `[DONE]` (completed)
+- **Last update:** 2026-12-26T02:12:33Z
+- **Completed:**
+  - Unit tests for framing/crypto/privacy/ties + real localhost multi-client TLS round
+- **Artifacts:**
+  - `app/src/test/java/com/fakeframes/game/lan/LanTlsIntegrationTest.kt`
+  - `app/src/test/java/com/fakeframes/game/lan/LanRoomAndPrivacyTest.kt`
+- **Validation:**
+  - testDebugUnitTest passed (65 tests, 0 failed, 0 skipped)
+- **Next action:** Stage 1 complete; Stage 2 can expand LAN to remaining Party Pack games.
+
+### CP45 — Stage 1 Documentation & APK Delivery: README trust-model docs, debug APK build, lint check, and final report `[DONE]` (completed)
+- **Last update:** 2026-12-26T02:12:34Z
+- **Completed:**
+  - README trust-model docs, debug APK build, lint check, and Stage 1 completion
+- **Artifacts:**
+  - `README.md`
+  - `app/build/outputs/apk/debug/app-debug.apk`
+- **Validation:**
+  - assembleDebug & lintDebug passed ({'Warning': 48})
+- **Next action:** Stage 1 complete; Stage 2 can expand LAN to remaining Party Pack games.
+
+### CP46 — Performance Optimization, Battery Saver & 60/90/120 Hz Refresh Rate Control `[DONE]` (completed)
+- **Last update:** 2026-12-26T03:06:43Z
+- **Completed:**
+  - Removed blocking StrictMode.ThreadPolicy.detectAll().penaltyLog() in Debug builds
+  - Moved animated floats to draw-phase-only graphicsLayer/Canvas reads across orb glow, CountdownRing, ConfettiOverlay, BombFuseVisual, WinnerBlobHero, Card Flip, Tie Seesaw, SpeakingOrder icon, Reveal badge, and LiveWaveformBars
+  - Precomputed palette readability & player colors once per FakeFramePalette instance
+  - Capped LazyColumn StaggerIn entrance in 49-game GameHubScreen & removed viewport scaleIn
+  - Added Battery Saver toggle (turns off animations, sound, haptics at once & caps 60 FPS) + Frame Rate selector (Auto / 60 / 90 / 120 FPS) with Display.Mode & preferredRefreshRate APIs
+- **Artifacts:**
+  - `app/src/main/java/com/fakeframes/game/DesignSystem.kt`
+  - `app/src/main/java/com/fakeframes/game/Components.kt`
+  - `app/src/main/java/com/fakeframes/game/MainActivity.kt`
+  - `app/src/main/java/com/fakeframes/game/Screens.kt`
+  - `app/src/main/java/com/fakeframes/game/PartyMode.kt`
+  - `app/src/main/java/com/fakeframes/game/lan/LanScreens.kt`
+  - `app/src/main/java/com/fakeframes/game/games/AnimationKit.kt`
+  - `app/src/main/java/com/fakeframes/game/games/GameHubScreen.kt`
+  - `app/src/test/java/com/fakeframes/game/AppearanceSettingsTest.kt`
+  - `app/src/test/java/com/fakeframes/game/lan/LanTlsIntegrationTest.kt`
+- **Validation:**
+  - testDebugUnitTest passed (68 tests, 0 failed, 0 skipped)
+  - lintDebug passed (0 errors, 50 warnings)
+  - compileDebugAndroidTestKotlin passed
+  - Debug APK size preserved at 18,401,323 bytes (~18.4 MB decimal / 17.55 MiB)
+- **Next action:** Install and test on physical low-end and 90/120 Hz Android phones.
+
+### CP47 — 3-Dismissal Update Opt-Out, LAN Polish, Lazy LibraryScreen & Release ~18 MB Config `[DONE]` (completed)
+- **Last update:** 2026-12-26T04:08:08Z
+- **Completed:**
+  - Added online auto-check on launch/resume with 3-dismissal Confirm Never Mention opt-out flow & Settings restore action
+  - Added Host Reset LAN Scores + confirmation dialog, LanHostService notification PendingIntent tap-to-return, last-10s TICK cue, and short-lived client reconnect tickets (Home Rejoin card)
+  - Converted LibraryScreen preview titles to LazyColumn, cleaned SharedPreferences UseKtx & service lint warnings, added lintDebug to .github/workflows/build.yml
+  - Disabled R8/resource shrinking on release buildType (isMinifyEnabled=false) to retain ~18 MB APK size without debuggable ART overhead once keystore is supplied
+- **Artifacts:**
+  - `app/src/main/java/com/fakeframes/game/AppUpdater.kt`
+  - `app/src/main/java/com/fakeframes/game/UpdateDialog.kt`
+  - `app/src/main/java/com/fakeframes/game/MainActivity.kt`
+  - `app/src/main/java/com/fakeframes/game/Screens.kt`
+  - `app/src/main/java/com/fakeframes/game/ProfileStore.kt`
+  - `app/src/main/java/com/fakeframes/game/GameState.kt`
+  - `app/src/main/java/com/fakeframes/game/lan/LanHostService.kt`
+  - `app/src/main/java/com/fakeframes/game/lan/LanRoomEngine.kt`
+  - `app/src/main/java/com/fakeframes/game/lan/LanTransport.kt`
+  - `app/src/main/java/com/fakeframes/game/lan/LanSessionController.kt`
+  - `app/src/main/java/com/fakeframes/game/lan/LanScreens.kt`
+  - `app/build.gradle.kts`
+  - `.github/workflows/build.yml`
+  - `app/src/test/java/com/fakeframes/game/AppUpdaterTest.kt`
+  - `app/src/test/java/com/fakeframes/game/lan/LanRoomAndPrivacyTest.kt`
+- **Validation:**
+  - testDebugUnitTest passed (71 tests, 0 failed, 0 skipped)
+  - lintDebug passed ({'Warning': 39}) & lintVitalRelease passed
+  - assembleDebug & assembleRelease passed
+  - compileDebugAndroidTestKotlin passed
+- **Next action:** User will decide when to push local commits to GitHub or add release keystore.
+
+### CP48 — Truth or Dare Starter Packs (48 Original Multi-Vibe Prompts) & Sample Deck `[DONE]` (completed)
+- **Last update:** 2026-12-26T05:51:13Z
+- **Completed:**
+  - Expanded sample_truth_or_dare.txt to 48 original balanced prompts (24 Truths, 24 Dares) across Icebreakers, Friends & Laughs, Movie Night, and Bold & Chaotic.
+  - Added 1-tap Quick starter packs (PARTY_STARTER_PACKS + mergePartyStarterPacks) and empty-deck quick loader inside Spill or Thrill (PartyMode.kt) without breaking empty-start participant deck behavior.
+  - Added unit tests (PartyModeTest.kt) and Compose UI test (PartyModeUiTest.kt) plus README.md doc note.
+- **Artifacts:**
+  - `sample_truth_or_dare.txt`
+  - `app/src/main/java/com/fakeframes/game/PartyMode.kt`
+  - `app/src/test/java/com/fakeframes/game/PartyModeTest.kt`
+  - `app/src/androidTest/java/com/fakeframes/game/PartyModeUiTest.kt`
+  - `../FakeFrame-debug.apk`
+  - `../FakeFrame-release.apk`
+- **Validation:**
+  - gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease :app:compileDebugAndroidTestKotlin --no-daemon (BUILD SUCCESSFUL; 73 unit tests passed across 13 suites, 0 failures; 0 lint errors, 38 warnings)
+  - apksigner verify passed on FakeFrame-debug.apk (18401323 bytes) and FakeFrame-release.apk (11225770 bytes)
+
+### CP49 — Wallpaper Dynamic Theme, Home What's New Toggle, Feedback & Creator Sunflower Corner `[DONE]` (completed)
+- **Last update:** 2026-12-26T06:31:07Z
+- **Completed:**
+  - Replaced Made by section with standalone CreatorLogoBadge (cartoon avatar + blooming Sunflower icon) in the same spots across Settings, What's New, and Feedback.
+  - Single-tap triggers playful spring bounce + 180-degree sunflower spin; double-tap opens https://github.com/Aayushedu in browser with snackbar fallback.
+  - Updated ReleaseFeatures.kt release notes copy and UpdateAndStarterUiTest.kt assertions.
+  - Rebuilt verified v2.2.0 Debug (15,604,536 bytes) and Release (11,364,795 bytes) APKs and synced updates/latest.json SHA-256.
+- **Artifacts:**
+  - `app/src/main/java/com/fakeframes/game/ReleaseFeatures.kt`
+  - `app/src/main/java/com/fakeframes/game/Screens.kt`
+  - `app/src/androidTest/java/com/fakeframes/game/UpdateAndStarterUiTest.kt`
+  - `updates/latest.json`
+  - `../FakeFrame-debug.apk`
+  - `../FakeFrame-release.apk`
+- **Validation:**
+  - gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease :app:compileDebugAndroidTestKotlin --no-daemon (BUILD SUCCESSFUL; 76 unit tests passed across 14 suites, 0 failures; 0 lint errors, 38 warnings)
+  - apksigner verify passed on FakeFrame-debug.apk (15604536 bytes) and FakeFrame-release.apk (11364795 bytes)
+
+### CP50 — FakeFrames Party Rename, Home Header What's New Pill & Feedback Genuine Send Flow `[DONE]` (completed)
+- **Last update:** 2026-12-26T06:59:42Z
+- **Completed:**
+  - Renamed visible branding to FakeFrames Party across strings.xml, HomeScreen, Settings, AppUpdater, UpdateDialog, LanHostService, ReleaseFeatures, README, and UI tests.
+  - Redesigned HomeScreen: removed sunflower icon beside title, positioned What's New toggle pill cleanly between FakeFrames Party and Settings gear, and removed Tonight's Squad strip.
+  - Upgraded FeedbackScreen with validation, primary Send report flow (HTTPS endpoint POST via FEEDBACK_ENDPOINT_URL or Email/Share dispatch) + Email/GitHub/Copy buttons, plus cloudflare-worker/feedback-worker.js relay.
+  - Added real localhost ServerSocket POST roundtrip unit test and built verified v2.2.0 APKs (15,596,429 debug / 11,364,810 release) with updates/latest.json SHA-256 synced.
+- **Artifacts:**
+  - `app/src/main/res/values/strings.xml`
+  - `app/build.gradle.kts`
+  - `app/src/main/java/com/fakeframes/game/Screens.kt`
+  - `app/src/main/java/com/fakeframes/game/ReleaseFeatures.kt`
+  - `cloudflare-worker/feedback-worker.js`
+  - `cloudflare-worker/README.md`
+  - `app/src/test/java/com/fakeframes/game/ReleaseFeaturesTest.kt`
+  - `app/src/androidTest/java/com/fakeframes/game/FakeFramesUiTest.kt`
+  - `app/src/androidTest/java/com/fakeframes/game/UpdateAndStarterUiTest.kt`
+  - `updates/latest.json`
+  - `../FakeFrame-debug.apk`
+  - `../FakeFrame-release.apk`
+- **Validation:**
+  - gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease :app:compileDebugAndroidTestKotlin --no-daemon (BUILD SUCCESSFUL; 77 unit tests passed across 14 suites, 0 failures; 0 lint errors, 38 warnings)
+  - apksigner verify passed on FakeFrame-debug.apk (15596429 bytes) and FakeFrame-release.apk (11364810 bytes)
+
+### CP51 — v2.3.0 UI Cleanup, Hidden Email + Screenshots Feedback, Plain-English 49 Rules & Creator Caption `[DONE]` (completed)
+- **Last update:** 2026-12-26T16:40:33Z
+- **Completed:**
+  - Bumped app version to versionCode=5, versionName="2.3.0" (reserving v3.0.0 for full all-games LAN multiplayer)
+  - Kept "Made by Aayush" centered directly beneath the cartoon + sunflower CreatorLogoBadge (double-tap -> GitHub)
+  - Cleaned Home (removed "Pick your chaos for tonight", kept header What's New pill + Settings gear, added "X in squad" pill) & Players (added Shuffle order button)
+  - Cleaned Settings (removed "Auto-show What's New", "Open What's New on Home", "Movie Data & About" card, and kept Credits absent), clarified Setup Wikidata movie library button, and mapped HTTP 404 update checks to friendly offline/unreleased message
+  - Hid aayushcwfh@gmail.com everywhere in app UI while pre-filling FEEDBACK_SUPPORT_EMAIL inside Email/Gmail dispatch intents, added PickMultipleVisualMedia (up to 3 screenshots, 10 MB cap) and Last screen diagnostics
+  - Created plain-English HowToPlayContent.kt for all 49 games reconciled against actual engines, wired GameCatalog.withFullRules(), updated HowToPlayBottomSheet with wrapping FlowRow scoring pills, pinned CTA footer & Report a bug button
+  - Updated ReleaseFeaturesTest.kt, FortyNineGamesEngineTest.kt, UpdateAndStarterUiTest.kt, BundledDatabaseTest.kt, and updates/latest.json (v2.3.0)
+- **Artifacts:**
+  - `FakeFrame-release.apk`
+  - `FakeFrame-debug.apk`
+  - `app/src/main/java/com/fakeframes/game/games/HowToPlayContent.kt`
+  - `updates/latest.json`
+- **Validation:**
+  - 78/78 unit tests passing (0 failures, 0 skipped)
+  - 0 lint errors (38 pre-existing warnings), lintVitalRelease passed
+  - 6/6 Android emulator tests passed on FakeFrames_Test AVD (UpdateAndStarterUiTest + BundledDatabaseTest)
+  - Debug APK (15,629,204 B) and Release APK (11,381,202 B) verified with apksigner
+- **Next action:** User testing on physical device and future v3.0.0 completed all-games LAN multiplayer milestone
+
+### CP52 — Re-package unified release as v2.2.0 (versionCode 4) with combined post-v2.1.0 What's New & verified APKs `[DONE]` (completed)
+- **Last update:** 2026-12-27T06:37:22Z
+- **Completed:**
+  - Re-versioned consolidated build from v2.3.0 (build 5) to v2.2.0 (versionCode = 4) sequentially after GitHub v2.1.0 (versionCode = 3)
+  - Expanded What's New in v2.2.0 in ReleaseFeatures.kt to cover all post-v2.1.0 additions (Stage 1 LAN Multi-Phone, Profiles, 60/90/120 Hz & Battery Saver, Wallpaper Dynamic Theme, FakeFrames Party UI cleanup, new launcher icon, 48 Truth & Dare starter prompts, Shuffle order, screenshot Bug Reports & hidden support email, startup 3-dismissal auto-updater, and plain-English 49-game guides)
+  - Updated README.md (keeping creator cartoon portrait ic_creator_avatar.png in the top hero section) and .github/ISSUE_TEMPLATE/ files for FakeFrames Party v2.2.0
+  - Updated app/build.gradle.kts, ReleaseFeaturesTest.kt, UpdateAndStarterUiTest.kt, and updates/latest.json (Release SHA-256 2b3c11bbbefb90f3842d07b17731bc753439ed6f9209a2179a79ccbe382bb8e6)
+  - Synced identical verified v2.2.0 Debug & Release APKs to both FakeFrame/ and scratch/
+- **Artifacts:**
+  - `FakeFrame-release.apk`
+  - `FakeFrame-debug.apk`
+  - `../FakeFrame-release.apk`
+  - `../FakeFrame-debug.apk`
+  - `updates/latest.json`
+  - `README.md`
+- **Validation:**
+  - Clean build (:app:clean :app:testDebugUnitTest :app:lintDebug :app:compileDebugAndroidTestKotlin :app:assembleDebug :app:assembleRelease) BUILD SUCCESSFUL
+  - 78/78 unit tests passing (0 failures, 0 skipped)
+  - 0 lint errors (38 warnings), lintVitalRelease passed
+  - 6/6 instrumented tests passed on FakeFrames_Test AVD (UpdateAndStarterUiTest + BundledDatabaseTest)
+  - apksigner verify passed on FakeFrame-debug.apk (15,629,204 B) and FakeFrame-release.apk (11,381,193 B)
+- **Next action:** Push main to GitHub and publish v2.2.0 release with FakeFrame-release.apk attached
+
 ## Metrics
 
 - **raw_imdb_bytes:** `1961897058`
@@ -534,8 +767,15 @@
 - **updated_release_apk_bytes:** `9721794`
 - **five_games_debug_apk_bytes:** `13397871`
 - **five_games_release_apk_bytes:** `9852866`
-- **unit_tests_passed:** `53`
+- **unit_tests_passed:** `78`
 - **ui_tests_passed:** `23`
 - **party_pack_games:** `13`
 - **lint_errors:** `0`
 - **party_games_count:** `49`
+- **stage1_lan_unit_tests:** `65`
+- **stage1_debug_apk_bytes:** `18401323`
+- **unit_tests_total:** `71`
+- **debug_apk_bytes:** `18401323`
+- **version_name:** `2.2.0`
+- **version_code:** `4`
+- **lint_warnings:** `38`

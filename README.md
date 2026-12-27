@@ -1,16 +1,16 @@
 <div align="center">
 
-<img src="app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png" width="112" alt="Fake Frame app icon">
+<img src="app/src/main/res/drawable-nodpi/ic_creator_avatar.png" width="112" alt="Aayush creator profile picture">
 
-# Fake Frame
+# FakeFrames Party
 
-**One phone. Your people. 3 signature modes + 49 Party Pack games.**
+**One phone or multi-phone LAN. Your people. 3 signature modes + 49 Party Pack games.**
 
 Bluff your way through movie clues, beat the clock, act out a scene or find out who knows the group best.
 
 [![Download APK](https://img.shields.io/badge/Download-Android%20APK-635BFF?style=for-the-badge)](https://github.com/Aayushedu/FakeFrame/releases/latest)
 
-Android 6.0+ · Local multiplayer · Offline games
+Android 6.0+ · Pass & Play + LAN Multi-Phone · Offline games
 
 </div>
 
@@ -40,12 +40,15 @@ Explore the full 49-game collection in the **Party Pack** hub alongside the 3 si
 
 ## Made for your group
 
-- **Pass and play** — private role cards and ballots keep secrets hidden during handoffs.
+- **Pass & Play + Squad Shuffle** — private role cards and ballots keep secrets hidden during handoffs, with 1-tap turn order shuffling on **Players** and plain-English **How to Play** sheets across all 49 games.
+- **LAN Multi-Phone (Wi-Fi or Hotspot)** — switch Home to **LAN Multi-Phone** to host or join **Movie Impostor** and **Word Impostor** across phones with no internet or account required. Join via **QR code scan** (tap the QR card on host to enlarge), **Nearby Rooms**, or **Manual IP + 6-digit PIN**, with saved room **Rejoin** cards, host score reset, notification return, animated 3D card flips, a synchronized **clockwise speaking order + timer pop-up**, private secret voting, and tie/winner reveals.
+- **Custom player profile** — configure your reusable display name, avatar shape, color, and **Sunflower** frame in **Settings → Your Profile** (also reusable in Pass & Play squads).
 - **Face-to-face 2-player modes** — split-tabletop modes like **Hot Bomb Duel** and **Rapid Duel** rotate the top half 180° for across-the-table play on one phone.
-- **Play offline** — locally available games, word packs, and bundled movies work without an internet connection. Wikidata movie syncing and GitHub update checks require internet access.
-- **Set the mood** — pick a theme and tune animations, sound effects and haptics in **Settings**.
+- **Play offline** — locally available games, word packs, and bundled movies work without an internet connection. Open **Wikidata movie library** inside setup to sync extra titles when online.
+- **Set the mood & smoothness** — pick a preset theme, **Wallpaper Dynamic Colors** (Android 12+), or **Sunflower Gold** custom hue, toggle **Battery Saver**, and choose **60 / 90 / 120 Hz** refresh targets alongside sound and haptic settings.
+- **What's New & in-app Feedback** — toggle **What's New** right from the Home header, or submit feature ideas and bug reports (with up to **3 screenshot attachments** via Android's permission-free Photo Picker or **Report a bug** inside any game's rules).
 - **Choose your content** — start with **Chill** prompts or switch to **Spicy** and host-confirmed **18+** decks inside the Party Pack hub.
-- **Bring your own prompts** — add Truth or Dare prompts inside **Spill or Thrill** or import a plain text file.
+- **Bring your own prompts** — add Truth or Dare prompts inside **Spill or Thrill**, load any of the 4 built-in starter packs (48 prompts across Icebreakers, Friends & Laughs, Movie Night, and Bold & Chaotic), or import a plain text file.
 - **Try a voice challenge** — **Reverse Voice Challenge** uses microphone permission (`RECORD_AUDIO`) to capture and reverse short clips strictly in RAM—no audio is saved to disk or uploaded.
 
 ## Your own Truth or Dare deck
@@ -57,15 +60,15 @@ Truth: What is your favourite party snack?
 Dare: Give a dramatic ten-second acceptance speech.
 ```
 
-You can also use [the sample deck](sample_truth_or_dare.txt).
+You can also use [the 48-prompt sample deck](sample_truth_or_dare.txt) or tap **Quick starter packs** directly inside **Spill or Thrill**.
 
 ## Installing updates
 
-Fake Frame can check for new releases directly in **Settings → Check for updates** (verified by SHA-256 against [`updates/latest.json`](updates/latest.json)), or you can download a newer APK from [Releases](https://github.com/Aayushedu/FakeFrame/releases). Android can update the installed app in place when the new version shares the same signing key. Uninstalling the app clears saved players, custom decks, and cached movies.
+FakeFrames Party can check for new releases directly in **Settings → Check for updates** (verified by SHA-256 against [`updates/latest.json`](updates/latest.json)), or you can download a newer APK from [Releases](https://github.com/Aayushedu/FakeFrame/releases). Android can update the installed app in place when the new version shares the same signing key. Uninstalling the app clears saved players, custom decks, and cached movies.
 
 ## For developers
 
-Fake Frame is a native Android project written in Kotlin with Jetpack Compose and Material 3.
+FakeFrames Party is a native Android project written in Kotlin with Jetpack Compose and Material 3.
 
 You need **JDK 17** and **Android SDK Platform 36** (`minSdk = 23`, `targetSdk = 36`), using the included **Gradle 8.11.1** wrapper. Open the project root in Android Studio or run from a terminal:
 
@@ -76,7 +79,13 @@ You need **JDK 17** and **Android SDK Platform 36** (`minSdk = 23`, `targetSdk =
 
 On Windows, use `.\gradlew.bat` in place of `./gradlew`. For instrumentation tests, run `:app:connectedDebugAndroidTest` with an emulator or Android device connected.
 
-The debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`. Release signing (`RELEASE_*` properties/env) and GitHub update settings live in [`app/build.gradle.kts`](app/build.gradle.kts) and [`AppUpdater.kt`](app/src/main/java/com/fakeframes/game/AppUpdater.kt).
+The debug APK is generated at `app/build/outputs/apk/debug/app-debug.apk`. Release signing (`RELEASE_*` properties/env), optional feedback dispatch (`FEEDBACK_ENDPOINT_URL`, `FEEDBACK_SUPPORT_EMAIL`), and GitHub update settings live in [`app/build.gradle.kts`](app/build.gradle.kts) and [`AppUpdater.kt`](app/src/main/java/com/fakeframes/game/AppUpdater.kt).
+
+### LAN architecture & trust model
+
+- **Transport & pairing (`com.fakeframes.game.lan`):** Each hosted session generates an ephemeral ECDSA P-256 self-signed TLS certificate (`LanCrypto`), binds a dynamic `SSLServerSocket` port, advertises public room metadata only via `_fakeframe._tcp.` NSD (`LanNsdDiscoveryManager`), and authenticates joining clients with certificate SHA-256 pinning and a channel-bound HMAC-SHA256 pairing proof over a 6-digit PIN (`LanProtocol`). Camera permission is requested on demand only when opening the offline `Camera2` + `zxing:core` QR scanner (`LanQrCode`), and no location permission is requested.
+- **Strict per-client isolation:** `LanRoomEngine` projects private `LanPrivateRoleCard` messages per authenticated socket—impostors never receive the secret movie title, director list, or word before `RESULTS`.
+- **Host-authoritative trust boundary:** By design, the host device holds the complete authoritative round state, assigns roles, and tallies votes locally so no cloud server is required. Players must trust the chosen host not to tamper with their own device; client logic prevents self-cheat on guest phones (e.g., duplicate actions, self-votes, and role spoofing), not cheating by a malicious host.
 
 ## Data and credits
 

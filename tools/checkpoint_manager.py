@@ -50,6 +50,19 @@ CP_ORDER = [
     ("CP37", "Phase 4a: Implement CardDeck, Voting, QuickFire, and BluffPick shared engines (Batches 1-3)"),
     ("CP38", "Phase 4b: Implement Dial/Grid, HiddenRole, TeamTimer, and ReverseVoice/Random/3Way (Batches 4-6)"),
     ("CP39", "Phase 5: Prune trivial tests, add fairness/UI/screen-usage tests, inspect screenshots, build APKs & ZIP"),
+    ("CP40", "Stage 1 Profile Foundation: Persistent local Player Profile store, editor, and Pass & Play shortcut"),
+    ("CP41", "Stage 1 LAN Protocol & Crypto: Versioned TLS P-256 identity, cert pinning, HMAC pairing, and privacy isolation"),
+    ("CP42", "Stage 1 LAN Engine, Discovery & QR: Host-authoritative state machine, NSD discovery, Camera2+ZXing QR, and service"),
+    ("CP43", "Stage 1 LAN Controller & UI: Home Pass&Play/LAN toggle, Host/Join/Lobby/QR popup, card flip, clockwise order & tie UI"),
+    ("CP44", "Stage 1 LAN Automated Verification: Unit tests for framing/crypto/privacy/ties + real localhost multi-client TLS round"),
+    ("CP45", "Stage 1 Documentation & APK Delivery: README trust-model docs, debug APK build, lint check, and final report"),
+    ("CP46", "Performance Optimization, Battery Saver & 60/90/120 Hz Refresh Rate Control"),
+    ("CP47", "3-Dismissal Update Opt-Out, LAN Polish, Lazy LibraryScreen & Release ~18 MB Config"),
+    ("CP48", "Truth or Dare Starter Packs (48 Original Multi-Vibe Prompts) & Sample Deck"),
+    ("CP49", "Wallpaper Dynamic Theme, Home What's New Toggle, Feedback & Creator Sunflower Corner"),
+    ("CP50", "FakeFrames Party Rename, Home Header What's New Pill & Feedback Genuine Send Flow"),
+    ("CP51", "v2.3.0 UI Cleanup, Hidden Email + Screenshots Feedback, Plain-English 49 Rules & Creator Caption"),
+    ("CP52", "Re-package unified release as v2.2.0 (versionCode 4) with combined post-v2.1.0 What's New & verified APKs"),
 ]
 
 
@@ -208,7 +221,7 @@ def save_all(project_root: Path, state: dict[str, Any]) -> None:
         resume_lines = [
             "# Fake Frame — Resume Instructions",
             "",
-            "- **Status:** All checkpoints (`CP00`–`CP11`) are `completed` and verified.",
+            f"- **Status:** All checkpoints (`{CP_ORDER[0][0]}`–`{CP_ORDER[-1][0]}`) are `completed` and verified.",
             f"- **Last verified (UTC):** {state['updated_at']}",
             f"- **Git:** branch=`{state['git'].get('branch')}`, commit=`{state['git'].get('commit')}`, dirty=`{state['git'].get('dirty')}`",
             "",

@@ -2,8 +2,11 @@ package com.fakeframes.game
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.os.StrictMode
+import androidx.core.content.edit
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -51,12 +54,20 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.fakeframes.game.lan.HostLanSetupScreen
+import com.fakeframes.game.lan.JoinLanScreen
+import com.fakeframes.game.lan.LanGameScreen
+import com.fakeframes.game.lan.LanLobbyScreen
+import com.fakeframes.game.lan.LanReconnectingBanner
+import com.fakeframes.game.lan.LanRoleMode
+import com.fakeframes.game.lan.LanSessionFatalDialog
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModel
@@ -78,8 +89,40 @@ data class AppearanceState(
     val animationsPref: Boolean = true,
     val soundEffectsPref: Boolean = true,
     val hapticsPref: Boolean = true,
-    val customHue: Float = 184f
+    val batterySaverPref: Boolean = false,
+    val preferredFps: Int = 0, // 0 = Auto, 60, 90, 120
+    val customHue: Float = 184f,
+    val whatsNewAutoShowPref: Boolean = true,
+    val whatsNewUnread: Boolean = false,
+    val shouldAutoOpenWhatsNew: Boolean = false
 )
+
+@Immutable
+data class EffectiveFeedbackPrefs(
+    val animationsOn: Boolean,
+    val soundEffectsOn: Boolean,
+    val hapticsOn: Boolean,
+    val targetFps: Int
+)
+
+fun resolveEffectivePrefs(
+    appearance: AppearanceState,
+    systemAnimationsAllowed: Boolean
+): EffectiveFeedbackPrefs = if (appearance.batterySaverPref) {
+    EffectiveFeedbackPrefs(
+        animationsOn = false,
+        soundEffectsOn = false,
+        hapticsOn = false,
+        targetFps = 60
+    )
+} else {
+    EffectiveFeedbackPrefs(
+        animationsOn = systemAnimationsAllowed,
+        soundEffectsOn = appearance.soundEffectsPref,
+        hapticsOn = appearance.hapticsPref,
+        targetFps = appearance.preferredFps
+    )
+}
 
 class AppearanceViewModel(
     private val appContext: Context
@@ -98,12 +141,41 @@ class AppearanceViewModel(
     init {
         viewModelScope.launch {
             val loaded = withContext(Dispatchers.IO) {
+                val savedFps = prefs.getInt("preferred_fps", 0).let {
+                    if (it in setOf(0, 60, 90, 120)) it else 0
+                }
+                val seenVer = prefs.getInt("whats_new_seen_version", 0)
+                val autoShow = prefs.getBoolean("whats_new_auto_show", true)
+                val pkgInfo = runCatching {
+                    @Suppress("DEPRECATION")
+                    if (Build.VERSION.SDK_INT >= 33) {
+                        appContext.packageManager.getPackageInfo(
+                            appContext.packageName,
+                            PackageManager.PackageInfoFlags.of(0L)
+                        )
+                    } else {
+                        appContext.packageManager.getPackageInfo(appContext.packageName, 0)
+                    }
+                }.getOrNull()
+                val upgradedByOs = pkgInfo != null &&
+                    (pkgInfo.lastUpdateTime - pkgInfo.firstInstallTime) > 60_000L
+                val autoOpen = shouldAutoOpenWhatsNew(
+                    previousSeenVersionCode = seenVer,
+                    currentVersionCode = BuildConfig.VERSION_CODE,
+                    autoShowEnabled = autoShow,
+                    appWasUpgradedByOs = upgradedByOs
+                )
                 AppearanceState(
                     themeMode = prefs.getString("theme", "system") ?: "system",
                     animationsPref = prefs.getBoolean("animations", true),
                     soundEffectsPref = prefs.getBoolean("sound_effects", true),
                     hapticsPref = prefs.getBoolean("haptics", true),
-                    customHue = prefs.getFloat("hue", 184f)
+                    batterySaverPref = prefs.getBoolean("battery_saver", false),
+                    preferredFps = savedFps,
+                    customHue = prefs.getFloat("hue", 184f),
+                    whatsNewAutoShowPref = autoShow,
+                    whatsNewUnread = seenVer < BuildConfig.VERSION_CODE,
+                    shouldAutoOpenWhatsNew = autoOpen
                 )
             }
             if (!dirtyByUser) {
@@ -116,7 +188,7 @@ class AppearanceViewModel(
         dirtyByUser = true
         _state.value = _state.value.copy(themeMode = mode)
         viewModelScope.launch(Dispatchers.IO) {
-            prefs.edit().putString("theme", mode).apply()
+            prefs.edit { putString("theme", mode) }
         }
     }
 
@@ -124,7 +196,7 @@ class AppearanceViewModel(
         dirtyByUser = true
         _state.value = _state.value.copy(animationsPref = enabled)
         viewModelScope.launch(Dispatchers.IO) {
-            prefs.edit().putBoolean("animations", enabled).apply()
+            prefs.edit { putBoolean("animations", enabled) }
         }
     }
 
@@ -132,7 +204,7 @@ class AppearanceViewModel(
         dirtyByUser = true
         _state.value = _state.value.copy(soundEffectsPref = enabled)
         viewModelScope.launch(Dispatchers.IO) {
-            prefs.edit().putBoolean("sound_effects", enabled).apply()
+            prefs.edit { putBoolean("sound_effects", enabled) }
         }
     }
 
@@ -140,7 +212,24 @@ class AppearanceViewModel(
         dirtyByUser = true
         _state.value = _state.value.copy(hapticsPref = enabled)
         viewModelScope.launch(Dispatchers.IO) {
-            prefs.edit().putBoolean("haptics", enabled).apply()
+            prefs.edit { putBoolean("haptics", enabled) }
+        }
+    }
+
+    fun setBatterySaver(enabled: Boolean) {
+        dirtyByUser = true
+        _state.value = _state.value.copy(batterySaverPref = enabled)
+        viewModelScope.launch(Dispatchers.IO) {
+            prefs.edit { putBoolean("battery_saver", enabled) }
+        }
+    }
+
+    fun setPreferredFps(fps: Int) {
+        val valid = if (fps in setOf(0, 60, 90, 120)) fps else 0
+        dirtyByUser = true
+        _state.value = _state.value.copy(preferredFps = valid)
+        viewModelScope.launch(Dispatchers.IO) {
+            prefs.edit { putInt("preferred_fps", valid) }
         }
     }
 
@@ -148,7 +237,26 @@ class AppearanceViewModel(
         dirtyByUser = true
         _state.value = _state.value.copy(customHue = hue)
         viewModelScope.launch(Dispatchers.IO) {
-            prefs.edit().putFloat("hue", hue).apply()
+            prefs.edit { putFloat("hue", hue) }
+        }
+    }
+
+    fun markWhatsNewSeen() {
+        dirtyByUser = true
+        _state.value = _state.value.copy(
+            whatsNewUnread = false,
+            shouldAutoOpenWhatsNew = false
+        )
+        viewModelScope.launch(Dispatchers.IO) {
+            prefs.edit { putInt("whats_new_seen_version", BuildConfig.VERSION_CODE) }
+        }
+    }
+
+    fun setWhatsNewAutoShow(enabled: Boolean) {
+        dirtyByUser = true
+        _state.value = _state.value.copy(whatsNewAutoShowPref = enabled)
+        viewModelScope.launch(Dispatchers.IO) {
+            prefs.edit { putBoolean("whats_new_auto_show", enabled) }
         }
     }
 
@@ -179,12 +287,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (BuildConfig.DEBUG) {
-            StrictMode.setThreadPolicy(
-                StrictMode.ThreadPolicy.Builder()
-                    .detectAll()
-                    .penaltyLog()
-                    .build()
-            )
+            // Keep VmPolicy leak logging active without StrictMode ThreadPolicy frame-stalling UI hooks
             StrictMode.setVmPolicy(
                 StrictMode.VmPolicy.Builder()
                     .detectActivityLeaks()
@@ -213,8 +316,23 @@ class MainActivity : ComponentActivity() {
             }
             val state: GameState = viewModel(factory = gameFactory)
 
-            val effectiveAnimationsOn = remember(ctx, appearance.animationsPref) {
+            val sysAnimsAllowed = remember(ctx, appearance.animationsPref) {
                 areAnimationsAllowed(ctx, appearance.animationsPref)
+            }
+            val effective = remember(appearance, sysAnimsAllowed) {
+                resolveEffectivePrefs(appearance, sysAnimsAllowed)
+            }
+            val latestTargetFps by rememberUpdatedState(effective.targetFps)
+
+            LaunchedEffect(effective.targetFps) {
+                applyWindowFrameRate(this@MainActivity, effective.targetFps)
+            }
+
+            LaunchedEffect(appearance.shouldAutoOpenWhatsNew) {
+                if (appearance.shouldAutoOpenWhatsNew) {
+                    state.homeShowsWhatsNew = true
+                    appearanceVm.markWhatsNewSeen()
+                }
             }
 
             // Launch check after first rendered frame on Dispatchers.IO
@@ -226,8 +344,24 @@ class MainActivity : ComponentActivity() {
             val lifecycleOwner = LocalLifecycleOwner.current
             DisposableEffect(lifecycleOwner, updateVm) {
                 val obs = LifecycleEventObserver { _, event ->
-                    if (event == Lifecycle.Event.ON_RESUME) {
-                        updateVm.controller.retryInstallAfterResume()
+                    when (event) {
+                        Lifecycle.Event.ON_RESUME -> {
+                            updateVm.controller.retryInstallAfterResume()
+                            updateVm.controller.checkOnLaunchIfNeeded()
+                            applyWindowFrameRate(this@MainActivity, latestTargetFps)
+                            if (Build.VERSION.SDK_INT >= 33) {
+                                this@MainActivity.setRecentsScreenshotEnabled(true)
+                            }
+                        }
+                        Lifecycle.Event.ON_PAUSE -> {
+                            if (Build.VERSION.SDK_INT >= 33) {
+                                this@MainActivity.setRecentsScreenshotEnabled(
+                                    !state.lanSession.hasSensitiveOverlayVisible()
+                                )
+                            }
+                            state.lanSession.hideSensitiveOverlaysOnBackground()
+                        }
+                        else -> Unit
                     }
                 }
                 lifecycleOwner.lifecycle.addObserver(obs)
@@ -237,21 +371,29 @@ class MainActivity : ComponentActivity() {
             FakeFrameTheme(
                 themeMode = appearance.themeMode,
                 customHue = appearance.customHue,
-                animationsOn = effectiveAnimationsOn
+                animationsOn = effective.animationsOn
             ) {
                 Game(
                     s = state,
                     themeMode = appearance.themeMode,
                     onThemeChange = appearanceVm::setTheme,
-                    animationsOn = effectiveAnimationsOn,
+                    animationsOn = effective.animationsOn,
                     animationsPreference = appearance.animationsPref,
                     onAnimationsChange = appearanceVm::setAnimations,
                     soundEffectsPreference = appearance.soundEffectsPref,
                     onSoundEffectsChange = appearanceVm::setSoundEffects,
                     hapticsPreference = appearance.hapticsPref,
                     onHapticsChange = appearanceVm::setHaptics,
+                    effectiveSoundEffects = effective.soundEffectsOn,
+                    effectiveHaptics = effective.hapticsOn,
+                    batterySaverPreference = appearance.batterySaverPref,
+                    onBatterySaverChange = appearanceVm::setBatterySaver,
+                    preferredFps = appearance.preferredFps,
+                    onPreferredFpsChange = appearanceVm::setPreferredFps,
                     hue = appearance.customHue,
                     onHueChange = appearanceVm::setHue,
+                    whatsNewUnread = appearance.whatsNewUnread,
+                    onMarkWhatsNewSeen = appearanceVm::markWhatsNewSeen,
                     updateState = updateUiState,
                     onCheckForUpdates = updateVm.controller::checkManually,
                     onUpdateNow = updateVm.controller::startDownload,
@@ -259,7 +401,10 @@ class MainActivity : ComponentActivity() {
                     onCancelUpdateDownload = updateVm.controller::cancelDownload,
                     onOpenInstallPermission = { updateVm.controller.onPermissionSettingsRequested(ctx) },
                     onRetryUpdateInstall = updateVm.controller::installDownloadedApkAgain,
-                    onDismissUpdateError = updateVm.controller::dismissErrorOrReset
+                    onDismissUpdateError = updateVm.controller::dismissErrorOrReset,
+                    onNeverMentionUpdate = updateVm.controller::neverMentionUpdatesAgain,
+                    onKeepUpdateReminders = updateVm.controller::keepUpdateRemindersOnDismiss,
+                    onResumeUpdateReminders = updateVm.controller::resumeUpdateReminders
                 )
             }
         }
@@ -278,8 +423,16 @@ fun Game(
     onSoundEffectsChange: (Boolean) -> Unit = {},
     hapticsPreference: Boolean = true,
     onHapticsChange: (Boolean) -> Unit = {},
+    effectiveSoundEffects: Boolean = soundEffectsPreference,
+    effectiveHaptics: Boolean = hapticsPreference,
+    batterySaverPreference: Boolean = false,
+    onBatterySaverChange: (Boolean) -> Unit = {},
+    preferredFps: Int = 0,
+    onPreferredFpsChange: (Int) -> Unit = {},
     hue: Float = 184f,
     onHueChange: (Float) -> Unit = {},
+    whatsNewUnread: Boolean = false,
+    onMarkWhatsNewSeen: () -> Unit = {},
     updateState: UpdateUiState = UpdateUiState(),
     onCheckForUpdates: () -> Unit = {},
     onUpdateNow: () -> Unit = {},
@@ -287,12 +440,15 @@ fun Game(
     onCancelUpdateDownload: () -> Unit = {},
     onOpenInstallPermission: () -> Unit = {},
     onRetryUpdateInstall: () -> Unit = {},
-    onDismissUpdateError: () -> Unit = {}
+    onDismissUpdateError: () -> Unit = {},
+    onNeverMentionUpdate: () -> Unit = {},
+    onKeepUpdateReminders: () -> Unit = {},
+    onResumeUpdateReminders: () -> Unit = {}
 ) {
     val p = LocalFakeFramePalette.current
     val feedback = rememberFeedbackService(
-        hapticsEnabled = hapticsPreference,
-        soundEnabled = soundEffectsPreference,
+        hapticsEnabled = effectiveHaptics,
+        soundEnabled = effectiveSoundEffects,
         reducedMotion = !animationsOn
     )
 
@@ -325,9 +481,16 @@ fun Game(
         }
     }
 
-    BackHandler(enabled = s.screen != "home") {
+    BackHandler(enabled = s.screen != "home" || s.homeShowsWhatsNew) {
+        if (s.screen == "home" && s.homeShowsWhatsNew) {
+            s.homeShowsWhatsNew = false
+            return@BackHandler
+        }
         val backTarget = when {
-            s.screen in setOf("setup", "players", "settings", "party_hub") -> "home"
+            s.screen in setOf("setup", "players", "settings", "party_hub", "lan_host_setup", "lan_join") -> "home"
+            s.screen == "feedback" -> "settings"
+            s.screen in setOf("lan_lobby", "lan_game") -> "home"
+            s.screen == "profile" -> s.profileReturnScreen
             s.screen == "library" -> s.libraryReturnScreen
             s.screen.startsWith("game_") -> "party_hub"
             s.screen in setOf(
@@ -399,10 +562,9 @@ fun Game(
                                     } else {
                                         val isBack = targetState == "home" ||
                                             (initialState in listOf("reveal", "discussion", "vote", "result") && targetState == "setup")
-                                        val shift = if (isBack) -18 else 18
+                                        val shift = if (isBack) -10 else 10
                                         (fadeIn(tween(MotionTokens.DURATION_BASE, easing = MotionTokens.easeStandard)) +
-                                            slideInVertically(tween(MotionTokens.DURATION_BASE, easing = MotionTokens.easeStandard)) { shift } +
-                                            scaleIn(tween(MotionTokens.DURATION_BASE, easing = MotionTokens.easeStandard), initialScale = 0.97f)) togetherWith
+                                            slideInVertically(tween(MotionTokens.DURATION_BASE, easing = MotionTokens.easeStandard)) { shift }) togetherWith
                                             fadeOut(tween(MotionTokens.DURATION_FAST, easing = MotionTokens.easeStandard))
                                     }
                                 },
@@ -412,9 +574,53 @@ fun Game(
                                     "home" -> HomeScreen(
                                         s = s,
                                         animationsOn = animationsOn,
+                                        whatsNewUnread = whatsNewUnread,
+                                        onMarkWhatsNewSeen = onMarkWhatsNewSeen,
                                         onShowHelp = { helpMode = it }
                                     )
                                     "players" -> PlayersScreen(s = s, animationsOn = animationsOn)
+                                    "lan_host_setup" -> HostLanSetupScreen(
+                                        s = s,
+                                        animationsOn = animationsOn,
+                                        onRequestEditProfile = {
+                                            s.openProfileEditor(returnTo = "lan_host_setup")
+                                        }
+                                    )
+                                    "lan_join" -> JoinLanScreen(
+                                        s = s,
+                                        animationsOn = animationsOn
+                                    )
+                                    "lan_lobby" -> LanLobbyScreen(
+                                        s = s,
+                                        animationsOn = animationsOn,
+                                        onRequestLeave = { navigate("home") }
+                                    )
+                                    "lan_game" -> LanGameScreen(
+                                        s = s,
+                                        animationsOn = animationsOn,
+                                        onRequestLeave = { navigate("home") }
+                                    )
+                                    "profile" -> ProfileEditorScreen(
+                                        initialProfile = s.localProfile,
+                                        isOnboarding = s.profileIsOnboarding,
+                                        animationsOn = animationsOn,
+                                        onSave = { name, avIdx, colIdx, frame ->
+                                            s.saveLocalProfile(name, avIdx, colIdx, frame)
+                                        },
+                                        onSkip = if (s.profileIsOnboarding) {
+                                            { s.skipProfileOnboarding() }
+                                        } else null,
+                                        onReset = if (!s.profileIsOnboarding) {
+                                            {
+                                                s.resetLocalProfile()
+                                                showSnackbar("Local profile reset", null, null)
+                                            }
+                                        } else null,
+                                        onBack = {
+                                            s.profileOnboardingNext = null
+                                            s.navigateTo(s.profileReturnScreen)
+                                        }
+                                    )
                                     "setup" -> SetupScreen(
                                         s = s,
                                         animationsOn = animationsOn,
@@ -544,13 +750,27 @@ fun Game(
                                         animationsOn = animationsOn,
                                         updateState = updateState,
                                         onCheckForUpdates = onCheckForUpdates,
-                                        onOpenLibrary = { s.openLibraryFrom("settings") },
                                         onThemeChange = onThemeChange,
                                         onCustomHueChange = onHueChange,
                                         onAnimationsChange = onAnimationsChange,
                                         onSoundEffectsChange = onSoundEffectsChange,
                                         onHapticsChange = onHapticsChange,
+                                        batterySaverPreference = batterySaverPreference,
+                                        onBatterySaverChange = onBatterySaverChange,
+                                        preferredFps = preferredFps,
+                                        onPreferredFpsChange = onPreferredFpsChange,
+                                        onOpenFeedback = { kind -> s.openFeedback(kind) },
+                                        onResumeUpdateReminders = onResumeUpdateReminders,
                                         onBack = { s.navigateTo("home") }
+                                    )
+                                    "feedback" -> FeedbackScreen(
+                                        themeMode = themeMode,
+                                        offlineCatalogSize = s.totalKnownLibraryCount(),
+                                        lastTrackedScreen = s.lastTrackedScreen,
+                                        initialKind = s.feedbackInitialKind,
+                                        initialTitle = s.feedbackPrefillTitle,
+                                        animationsOn = animationsOn,
+                                        onBack = { s.navigateTo("settings") }
                                     )
                                     "reveal" -> RevealScreen(
                                         s = s,
@@ -694,6 +914,15 @@ fun Game(
                         }
                     }
 
+                    LanReconnectingBanner(
+                        attempt = s.lanSession.reconnectingAttempt,
+                        onRetryNow = { s.lanSession.retryReconnectNow() },
+                        animationsOn = animationsOn,
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = Spacing.xl)
+                    )
+
                     SnackbarHost(
                         hostState = snackbarHostState,
                         modifier = Modifier
@@ -728,21 +957,55 @@ fun Game(
             onOpenInstallPermission = onOpenInstallPermission,
             onRetryInstall = onRetryUpdateInstall,
             onRetryDownload = onUpdateNow,
-            onDismissError = onDismissUpdateError
+            onDismissError = onDismissUpdateError,
+            onNeverMention = onNeverMentionUpdate,
+            onKeepReminding = onKeepUpdateReminders
+        )
+    }
+
+    s.lanSession.fatalError?.let { err ->
+        LanSessionFatalDialog(
+            error = err,
+            onConfirmExit = {
+                s.lanSession.clearFatalError()
+                s.navigateTo("home")
+            }
         )
     }
 
     if (pendingNavigation != null) {
+        val isLanLeave = s.screen in setOf("lan_lobby", "lan_game")
+        val isLanHost = isLanLeave && s.lanSession.roleMode == LanRoleMode.HOST
         AlertDialog(
             onDismissRequest = { pendingNavigation = null },
             containerColor = p.surface,
             titleContentColor = p.text,
             textContentColor = p.textMuted,
-            title = { Text("Leave this round?") },
-            text = { Text("Your current round will be discarded. Saved players and scores stay intact.") },
+            title = {
+                Text(
+                    when {
+                        isLanHost -> "Close LAN room?"
+                        isLanLeave -> "Leave LAN room?"
+                        else -> "Leave this round?"
+                    }
+                )
+            },
+            text = {
+                Text(
+                    when {
+                        isLanHost -> "Closing the room will disconnect all joined players and end this LAN session."
+                        isLanLeave -> "Leave this multiplayer session and return Home."
+                        else -> "Your current round will be discarded. Saved players and scores stay intact."
+                    }
+                )
+            },
             confirmButton = {
                 ExpressiveTextAction(
-                    label = "Leave round",
+                    label = when {
+                        isLanHost -> "Close room"
+                        isLanLeave -> "Leave room"
+                        else -> "Leave round"
+                    },
                     color = p.dangerText,
                     onClick = {
                         pendingNavigation?.let { s.navigateTo(it) }
@@ -772,6 +1035,10 @@ fun Game(
                 onSkipRulesNextTime = {
                     s.hubState.setSkipRules(catalogDef.id, true)
                     helpMode = null
+                },
+                onReportBug = { game ->
+                    helpMode = null
+                    s.openFeedback(FeedbackKind.BUG, "${game.title}: ")
                 }
             )
         } else {
@@ -829,6 +1096,17 @@ fun Game(
                     label = "Got it",
                     color = p.accentText,
                     onClick = { helpMode = null }
+                )
+            },
+            dismissButton = {
+                ExpressiveTextAction(
+                    label = "Report a bug",
+                    color = p.dangerText,
+                    onClick = {
+                        helpMode = null
+                        val cleanModeTitle = title.removePrefix("How to play · ").trim()
+                        s.openFeedback(FeedbackKind.BUG, "$cleanModeTitle: ")
+                    }
                 )
             }
         )

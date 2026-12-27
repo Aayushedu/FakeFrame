@@ -19,8 +19,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.core.content.edit
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -47,6 +50,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -108,6 +112,107 @@ data class PartyImportResult(
 
 internal const val PARTY_MAX_IMPORT_BYTES = 262_144 // 256 KB
 internal const val PARTY_MAX_PROMPT_CHARS = 250
+
+@Immutable
+internal data class PartyStarterPack(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val prompts: List<PartyPrompt>
+)
+
+internal val PARTY_STARTER_PACKS: List<PartyStarterPack> = listOf(
+    PartyStarterPack(
+        id = "icebreakers",
+        title = "Icebreakers",
+        subtitle = "Lighthearted all-ages warmups",
+        prompts = listOf(
+            PartyPrompt(false, "What is your favourite party snack that you refuse to share?"),
+            PartyPrompt(true, "Speak in slow motion for your next full sentence like an instant replay."),
+            PartyPrompt(false, "What harmless childhood habit do you still secretly do?"),
+            PartyPrompt(true, "Give a dramatic ten-second acceptance speech thanking your shoes for supporting you."),
+            PartyPrompt(false, "What song instantly puts you in a good mood no matter what?"),
+            PartyPrompt(true, "Balance a lightweight everyday object on the back of your hand for ten seconds."),
+            PartyPrompt(false, "What is the funniest typo or autocorrect fail you have sent?"),
+            PartyPrompt(true, "Greet the person across from you like a theatrical butler welcoming royalty."),
+            PartyPrompt(false, "Which useless trivia fact lives rent-free in your head?"),
+            PartyPrompt(true, "Spell your first name backwards aloud without writing it down."),
+            PartyPrompt(false, "What tiny everyday thing unreasonably annoys you?"),
+            PartyPrompt(true, "Hold your most dramatic superhero landing pose until the next turn begins.")
+        )
+    ),
+    PartyStarterPack(
+        id = "friends",
+        title = "Friends & Laughs",
+        subtitle = "Group banter and goofy dares",
+        prompts = listOf(
+            PartyPrompt(false, "Who in this room would survive the longest in a zombie apocalypse, and why?"),
+            PartyPrompt(true, "Deliver a passionate twenty-second weather report about tomorrow's snack forecast."),
+            PartyPrompt(false, "What is the weirdest rabbit hole you fell into online at 2 a.m.?"),
+            PartyPrompt(true, "Imitate another player's laugh or catchphrase until someone guesses who it is."),
+            PartyPrompt(false, "Who here is most likely to forget why they walked into a room?"),
+            PartyPrompt(true, "Sell an ordinary object near you like an overhyped late-night infomercial host."),
+            PartyPrompt(false, "What haircut or outfit phase are you gladdest is finally over?"),
+            PartyPrompt(true, "React to the next prompt chosen in the room using only silent facial expressions."),
+            PartyPrompt(false, "Which contact name in your phone has the funniest backstory?"),
+            PartyPrompt(true, "Invent a catchy three-word slogan for the person sitting on your left."),
+            PartyPrompt(false, "What completely petty hill are you always willing to die on?"),
+            PartyPrompt(true, "Talk without using the letter E for your next two full sentences.")
+        )
+    ),
+    PartyStarterPack(
+        id = "movie_night",
+        title = "Movie Night",
+        subtitle = "Cinema confessions and acting dares",
+        prompts = listOf(
+            PartyPrompt(false, "What movie can you quote almost from start to finish without trying?"),
+            PartyPrompt(true, "Hum the soundtrack to a famous film until someone in the group guesses it."),
+            PartyPrompt(false, "Which fictional character would make the absolute worst roommate?"),
+            PartyPrompt(true, "Pitch an absurd sequel to the last movie you watched in fifteen seconds."),
+            PartyPrompt(false, "What famous plot twist did you see coming twenty minutes early?"),
+            PartyPrompt(true, "Act out a silent movie chase scene using only exaggerated expressions."),
+            PartyPrompt(false, "Which movie made you laugh or cry way harder than you expected?"),
+            PartyPrompt(true, "Dub another player's hand gestures right now like a translated action hero."),
+            PartyPrompt(false, "What is the funniest misunderstanding you have ever had at a cinema?"),
+            PartyPrompt(true, "Recite a dramatic movie villain monologue about misplacing the TV remote."),
+            PartyPrompt(false, "Which hyped classic film did you secretly struggle to finish?"),
+            PartyPrompt(true, "Direct two other players into a five-second freeze-frame movie poster pose.")
+        )
+    ),
+    PartyStarterPack(
+        id = "bold_party",
+        title = "Bold & Chaotic",
+        subtitle = "High-energy party curveballs",
+        prompts = listOf(
+            PartyPrompt(false, "What is the boldest white lie you have ever told to leave plans early?"),
+            PartyPrompt(true, "Let the group invent a three-word persona you must stay in until your next turn."),
+            PartyPrompt(false, "Which emoji in your recent row do you use with completely the wrong meaning?"),
+            PartyPrompt(true, "Narrate the room right now like a sports commentator calling the final ten seconds."),
+            PartyPrompt(false, "What unpopular food opinion do you defend even at dinner tables?"),
+            PartyPrompt(true, "Walk across the room and back like you are on a high-fashion runway in slow motion."),
+            PartyPrompt(false, "Who in this circle would accidentally start the funniest rumor without meaning to?"),
+            PartyPrompt(true, "Give a heartfelt compliment to two players using your funniest fake accent."),
+            PartyPrompt(false, "What is the most impulsive purchase you made that you actually do not regret?"),
+            PartyPrompt(true, "Sing the chorus of any pop song using only animal sounds until someone joins in."),
+            PartyPrompt(false, "What awkward social rule would you abolish tonight if everyone agreed?"),
+            PartyPrompt(true, "Stand like a frozen wax museum statue while someone beside you poses one arm.")
+        )
+    )
+)
+
+internal fun mergePartyStarterPacks(
+    existing: List<PartyPrompt>,
+    packs: List<PartyStarterPack>
+): PartyImportResult {
+    val serialized = packs
+        .asSequence()
+        .flatMap { it.prompts.asSequence() }
+        .joinToString("\n") { prompt ->
+            val prefix = if (prompt.dare) "Dare: " else "Truth: "
+            prefix + prompt.text
+        }
+    return parsePartyImport(serialized, existing)
+}
 
 internal fun parsePartyText(input: String): List<PartyPrompt> =
     parsePartyImport(input, emptyList()).addedPrompts
@@ -181,6 +286,7 @@ internal fun readPartyTextSafely(stream: InputStream, maxBytes: Int = PARTY_MAX_
     return String(all, Charsets.UTF_8)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PartyMode(
     s: GameState,
@@ -225,12 +331,27 @@ fun PartyMode(
             val prefs = appContext.getSharedPreferences("party_prompts", Context.MODE_PRIVATE)
             val json = JSONArray()
             deduped.forEach { json.put(JSONObject().put("dare", it.dare).put("text", it.text)) }
-            prefs.edit().putString("items", json.toString()).apply()
+            prefs.edit { putString("items", json.toString()) }
         }
     }
 
     var notice by remember { mutableStateOf("") }
     var noticeError by remember { mutableStateOf(false) }
+
+    fun loadStarterPacks(selectedPacks: List<PartyStarterPack>, packLabel: String) {
+        val snapshot = prompts
+        val result = mergePartyStarterPacks(snapshot, selectedPacks)
+        if (result.addedCount == 0) {
+            noticeError = false
+            notice = "All $packLabel prompts are already in your deck."
+            feedback?.trigger(HapticEvent.TAP)
+            return
+        }
+        savePrompts(snapshot + result.addedPrompts)
+        noticeError = false
+        notice = "Added ${result.addedCount} $packLabel prompt(s) (${result.duplicateCount} duplicate skipped)."
+        feedback?.trigger(HapticEvent.SUCCESS)
+    }
 
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -326,7 +447,7 @@ fun PartyMode(
             label = "partyCardFg"
         )
         val blobColor = if (isDare) p.softPink else p.surfaceHighest
-        val flipAngle by animateFloatAsState(
+        val flipAngleState: State<Float> = animateFloatAsState(
             targetValue = if (flipSide) 360f else 0f,
             animationSpec = if (animationsOn) tween(MotionTokens.DURATION_FLIP, easing = MotionTokens.easeFlip) else tween(0),
             label = "cardFlip"
@@ -412,7 +533,7 @@ fun PartyMode(
                 containerColor = cardBg,
                 blobColor = blobColor,
                 modifier = Modifier.graphicsLayer {
-                    val rot = flipAngle % 360f
+                    val rot = flipAngleState.value % 360f
                     rotationY = if (rot > 180f) rot - 360f else rot
                     cameraDistance = 12f * density
                 }
@@ -933,7 +1054,7 @@ fun PartyMode(
                     }
 
                     // Pointer flapper at 12 o'clock (pivots mechanically on every peg crossing)
-                    Canvas(
+                    Spacer(
                         Modifier
                             .align(Alignment.TopCenter)
                             .size(width = 30.dp, height = 26.dp)
@@ -941,23 +1062,29 @@ fun PartyMode(
                                 rotationZ = pointerFlick.value
                                 transformOrigin = TransformOrigin(0.5f, 0.16f)
                             }
-                    ) {
-                        val flapper = Path().apply {
-                            moveTo(size.width * 0.20f, size.height * 0.08f)
-                            lineTo(size.width * 0.80f, size.height * 0.08f)
-                            quadraticTo(size.width * 0.86f, size.height * 0.30f, size.width * 0.53f, size.height * 0.94f)
-                            quadraticTo(size.width * 0.50f, size.height * 1.00f, size.width * 0.47f, size.height * 0.94f)
-                            quadraticTo(size.width * 0.14f, size.height * 0.30f, size.width * 0.20f, size.height * 0.08f)
-                            close()
-                        }
-                        drawPath(flapper, p.lemon)
-                        drawPath(flapper, p.bg, style = Stroke(width = 2.dp.toPx()))
-                        drawCircle(
-                            color = p.surfaceHighest,
-                            radius = 3.2.dp.toPx(),
-                            center = Offset(size.width * 0.5f, size.height * 0.24f)
-                        )
-                    }
+                            .drawWithCache {
+                                val flapper = Path().apply {
+                                    moveTo(size.width * 0.20f, size.height * 0.08f)
+                                    lineTo(size.width * 0.80f, size.height * 0.08f)
+                                    quadraticTo(size.width * 0.86f, size.height * 0.30f, size.width * 0.53f, size.height * 0.94f)
+                                    quadraticTo(size.width * 0.50f, size.height * 1.00f, size.width * 0.47f, size.height * 0.94f)
+                                    quadraticTo(size.width * 0.14f, size.height * 0.30f, size.width * 0.20f, size.height * 0.08f)
+                                    close()
+                                }
+                                val strokeSpec = Stroke(width = 2.dp.toPx())
+                                val pivotPos = Offset(size.width * 0.5f, size.height * 0.24f)
+                                val pivotR = 3.2.dp.toPx()
+                                onDrawBehind {
+                                    drawPath(flapper, p.lemon)
+                                    drawPath(flapper, p.bg, style = strokeSpec)
+                                    drawCircle(
+                                        color = p.surfaceHighest,
+                                        radius = pivotR,
+                                        center = pivotPos
+                                    )
+                                }
+                            }
+                    )
                 }
 
                 ExpressivePrimaryButton(
@@ -1047,6 +1174,16 @@ fun PartyMode(
                             animationsOn = animationsOn,
                             onClick = { drawPrompt(isDare = true) },
                             modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (prompts.isEmpty()) {
+                        ExpressiveChip(
+                            label = "Load starter party pack (48)",
+                            selected = false,
+                            selectedColor = p.coral,
+                            selectedContentColor = p.onCoral,
+                            animationsOn = animationsOn,
+                            onClick = { loadStarterPacks(PARTY_STARTER_PACKS, "starter deck") }
                         )
                     }
                 }
@@ -1171,6 +1308,55 @@ fun PartyMode(
                     style = MaterialTheme.typography.bodySmall,
                     color = p.textMuted
                 )
+
+                val existingPromptKeys = remember(prompts) {
+                    prompts.mapTo(HashSet()) { it.dare to it.text.lowercase() }
+                }
+                val totalStarterPrompts = PARTY_STARTER_PACKS.sumOf { it.prompts.size }
+                val allStarterLoaded = remember(existingPromptKeys) {
+                    PARTY_STARTER_PACKS.all { pack ->
+                        pack.prompts.all { (it.dare to it.text.lowercase()) in existingPromptKeys }
+                    }
+                }
+
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    Text(
+                        "Quick starter packs",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = p.text
+                    )
+                    Text(
+                        "Original party, movie night and bold prompts you can customize anytime.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = p.textMuted
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+                    ) {
+                        PARTY_STARTER_PACKS.forEach { pack ->
+                            val loaded = pack.prompts.all {
+                                (it.dare to it.text.lowercase()) in existingPromptKeys
+                            }
+                            ExpressiveChip(
+                                label = if (loaded) "${pack.title} (Added)" else "${pack.title} (+${pack.prompts.size})",
+                                selected = loaded,
+                                selectedColor = p.sky,
+                                selectedContentColor = p.onSky,
+                                animationsOn = animationsOn,
+                                onClick = { loadStarterPacks(listOf(pack), pack.title) }
+                            )
+                        }
+                        ExpressiveChip(
+                            label = if (allStarterLoaded) "All packs (Added)" else "All 4 packs (+$totalStarterPrompts)",
+                            selected = allStarterLoaded,
+                            selectedColor = p.coral,
+                            selectedContentColor = p.onCoral,
+                            animationsOn = animationsOn,
+                            onClick = { loadStarterPacks(PARTY_STARTER_PACKS, "starter pack") }
+                        )
+                    }
+                }
 
                 if (prompts.isNotEmpty()) {
                     Row(

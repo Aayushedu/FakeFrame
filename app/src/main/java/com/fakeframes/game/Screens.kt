@@ -1,5 +1,7 @@
 package com.fakeframes.game
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -8,6 +10,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.DisposableEffect
@@ -25,7 +30,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,14 +39,20 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -58,6 +69,7 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,6 +85,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -82,6 +95,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.atan2
@@ -141,39 +155,56 @@ fun ScreenHeader(
 fun HomeScreen(
     s: GameState,
     animationsOn: Boolean,
+    whatsNewUnread: Boolean = false,
+    onMarkWhatsNewSeen: () -> Unit = {},
     onShowHelp: (String) -> Unit
 ) {
     val p = LocalFakeFramePalette.current
     val feedback = LocalFeedback.current
 
     PinnedScreenScaffold(hasOuterBottomNav = true) {
-        // Top header: Lemon logo badge + Fake Frame wordmark + Settings gear button
+        // Top header: Logo badge + FakeFrames Party + What's New toggle + Settings gear
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
         ) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .size(SizeTokens.avatarDefault)
+                    .size(40.dp)
                     .clip(FakeFrameShapes.medium)
                     .background(p.lemon)
             ) {
-                FramePlayLogoIcon(tint = p.onLemon, modifier = Modifier.size(Spacing.xl))
+                FramePlayLogoIcon(tint = p.onLemon, modifier = Modifier.size(20.dp))
             }
             Text(
-                text = "Fake Frame",
-                style = MaterialTheme.typography.headlineSmall,
+                text = "FakeFrames Party",
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontFamily = BricolageFontFamily,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 18.sp,
+                    lineHeight = 20.sp
+                ),
                 color = p.text,
-                fontWeight = FontWeight.ExtraBold,
+                maxLines = 2,
                 modifier = Modifier.weight(1f)
+            )
+            HomeWhatsNewTogglePill(
+                showingWhatsNew = s.homeShowsWhatsNew,
+                hasUnread = whatsNewUnread,
+                animationsOn = animationsOn,
+                onToggle = {
+                    val next = !s.homeShowsWhatsNew
+                    s.homeShowsWhatsNew = next
+                    if (next) onMarkWhatsNewSeen()
+                }
             )
             Surface(
                 shape = FakeFrameShapes.pill,
                 color = p.surface,
                 modifier = Modifier
-                    .size(SizeTokens.iconControl)
+                    .size(44.dp)
                     .clip(FakeFrameShapes.pill)
                     .clickable {
                         feedback?.trigger(HapticEvent.TAP)
@@ -182,27 +213,367 @@ fun HomeScreen(
                     .semantics { contentDescription = "Settings" }
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    SettingsGearIcon(tint = p.text, modifier = Modifier.size(22.dp))
+                    SettingsGearIcon(tint = p.text, modifier = Modifier.size(21.dp))
                 }
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text(
-                text = "One phone · Pass and play",
-                style = MaterialTheme.typography.bodyMedium,
-                color = p.textMuted
-            )
-            Text(
-                text = buildAnnotatedString {
-                    append("Pick your ")
-                    withStyle(SpanStyle(color = p.coral)) { append("chaos") }
-                    append(" for tonight")
-                },
-                style = MaterialTheme.typography.displayLarge,
-                color = p.text
-            )
+        AnimatedContent(
+            targetState = s.homeShowsWhatsNew,
+            transitionSpec = {
+                if (!animationsOn) {
+                    androidx.compose.animation.EnterTransition.None togetherWith
+                        androidx.compose.animation.ExitTransition.None
+                } else {
+                    fadeIn(tween(MotionTokens.DURATION_BASE)) togetherWith
+                        fadeOut(tween(MotionTokens.DURATION_FAST))
+                }
+            },
+            label = "homeWhatsNewSwitch"
+        ) { showingWhatsNew ->
+            if (showingWhatsNew) {
+                WhatsNewHomeContent(
+                    animationsOn = animationsOn,
+                    onBackToGames = {
+                        s.homeShowsWhatsNew = false
+                        onMarkWhatsNewSeen()
+                    },
+                    onOpenFeedback = {
+                        s.homeShowsWhatsNew = false
+                        onMarkWhatsNewSeen()
+                        s.openFeedback(FeedbackKind.FEATURE)
+                    },
+                    onOpenAppearanceSettings = {
+                        s.homeShowsWhatsNew = false
+                        onMarkWhatsNewSeen()
+                        s.navigateTo("settings")
+                    }
+                )
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.gutter)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = if (s.homePlayMode == "lan") {
+                                "Multi-phone Wi-Fi & Hotspot · Private screens"
+                            } else {
+                                "One phone · Pass and play"
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = p.textMuted,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Surface(
+                            onClick = {
+                                feedback?.trigger(HapticEvent.TAP)
+                                s.navigateTo("players")
+                            },
+                            shape = FakeFrameShapes.pill,
+                            color = p.surface,
+                            modifier = Modifier.semantics {
+                                contentDescription = "${s.playerSlots.size} players in squad. Tap to manage."
+                            }
+                        ) {
+                            Text(
+                                text = "${s.playerSlots.size} in squad",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = p.accentText,
+                                modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 2.dp)
+                            )
+                        }
+                    }
+
+        // Play mode toggle: Pass & Play vs LAN Multi-Phone
+        Surface(
+            shape = FakeFrameShapes.pill,
+            color = p.surface,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(Spacing.xs),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+            ) {
+                listOf("local" to "Pass & Play", "lan" to "LAN Multi-Phone").forEach { (id, label) ->
+                    val selected = s.homePlayMode == id
+                    val interaction = remember { MutableInteractionSource() }
+                    val pillBg by animateColorAsState(
+                        targetValue = if (selected) p.lemon else Color.Transparent,
+                        animationSpec = if (animationsOn) tween(MotionTokens.DURATION_FAST) else tween(0),
+                        label = "homePlayModeBg"
+                    )
+                    val pillFg by animateColorAsState(
+                        targetValue = if (selected) p.onLemon else p.textMuted,
+                        animationSpec = if (animationsOn) tween(MotionTokens.DURATION_FAST) else tween(0),
+                        label = "homePlayModeFg"
+                    )
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = SizeTokens.minTouchTarget)
+                            .pressScale(interaction, animationsOn)
+                            .clip(FakeFrameShapes.pill)
+                            .background(pillBg)
+                            .clickable(
+                                interactionSource = interaction,
+                                indication = androidx.compose.foundation.LocalIndication.current,
+                                role = Role.Tab
+                            ) {
+                                feedback?.trigger(HapticEvent.TAP)
+                                s.homePlayMode = id
+                            }
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                            modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs)
+                        ) {
+                            if (id == "lan") {
+                                WifiLanIcon(tint = pillFg, modifier = Modifier.size(16.dp))
+                            }
+                            Text(
+                                text = label,
+                                color = pillFg,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
         }
+
+        AnimatedContent(
+            targetState = s.homePlayMode,
+            transitionSpec = {
+                if (!animationsOn) {
+                    androidx.compose.animation.EnterTransition.None togetherWith
+                        androidx.compose.animation.ExitTransition.None
+                } else {
+                    fadeIn(tween(MotionTokens.DURATION_FAST)) togetherWith
+                        fadeOut(tween(MotionTokens.DURATION_FAST))
+                }
+            },
+            label = "homePlayModeSwitch"
+        ) { playMode ->
+            if (playMode == "lan") {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
+                    val savedTicket = s.lanSession.pendingReconnectTicket
+                    if (s.lanSession.roleMode == com.fakeframes.game.lan.LanRoleMode.NONE && savedTicket != null) {
+                        Surface(
+                            shape = FakeFrameShapes.card,
+                            color = p.surfaceHigh,
+                            border = BorderStroke(1.5.dp, p.lemon.copy(alpha = 0.7f)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(Spacing.lg),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+                            ) {
+                                WifiLanIcon(tint = p.lemon, modifier = Modifier.size(22.dp))
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = "Rejoin ${savedTicket.roomName}",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = p.text,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${savedTicket.hostIp}:${savedTicket.port}",
+                                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                        color = p.textMuted
+                                    )
+                                }
+                                ExpressiveTextAction(
+                                    label = "Dismiss",
+                                    color = p.textMuted,
+                                    onClick = { s.lanSession.clearSavedReconnectTicket() }
+                                )
+                                Surface(
+                                    shape = FakeFrameShapes.pill,
+                                    color = p.lemon,
+                                    onClick = {
+                                        s.lanSession.rejoinSavedTicket(savedTicket) {
+                                            s.navigateTo("lan_lobby")
+                                        }
+                                    }
+                                ) {
+                                    Text(
+                                        text = "Rejoin",
+                                        color = p.onLemon,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    StaggeredEntry(index = 0, animationsOn = animationsOn) {
+                        ExpressiveHeroCard(
+                            cornerIndex = 0,
+                            containerColor = p.coral,
+                            blobColor = p.softCoral,
+                            animationsOn = animationsOn,
+                            onClick = {
+                                if (!s.localProfile.configured) {
+                                    s.openProfileEditor(
+                                        returnTo = "home",
+                                        onboarding = true,
+                                        continueToAfterSave = "lan_host_setup"
+                                    )
+                                } else {
+                                    s.navigateTo("lan_host_setup")
+                                }
+                            }
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(Spacing.xl),
+                                verticalArrangement = Arrangement.spacedBy(Spacing.lg)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Surface(
+                                        shape = FakeFrameShapes.pill,
+                                        color = Color(0xFF1D0C0B).copy(alpha = 0.85f)
+                                    ) {
+                                        Text(
+                                            text = "1 host + friends",
+                                            color = Color.White,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 2.dp)
+                                        )
+                                    }
+                                    Box(
+                                        contentAlignment = Alignment.Center,
+                                        modifier = Modifier
+                                            .size(SizeTokens.avatarLarge)
+                                            .clip(FakeFrameShapes.pill)
+                                            .background(Color(0xFF1D0C0B).copy(alpha = 0.90f))
+                                    ) {
+                                        WifiLanIcon(tint = p.coral, modifier = Modifier.size(28.dp))
+                                    }
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs + 2.dp)) {
+                                    Text("Host LAN Room", style = MaterialTheme.typography.displayMedium, color = p.onCoral)
+                                    Text(
+                                        "Create a Wi-Fi or Hotspot room. Friends join via QR or PIN and see private cards on their own phones.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = p.onCoral.copy(alpha = 0.88f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    StaggeredEntry(index = 1, animationsOn = animationsOn) {
+                        ExpressiveHeroCard(
+                            cornerIndex = 1,
+                            containerColor = p.mint,
+                            blobColor = p.lemon,
+                            animationsOn = animationsOn,
+                            onClick = {
+                                if (!s.localProfile.configured) {
+                                    s.openProfileEditor(
+                                        returnTo = "home",
+                                        onboarding = true,
+                                        continueToAfterSave = "lan_join"
+                                    )
+                                } else {
+                                    s.navigateTo("lan_join")
+                                }
+                            }
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = Spacing.gutter, vertical = Spacing.gutter),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .size(SizeTokens.avatarDefault)
+                                        .clip(FakeFrameShapes.pill)
+                                        .background(Color(0xFF06271C).copy(alpha = 0.90f))
+                                ) {
+                                    QrCodeIcon(tint = p.mint, modifier = Modifier.size(Spacing.xl))
+                                }
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                                    Text("Join LAN Room", style = MaterialTheme.typography.headlineSmall, color = p.onMint)
+                                    Text(
+                                        "Scan a host's QR code, pick a nearby room, or enter IP & PIN.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = p.onMint.copy(alpha = 0.88f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Surface(
+                        shape = FakeFrameShapes.card,
+                        color = p.surface,
+                        onClick = { s.openProfileEditor(returnTo = "home") },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = Spacing.lg, vertical = Spacing.md),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+                        ) {
+                            ProfileFramedAvatar(
+                                name = s.localProfile.displayName,
+                                avatarIndex = s.localProfile.avatarIndex,
+                                colorIndex = s.localProfile.colorIndex,
+                                frame = s.localProfile.frame,
+                                size = SizeTokens.avatarDefault,
+                                animationsOn = animationsOn
+                            )
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = "Your LAN Identity · ${s.localProfile.displayName}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = p.text,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "Movie Impostor & Word Impostor · Tap to customize",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = p.textMuted
+                                )
+                            }
+                            Text(
+                                text = "Edit",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = p.accentText
+                            )
+                        }
+                    }
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
 
         // Card 1: Movie Impostor
         StaggeredEntry(index = 0, animationsOn = animationsOn) {
@@ -442,52 +813,9 @@ fun HomeScreen(
                 }
             }
         }
-
-        // TONIGHT'S SQUAD avatar row
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            SectionLabel("TONIGHT'S SQUAD")
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                s.playerSlots.forEachIndexed { idx, slot ->
-                    androidx.compose.runtime.key(slot.id) {
-                        PlayerAvatar(
-                            player = slot,
-                            index = idx,
-                            size = SizeTokens.avatarDefault,
-                            animationsOn = animationsOn,
-                            onClick = {
-                                feedback?.trigger(HapticEvent.TAP)
-                                s.navigateTo("players")
-                            }
-                        )
-                    }
                 }
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(SizeTokens.avatarDefault)
-                        .clip(FakeFrameShapes.pill)
-                        .clickable {
-                            feedback?.trigger(HapticEvent.TAP)
-                            s.navigateTo("players")
-                        }
-                        .semantics { contentDescription = "Manage squad players" }
-                ) {
-                    Canvas(Modifier.fillMaxSize()) {
-                        drawCircle(
-                            color = p.outline,
-                            style = Stroke(
-                                width = 2.dp.toPx(),
-                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
-                            )
-                        )
-                    }
-                    Text("+", style = MaterialTheme.typography.titleLarge, color = p.text)
+            }
+        }
                 }
             }
         }
@@ -678,6 +1006,9 @@ fun SquadEditorSection(
 @Composable
 fun PlayersScreen(s: GameState, animationsOn: Boolean) {
     val p = LocalFakeFramePalette.current
+    val feedback = LocalFeedback.current
+    val showSnackbar = LocalShowSnackbar.current
+    val inSquad = s.isLocalProfileInSquad()
     PinnedScreenScaffold(hasOuterBottomNav = true) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
             Text("Squad roster", style = MaterialTheme.typography.displaySmall, color = p.text)
@@ -685,6 +1016,43 @@ fun PlayersScreen(s: GameState, animationsOn: Boolean) {
                 "Customize 2–20 players (3+ for Impostor modes). Saved locally.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = p.textMuted
+            )
+        }
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+        ) {
+            ExpressiveChip(
+                label = when {
+                    !s.localProfile.configured -> "Set up my profile"
+                    inSquad -> "In squad: ${s.localProfile.displayName}"
+                    else -> "Use my profile (${s.localProfile.displayName})"
+                },
+                selected = inSquad,
+                selectedColor = p.mint,
+                selectedContentColor = p.onMint,
+                animationsOn = animationsOn,
+                onClick = {
+                    feedback?.trigger(HapticEvent.SELECT)
+                    if (!s.localProfile.configured) {
+                        s.openProfileEditor(returnTo = "players", onboarding = true)
+                    } else {
+                        s.addLocalProfileToSquad()
+                    }
+                }
+            )
+            ExpressiveChip(
+                label = "Shuffle order",
+                selected = false,
+                selectedColor = p.lemon,
+                selectedContentColor = p.onLemon,
+                animationsOn = animationsOn,
+                onClick = {
+                    feedback?.trigger(HapticEvent.SELECT)
+                    s.shufflePlayers()
+                    showSnackbar?.invoke("Shuffled squad turn order", null, null)
+                }
             )
         }
         SquadEditorSection(
@@ -947,7 +1315,7 @@ fun SetupScreen(
                 }
 
                 ExpressiveSecondaryButton(
-                    label = "Wikidata movie library (${s.cached.size} cached)",
+                    label = "Wikidata movie library · Manage & sync (${s.cached.size} cached)",
                     animationsOn = animationsOn,
                     onClick = { s.openLibraryFrom("setup") },
                     modifier = Modifier.fillMaxWidth()
@@ -989,129 +1357,137 @@ fun LibraryScreen(s: GameState, animationsOn: Boolean) {
         )
     }
 
-    PinnedScreenScaffold(
-        bottomBar = {
-            ExpressivePrimaryButton(
-                label = if (s.isSyncing) "Downloading from Wikidata…" else "Sync movies from Wikidata",
-                containerColor = p.lemon,
-                contentColor = p.onLemon,
-                enabled = s.cacheLoaded && !s.cacheError && !s.isSyncing,
-                animationsOn = animationsOn,
-                onClick = { s.syncMovies() }
-            )
-        }
-    ) {
-        ScreenHeader(
-            title = "Movie library",
-            backDescription = if (s.libraryReturnScreen == "settings") "Back to Settings" else "Back to setup",
-            onBack = { s.navigateTo(s.libraryReturnScreen) }
-        )
-
-        Surface(
-            shape = expressiveCardShape(0),
-            color = p.surface,
-            modifier = Modifier.fillMaxWidth()
+    Column(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = Spacing.gutter, vertical = Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(Spacing.lg)
         ) {
-            Column(Modifier.padding(Spacing.gutter), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                Text(
-                    if (s.bundledTotalCount > 0) {
-                        "${s.bundledTotalCount} offline Malayalam DB · ${s.cached.size} synced · ${demoMovies.size} starter"
-                    } else {
-                        "${s.cached.size} downloaded · ${demoMovies.size} offline starter films"
-                    },
-                    style = MaterialTheme.typography.titleMedium,
-                    color = p.text
-                )
-                Text(
-                    "${s.availableMatchCount} playable under your current filters. Offline DB and downloaded movies work without any API key.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = p.textMuted
+            item(key = "lib_header") {
+                ScreenHeader(
+                    title = "Movie library",
+                    backDescription = if (s.libraryReturnScreen == "settings") "Back to Settings" else "Back to setup",
+                    onBack = { s.navigateTo(s.libraryReturnScreen) }
                 )
             }
-        }
 
-        if (!s.cacheLoaded) {
-            Text("Loading cached library…", color = p.textMuted)
-        }
-        if (s.cacheError) {
-            Surface(
-                shape = FakeFrameShapes.card,
-                color = p.surfaceHighest,
-                border = BorderStroke(1.5.dp, p.dangerText)
-            ) {
-                Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    Text(
-                        "Movie cache could not be read. Existing file preserved; downloads are paused until cleared.",
-                        color = p.dangerText,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    ExpressiveSecondaryButton(
-                        label = "Clear unreadable cache",
-                        animationsOn = animationsOn,
-                        onClick = { confirmClear = true }
-                    )
+            item(key = "lib_stats") {
+                Surface(
+                    shape = expressiveCardShape(0),
+                    color = p.surface,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(Spacing.gutter), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                        Text(
+                            if (s.bundledTotalCount > 0) {
+                                "${s.bundledTotalCount} offline Malayalam DB · ${s.cached.size} synced · ${demoMovies.size} starter"
+                            } else {
+                                "${s.cached.size} downloaded · ${demoMovies.size} offline starter films"
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                            color = p.text
+                        )
+                        Text(
+                            "${s.availableMatchCount} playable under your current filters. Offline DB and downloaded movies work without any API key.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = p.textMuted
+                        )
+                    }
                 }
             }
-        }
 
-        LanguagePicker(
-            langs = supportedLanguages,
-            selected = s.language,
-            countFor = { code -> s.languageCounts[code] ?: s.availableMovies(lang = code, minClues = 1).size },
-            enabled = !s.isSyncing
-        ) { s.selectLanguage(it) }
+            if (!s.cacheLoaded) {
+                item(key = "lib_loading") {
+                    Text("Loading cached library…", color = p.textMuted)
+                }
+            }
+            if (s.cacheError) {
+                item(key = "lib_cache_err") {
+                    Surface(
+                        shape = FakeFrameShapes.card,
+                        color = p.surfaceHighest,
+                        border = BorderStroke(1.5.dp, p.dangerText)
+                    ) {
+                        Column(Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                            Text(
+                                "Movie cache could not be read. Existing file preserved; downloads are paused until cleared.",
+                                color = p.dangerText,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                            ExpressiveSecondaryButton(
+                                label = "Clear unreadable cache",
+                                animationsOn = animationsOn,
+                                onClick = { confirmClear = true }
+                            )
+                        }
+                    }
+                }
+            }
 
-        StepperRow(
-            label = "Wikidata search page",
-            value = s.libraryPage,
-            min = 1,
-            max = 500,
-            enabled = !s.isSyncing,
-            animationsOn = animationsOn
-        ) { s.libraryPage = it }
+            item(key = "lib_filters") {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
+                    LanguagePicker(
+                        langs = supportedLanguages,
+                        selected = s.language,
+                        countFor = { code -> s.languageCounts[code] ?: s.availableMovies(lang = code, minClues = 1).size },
+                        enabled = !s.isSyncing
+                    ) { s.selectLanguage(it) }
 
-        if (s.cached.isNotEmpty()) {
-            ExpressiveSecondaryButton(
-                label = "Refresh cached movies",
-                enabled = s.cacheLoaded && !s.cacheError && !s.isSyncing,
-                animationsOn = animationsOn,
-                onClick = { s.refreshCachedMovies() },
-                modifier = Modifier.fillMaxWidth()
-            )
-            ExpressiveSecondaryButton(
-                label = "Clear downloaded cache",
-                enabled = !s.isSyncing,
-                animationsOn = animationsOn,
-                onClick = { confirmClear = true },
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
+                    StepperRow(
+                        label = "Wikidata search page",
+                        value = s.libraryPage,
+                        min = 1,
+                        max = 500,
+                        enabled = !s.isSyncing,
+                        animationsOn = animationsOn
+                    ) { s.libraryPage = it }
 
-        if (s.isSyncing) {
-            LinearProgressIndicator(
-                color = p.lemon,
-                trackColor = p.surfaceHigh,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(FakeFrameShapes.pill)
-            )
-        }
+                    if (s.cached.isNotEmpty()) {
+                        ExpressiveSecondaryButton(
+                            label = "Refresh cached movies",
+                            enabled = s.cacheLoaded && !s.cacheError && !s.isSyncing,
+                            animationsOn = animationsOn,
+                            onClick = { s.refreshCachedMovies() },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        ExpressiveSecondaryButton(
+                            label = "Clear downloaded cache",
+                            enabled = !s.isSyncing,
+                            animationsOn = animationsOn,
+                            onClick = { confirmClear = true },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
 
-        Surface(
-            shape = FakeFrameShapes.medium,
-            color = p.surfaceHigh
-        ) {
-            Text(
-                "Movie metadata combines non-commercial IMDb datasets verified via Wikidata original spoken language (P364) with optional live Wikidata downloads (CC0 1.0 Public Domain Dedication). Missing fields are shown honestly and films without safe clues are skipped.",
-                style = MaterialTheme.typography.bodySmall,
-                color = p.textMuted,
-                modifier = Modifier.padding(Spacing.lg)
-            )
-        }
+                    if (s.isSyncing) {
+                        LinearProgressIndicator(
+                            color = p.lemon,
+                            trackColor = p.surfaceHigh,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(FakeFrameShapes.pill)
+                        )
+                    }
 
-        SectionLabel("AVAILABLE TITLES PREVIEW")
-        s.previewMovies.forEach { m ->
-            androidx.compose.runtime.key(m.id) {
+                    Surface(
+                        shape = FakeFrameShapes.medium,
+                        color = p.surfaceHigh
+                    ) {
+                        Text(
+                            "Movie metadata combines non-commercial IMDb datasets verified via Wikidata original spoken language (P364) with optional live Wikidata downloads (CC0 1.0 Public Domain Dedication). Missing fields are shown honestly and films without safe clues are skipped.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = p.textMuted,
+                            modifier = Modifier.padding(Spacing.lg)
+                        )
+                    }
+
+                    SectionLabel("AVAILABLE TITLES PREVIEW")
+                }
+            }
+
+            itemsIndexed(s.previewMovies, key = { _, m -> m.id }) { _, m ->
                 val eligibleCount = s.eligibleClues(m).size
                 val yearLabel = m.year.ifBlank { "Year unknown" }
                 val langLabel = supportedLanguages[m.language] ?: "Language unknown"
@@ -1128,7 +1504,8 @@ fun LibraryScreen(s: GameState, animationsOn: Boolean) {
                 Surface(
                     shape = FakeFrameShapes.medium,
                     color = p.surface,
-                    border = BorderStroke(1.dp, p.outline.copy(alpha = 0.25f))
+                    border = BorderStroke(1.dp, p.outline.copy(alpha = 0.25f)),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(Modifier.fillMaxWidth().padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
                         Row(
@@ -1165,6 +1542,27 @@ fun LibraryScreen(s: GameState, animationsOn: Boolean) {
                         }
                     }
                 }
+            }
+        }
+
+        Surface(
+            color = p.bg,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
+                    .padding(start = Spacing.gutter, end = Spacing.gutter, top = Spacing.sm, bottom = Spacing.lg)
+            ) {
+                ExpressivePrimaryButton(
+                    label = if (s.isSyncing) "Downloading from Wikidata…" else "Sync movies from Wikidata",
+                    containerColor = p.lemon,
+                    contentColor = p.onLemon,
+                    enabled = s.cacheLoaded && !s.cacheError && !s.isSyncing,
+                    animationsOn = animationsOn,
+                    onClick = { s.syncMovies() }
+                )
             }
         }
     }
@@ -1228,17 +1626,16 @@ fun RevealScreen(
             lifecycleOwner.lifecycle.addObserver(observer)
             onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
         }
-        val badgePulse = if (!showBackFace && animationsOn && lifecycleStarted) {
+        val badgePulseState: androidx.compose.runtime.State<Float>? = if (!showBackFace && animationsOn && lifecycleStarted) {
             val inf = rememberInfiniteTransition(label = "revealPromptPulse")
-            val v by inf.animateFloat(
+            inf.animateFloat(
                 initialValue = 1f,
                 targetValue = 1.05f,
                 animationSpec = infiniteRepeatable(tween(950), RepeatMode.Reverse),
                 label = "revealPromptScale"
             )
-            v
         } else {
-            1f
+            null
         }
 
         PinnedScreenScaffold(
@@ -1361,8 +1758,9 @@ fun RevealScreen(
                                 shape = FakeFrameShapes.pill,
                                 color = p.lemon,
                                 modifier = Modifier.graphicsLayer {
-                                    scaleX = badgePulse
-                                    scaleY = badgePulse
+                                    val bp = badgePulseState?.value ?: 1f
+                                    scaleX = bp
+                                    scaleY = bp
                                 }
                             ) {
                                 Text(
@@ -2200,17 +2598,41 @@ fun ThemesAndSettingsScreen(
     animationsOn: Boolean,
     updateState: UpdateUiState = UpdateUiState(),
     onCheckForUpdates: () -> Unit = {},
-    onOpenLibrary: () -> Unit = { s.openLibraryFrom("settings") },
     onThemeChange: (String) -> Unit,
     onCustomHueChange: (Float) -> Unit,
     onAnimationsChange: (Boolean) -> Unit,
     onSoundEffectsChange: (Boolean) -> Unit,
     onHapticsChange: (Boolean) -> Unit,
+    batterySaverPreference: Boolean = false,
+    onBatterySaverChange: (Boolean) -> Unit = {},
+    preferredFps: Int = 0,
+    onPreferredFpsChange: (Int) -> Unit = {},
+    onOpenFeedback: (FeedbackKind) -> Unit = { s.openFeedback(it) },
+    onResumeUpdateReminders: () -> Unit = {},
     onBack: () -> Unit
 ) {
     val p = LocalFakeFramePalette.current
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val systemDark = isSystemInDarkTheme()
+    val dynamicSupported = remember { isDynamicThemeSupported() }
+    val dynamicPreviewPalette = remember(ctx, systemDark, dynamicSupported) {
+        if (dynamicSupported) {
+            buildDynamicPalette(ctx, dark = systemDark, id = "dynamic", label = "Wallpaper")
+        } else {
+            (if (systemDark) MidnightPartyPalette else SunnySidePalette).copy(
+                id = "dynamic",
+                label = "Wallpaper (12+)"
+            )
+        }
+    }
+    val panelRates = remember(ctx) { supportedRefreshRates(ctx) }
     var showCustomControls by remember {
-        mutableStateOf(themeMode == "custom_light" || themeMode == "custom_dark")
+        mutableStateOf(
+            themeMode == "custom_light" ||
+                themeMode == "custom_dark" ||
+                themeMode == "dynamic_light" ||
+                themeMode == "dynamic_dark"
+        )
     }
 
     PinnedScreenScaffold {
@@ -2219,6 +2641,70 @@ fun ThemesAndSettingsScreen(
             backDescription = "Back to Home",
             onBack = onBack
         )
+
+        val palette = remember(p) { playerColorPalette(p) }
+        val profileColor = palette[s.localProfile.colorIndex.mod(palette.size)]
+
+        SectionLabel("YOUR PROFILE")
+
+        Surface(
+            shape = expressiveCardShape(3),
+            color = p.surface,
+            border = BorderStroke(1.dp, p.outline.copy(alpha = 0.22f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(Spacing.lg),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+            ) {
+                ProfileFramedAvatar(
+                    name = s.localProfile.displayName,
+                    avatarIndex = s.localProfile.avatarIndex,
+                    colorIndex = s.localProfile.colorIndex,
+                    frame = s.localProfile.frame,
+                    size = SizeTokens.avatarLarge,
+                    animationsOn = animationsOn
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = if (s.localProfile.configured) s.localProfile.displayName else "Set up your profile",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = p.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = if (s.localProfile.configured) {
+                            "${profileColor.name} · Auto-joins LAN rooms"
+                        } else {
+                            "Pick a name, badge & frame for LAN play"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = p.textMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                ExpressiveSecondaryButton(
+                    label = if (s.localProfile.configured) "Edit" else "Create",
+                    containerColor = p.lemon,
+                    contentColor = p.onLemon,
+                    animationsOn = animationsOn,
+                    onClick = {
+                        s.openProfileEditor(
+                            returnTo = "settings",
+                            onboarding = !s.localProfile.configured
+                        )
+                    }
+                )
+            }
+        }
 
         SectionLabel("APPEARANCE")
 
@@ -2291,16 +2777,39 @@ fun ThemesAndSettingsScreen(
                         }
                     }
                 }
-                ThemePreviewCard(
-                    palette = AmoledBlackPalette,
-                    selected = themeMode == "amoled",
-                    animationsOn = animationsOn,
-                    onClick = { onThemeChange("amoled") },
-                    modifier = Modifier.fillMaxWidth()
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                ) {
+                    ThemePreviewCard(
+                        palette = AmoledBlackPalette,
+                        selected = themeMode == "amoled",
+                        animationsOn = animationsOn,
+                        onClick = { onThemeChange("amoled") },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ThemePreviewCard(
+                        palette = dynamicPreviewPalette,
+                        selected = themeMode == "dynamic" || themeMode == "dynamic_light" || themeMode == "dynamic_dark",
+                        animationsOn = animationsOn,
+                        onClick = {
+                            if (dynamicSupported) onThemeChange("dynamic")
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Text(
+                    text = if (dynamicSupported) {
+                        "Wallpaper adapts FakeFrames Party's surfaces & accents from your Android Material You wallpaper."
+                    } else {
+                        "Wallpaper dynamic theme requires Android 12 or newer."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = p.textMuted
                 )
 
                 ExpressiveTextAction(
-                    label = if (showCustomControls) "Hide Follow device & custom hue" else "Follow device & custom hue wheel",
+                    label = if (showCustomControls) "Hide device, wallpaper & custom hue" else "Device, wallpaper & custom hue wheel",
                     color = p.accentText,
                     onClick = { showCustomControls = !showCustomControls }
                 )
@@ -2324,6 +2833,32 @@ fun ThemesAndSettingsScreen(
                                     animationsOn = animationsOn,
                                     onClick = { onThemeChange("system") }
                                 )
+                                if (dynamicSupported) {
+                                    ExpressiveChip(
+                                        label = "Wallpaper Auto",
+                                        selected = themeMode == "dynamic",
+                                        selectedColor = p.mint,
+                                        selectedContentColor = p.onMint,
+                                        animationsOn = animationsOn,
+                                        onClick = { onThemeChange("dynamic") }
+                                    )
+                                    ExpressiveChip(
+                                        label = "Wallpaper Light",
+                                        selected = themeMode == "dynamic_light",
+                                        selectedColor = p.mint,
+                                        selectedContentColor = p.onMint,
+                                        animationsOn = animationsOn,
+                                        onClick = { onThemeChange("dynamic_light") }
+                                    )
+                                    ExpressiveChip(
+                                        label = "Wallpaper Dark",
+                                        selected = themeMode == "dynamic_dark",
+                                        selectedColor = p.mint,
+                                        selectedContentColor = p.onMint,
+                                        animationsOn = animationsOn,
+                                        onClick = { onThemeChange("dynamic_dark") }
+                                    )
+                                }
                                 ExpressiveChip(
                                     label = "Custom light",
                                     selected = themeMode == "custom_light",
@@ -2342,7 +2877,27 @@ fun ThemesAndSettingsScreen(
                                 )
                             }
 
-                            Text("Custom accent color", style = MaterialTheme.typography.titleSmall, color = p.text)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Custom accent color", style = MaterialTheme.typography.titleSmall, color = p.text)
+                                ExpressiveChip(
+                                    label = "Sunflower Gold",
+                                    selected = kotlin.math.abs(customHue - 44f) < 6f &&
+                                        (themeMode == "custom_light" || themeMode == "custom_dark"),
+                                    selectedColor = Color(0xFFFFCA3A),
+                                    selectedContentColor = Color(0xFF2B1B04),
+                                    animationsOn = animationsOn,
+                                    onClick = {
+                                        onCustomHueChange(44f)
+                                        if (themeMode != "custom_light" && themeMode != "custom_dark") {
+                                            onThemeChange("custom_dark")
+                                        }
+                                    }
+                                )
+                            }
                             HueWheel(
                                 hue = customHue,
                                 onChange = { newHue ->
@@ -2379,10 +2934,30 @@ fun ThemesAndSettingsScreen(
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 ExpressiveSwitchRow(
-                    title = "Animations",
-                    subtitle = "Respects your device's reduced motion setting",
-                    checked = animationsPreference,
+                    title = "Battery saver",
+                    subtitle = "Turns off animations, sound, and haptics at once & caps 60 FPS",
+                    checked = batterySaverPreference,
                     animationsOn = animationsOn,
+                    containerColor = Color.Transparent,
+                    onCheckedChange = onBatterySaverChange
+                )
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = Spacing.lg)
+                        .height(1.dp)
+                        .background(p.outline.copy(alpha = 0.16f))
+                )
+                ExpressiveSwitchRow(
+                    title = "Animations",
+                    subtitle = if (batterySaverPreference) {
+                        "Turned off while Battery saver is on"
+                    } else {
+                        "Respects your device's reduced motion setting"
+                    },
+                    checked = !batterySaverPreference && animationsPreference,
+                    animationsOn = animationsOn,
+                    enabled = !batterySaverPreference,
                     containerColor = Color.Transparent,
                     onCheckedChange = onAnimationsChange
                 )
@@ -2395,9 +2970,14 @@ fun ThemesAndSettingsScreen(
                 )
                 ExpressiveSwitchRow(
                     title = "Sound effects",
-                    subtitle = "Subtle audio feedback on spins and reveals",
-                    checked = soundEffectsPreference,
+                    subtitle = if (batterySaverPreference) {
+                        "Turned off while Battery saver is on"
+                    } else {
+                        "Subtle audio feedback on spins and reveals"
+                    },
+                    checked = !batterySaverPreference && soundEffectsPreference,
                     animationsOn = animationsOn,
+                    enabled = !batterySaverPreference,
                     containerColor = Color.Transparent,
                     onCheckedChange = onSoundEffectsChange
                 )
@@ -2410,12 +2990,76 @@ fun ThemesAndSettingsScreen(
                 )
                 ExpressiveSwitchRow(
                     title = "Haptic buzz",
-                    subtitle = "Tactile taps, wheel ticks, and win pulse",
-                    checked = hapticsPreference,
+                    subtitle = if (batterySaverPreference) {
+                        "Turned off while Battery saver is on"
+                    } else {
+                        "Tactile taps, wheel ticks, and win pulse"
+                    },
+                    checked = !batterySaverPreference && hapticsPreference,
                     animationsOn = animationsOn,
+                    enabled = !batterySaverPreference,
                     containerColor = Color.Transparent,
                     onCheckedChange = onHapticsChange
                 )
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = Spacing.lg)
+                        .height(1.dp)
+                        .background(p.outline.copy(alpha = 0.16f))
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(Spacing.lg),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Frame rate", style = MaterialTheme.typography.titleSmall, color = p.text)
+                        Text(
+                            text = when {
+                                batterySaverPreference -> "60 FPS (Battery saver)"
+                                preferredFps == 0 -> "Auto"
+                                else -> "$preferredFps FPS"
+                            },
+                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                            color = p.accentText
+                        )
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+                    ) {
+                        listOf(0 to "Auto", 60 to "60 FPS", 90 to "90 FPS", 120 to "120 FPS").forEach { (fps, label) ->
+                            val isSelected = if (batterySaverPreference) fps == 60 else preferredFps == fps
+                            ExpressiveChip(
+                                label = label,
+                                selected = isSelected,
+                                selectedColor = if (batterySaverPreference) p.surfaceHighest else p.mint,
+                                selectedContentColor = if (batterySaverPreference) p.textMuted else p.onMint,
+                                animationsOn = animationsOn,
+                                onClick = {
+                                    if (!batterySaverPreference) {
+                                        onPreferredFpsChange(fps)
+                                    }
+                                }
+                            )
+                        }
+                    }
+                    Text(
+                        text = if (batterySaverPreference) {
+                            "Capped to 60 FPS while Battery saver is active · Panel supports ${panelRates.joinToString(", ")} Hz"
+                        } else {
+                            "Requests your preferred display refresh rate · Panel supports ${panelRates.joinToString(", ")} Hz"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = p.textMuted
+                    )
+                }
             }
         }
 
@@ -2448,7 +3092,7 @@ fun ThemesAndSettingsScreen(
                         UpdateArrowIcon(tint = p.successText, modifier = Modifier.size(18.dp))
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text("Fake Frame Updates", style = MaterialTheme.typography.titleMedium, color = p.text)
+                        Text("FakeFrames Party Updates", style = MaterialTheme.typography.titleMedium, color = p.text)
                         Text(
                             text = "Version ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})",
                             style = MaterialTheme.typography.bodySmall,
@@ -2482,13 +3126,22 @@ fun ThemesAndSettingsScreen(
                     onClick = onCheckForUpdates,
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (updateState.neverMentionUpdates) {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        ExpressiveTextAction(
+                            label = "Show update popups again",
+                            color = p.accentText,
+                            onClick = onResumeUpdateReminders
+                        )
+                    }
+                }
             }
         }
 
-        SectionLabel("MOVIE DATA & ABOUT")
+        SectionLabel("FEEDBACK")
 
         Surface(
-            shape = expressiveCardShape(3),
+            shape = expressiveCardShape(0),
             color = p.surface,
             border = BorderStroke(1.dp, p.outline.copy(alpha = 0.22f)),
             modifier = Modifier.fillMaxWidth()
@@ -2499,37 +3152,54 @@ fun ThemesAndSettingsScreen(
                     .padding(Spacing.gutter),
                 verticalArrangement = Arrangement.spacedBy(Spacing.md)
             ) {
-                Text(
-                    text = "Offline movie library · ${s.cached.size} cached (${s.totalKnownLibraryCount()} total)",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = p.text
-                )
-                Text(
-                    text = "Manage Wikidata sync, cache recovery, and browse the ${s.bundledTotalCount} bundled offline Malayalam films + ${demoMovies.size} starter films.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = p.textMuted
-                )
-                ExpressiveSecondaryButton(
-                    label = "Open Movie library",
-                    containerColor = p.surfaceHigh,
-                    contentColor = p.text,
-                    animationsOn = animationsOn,
-                    onClick = onOpenLibrary,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(p.outline.copy(alpha = 0.16f))
-                )
-                Text(
-                    text = "Local pass-and-play · No ads, accounts, or tracking · Screenshots allowed · Data from non-commercial IMDb datasets & Wikidata (CC0 1.0).",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = p.textMuted
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+                ) {
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(SizeTokens.avatarSmall)
+                            .clip(FakeFrameShapes.pill)
+                            .background(p.surfaceHigh)
+                    ) {
+                        FeedbackBubbleIcon(tint = p.accentText, modifier = Modifier.size(18.dp))
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Send feedback or bug reports", style = MaterialTheme.typography.titleMedium, color = p.text)
+                        Text(
+                            text = "Report glitches or suggest new party ideas with optional screenshots.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = p.textMuted
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                ) {
+                    ExpressiveSecondaryButton(
+                        label = "Request feature",
+                        containerColor = p.sky,
+                        contentColor = p.onSky,
+                        animationsOn = animationsOn,
+                        onClick = { onOpenFeedback(FeedbackKind.FEATURE) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    ExpressiveSecondaryButton(
+                        label = "Report bug",
+                        containerColor = p.pink,
+                        contentColor = p.onPink,
+                        animationsOn = animationsOn,
+                        onClick = { onOpenFeedback(FeedbackKind.BUG) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
         }
+
+        CreatorLogoBadge(animationsOn = animationsOn)
     }
 }
 

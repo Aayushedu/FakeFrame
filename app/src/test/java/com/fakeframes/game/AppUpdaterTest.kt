@@ -20,9 +20,19 @@ class AppUpdaterTest {
 
     private class MemorySkipStore(initialSkipped: Int = 0) : UpdateSkipStore {
         var skipped = initialSkipped
+        var dismissals = 0
+        var neverMention = false
         override fun getSkippedVersionCode(): Int = skipped
         override fun setSkippedVersionCode(versionCode: Int) {
             skipped = versionCode
+        }
+        override fun getDismissCount(): Int = dismissals
+        override fun setDismissCount(count: Int) {
+            dismissals = count
+        }
+        override fun isNeverMentionUpdates(): Boolean = neverMention
+        override fun setNeverMentionUpdates(never: Boolean) {
+            neverMention = never
         }
     }
 
@@ -194,5 +204,42 @@ class AppUpdaterTest {
         val manual = repo.checkForUpdate(isManual = true)
         assertTrue(manual is UpdateCheckResult.Error)
         assertTrue((manual as UpdateCheckResult.Error).message.isNotBlank())
+    }
+
+    @Test
+    fun neverMentionUpdatesSuppressesLaunchChecksWhileAllowingManualAndReset() = runBlocking {
+        val manifestJson = """
+            {
+              "versionCode": 9,
+              "versionName": "2.4.0",
+              "apkUrl": "https://github.com/octocat/fake-frame/releases/download/v2.4.0/app.apk",
+              "notes": "Update.",
+              "mandatory": false,
+              "sha256": ""
+            }
+        """.trimIndent()
+        val store = MemorySkipStore()
+        val repo = AppUpdateRepository(
+            cacheDir = tempFolder.root,
+            currentVersionCode = 3,
+            manifestUrl = "https://raw.githubusercontent.com/octocat/fake-frame/main/updates/latest.json",
+            skipStore = store,
+            transport = FakeUpdateTransportForTests(manifestJson)
+        )
+        assertNotNull(repo.checkForUpdateOrNullOnLaunch())
+        repo.setNeverMentionUpdates(true)
+        assertNull(repo.checkForUpdateOrNullOnLaunch())
+        assertTrue(repo.checkForUpdate(isManual = true) is UpdateCheckResult.UpdateAvailable)
+        repo.setNeverMentionUpdates(false)
+        assertNotNull(repo.checkForUpdateOrNullOnLaunch())
+    }
+
+    @Test
+    fun thirdDismissalTriggersNeverMentionChoice() {
+        assertEquals(1 to false, computeNextUpdateDismissOutcome(0, neverMentionAlready = false))
+        assertEquals(2 to false, computeNextUpdateDismissOutcome(1, neverMentionAlready = false))
+        assertEquals(3 to true, computeNextUpdateDismissOutcome(2, neverMentionAlready = false))
+        assertEquals(4 to true, computeNextUpdateDismissOutcome(3, neverMentionAlready = false))
+        assertEquals(3 to false, computeNextUpdateDismissOutcome(2, neverMentionAlready = true))
     }
 }

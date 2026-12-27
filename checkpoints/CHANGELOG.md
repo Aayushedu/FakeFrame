@@ -103,3 +103,128 @@
   - `app/src/main/java/com/fakeframes/game/games/`
   - `app/src/test/java/com/fakeframes/game/FortyNineGamesEngineTest.kt`
   - `app/src/androidTest/java/com/fakeframes/game/ExtraGamesUiTest.kt`
+- **2026-12-26T02:12:31Z** [CP40]: Persistent local Player Profile store, editor, and Pass & Play shortcut
+  - `app/src/main/java/com/fakeframes/game/ProfileStore.kt`
+  - `app/src/main/java/com/fakeframes/game/ProfileScreens.kt`
+  - `app/src/test/java/com/fakeframes/game/ProfileStoreTest.kt`
+- **2026-12-26T02:12:31Z** [CP41]: Versioned TLS P-256 identity, cert pinning, HMAC pairing, and privacy isolation
+  - `app/src/main/java/com/fakeframes/game/lan/LanProtocol.kt`
+  - `app/src/main/java/com/fakeframes/game/lan/LanCrypto.kt`
+- **2026-12-26T02:12:32Z** [CP42]: Host-authoritative state machine, NSD discovery, Camera2+ZXing QR, and service
+  - `app/src/main/java/com/fakeframes/game/lan/LanRoomEngine.kt`
+  - `app/src/main/java/com/fakeframes/game/lan/LanTransport.kt`
+  - `app/src/main/java/com/fakeframes/game/lan/LanDiscovery.kt`
+  - `app/src/main/java/com/fakeframes/game/lan/LanQrCode.kt`
+  - `app/src/main/java/com/fakeframes/game/lan/LanHostService.kt`
+- **2026-12-26T02:12:32Z** [CP43]: Home Pass&Play/LAN toggle, Host/Join/Lobby/QR popup, card flip, clockwise order & tie UI
+  - `app/src/main/java/com/fakeframes/game/lan/LanSessionController.kt`
+  - `app/src/main/java/com/fakeframes/game/lan/LanScreens.kt`
+  - `app/src/main/java/com/fakeframes/game/Screens.kt`
+  - `app/src/main/java/com/fakeframes/game/MainActivity.kt`
+  - `app/src/main/java/com/fakeframes/game/Components.kt`
+- **2026-12-26T02:12:33Z** [CP44]: Unit tests for framing/crypto/privacy/ties + real localhost multi-client TLS round
+  - `app/src/test/java/com/fakeframes/game/lan/LanTlsIntegrationTest.kt`
+  - `app/src/test/java/com/fakeframes/game/lan/LanRoomAndPrivacyTest.kt`
+- **2026-12-26T02:12:34Z** [CP45]: README trust-model docs, debug APK build, lint check, and Stage 1 completion
+  - `README.md`
+  - `app/build/outputs/apk/debug/app-debug.apk`
+- **2026-12-26T03:06:43Z** [CP46]: Render/animation performance optimization, Battery Saver toggle, and 60/90/120 Hz Settings selector preserving full ~18 MB APK size
+  - `app/src/main/java/com/fakeframes/game/DesignSystem.kt`
+  - `app/src/main/java/com/fakeframes/game/Components.kt`
+  - `app/src/main/java/com/fakeframes/game/MainActivity.kt`
+  - `app/src/main/java/com/fakeframes/game/Screens.kt`
+  - `app/src/main/java/com/fakeframes/game/PartyMode.kt`
+  - `app/src/main/java/com/fakeframes/game/lan/LanScreens.kt`
+  - `app/src/main/java/com/fakeframes/game/games/AnimationKit.kt`
+  - `app/src/main/java/com/fakeframes/game/games/GameHubScreen.kt`
+  - `app/src/test/java/com/fakeframes/game/AppearanceSettingsTest.kt`
+  - `app/src/test/java/com/fakeframes/game/lan/LanTlsIntegrationTest.kt`
+- **2026-12-26T04:08:08Z** [CP47]: 3-dismissal update opt-out, LAN lobby score reset/notification/reconnect tickets, LazyColumn LibraryScreen, lint cleanup & release ~18 MB config
+  - `app/src/main/java/com/fakeframes/game/AppUpdater.kt`
+  - `app/src/main/java/com/fakeframes/game/UpdateDialog.kt`
+  - `app/src/main/java/com/fakeframes/game/MainActivity.kt`
+  - `app/src/main/java/com/fakeframes/game/Screens.kt`
+  - `app/src/main/java/com/fakeframes/game/ProfileStore.kt`
+  - `app/src/main/java/com/fakeframes/game/GameState.kt`
+  - `app/src/main/java/com/fakeframes/game/lan/LanHostService.kt`
+  - `app/src/main/java/com/fakeframes/game/lan/LanRoomEngine.kt`
+  - `app/src/main/java/com/fakeframes/game/lan/LanTransport.kt`
+  - `app/src/main/java/com/fakeframes/game/lan/LanSessionController.kt`
+  - `app/src/main/java/com/fakeframes/game/lan/LanScreens.kt`
+  - `app/build.gradle.kts`
+  - `.github/workflows/build.yml`
+  - `app/src/test/java/com/fakeframes/game/AppUpdaterTest.kt`
+  - `app/src/test/java/com/fakeframes/game/lan/LanRoomAndPrivacyTest.kt`
+- **2026-12-26T05:51:13Z** [CP48]: Added 48 original Truth & Dare starter prompts across 4 themed packs in sample_truth_or_dare.txt and Spill or Thrill 1-tap loader.
+  - `sample_truth_or_dare.txt`
+  - `app/src/main/java/com/fakeframes/game/PartyMode.kt`
+  - `app/src/test/java/com/fakeframes/game/PartyModeTest.kt`
+  - `app/src/androidTest/java/com/fakeframes/game/PartyModeUiTest.kt`
+  - `README.md`
+  - `tools/checkpoint_manager.py`
+- **2026-12-26T06:22:22Z** [CP49]: Implemented v2.2.0 pre-release features: Wallpaper theme, What's New Home toggle, Feedback screen, Creator cartoon card & Sunflower accents.
+  - `app/build.gradle.kts`
+  - `app/src/main/java/com/fakeframes/game/ReleaseFeatures.kt`
+  - `app/src/main/java/com/fakeframes/game/DesignSystem.kt`
+  - `app/src/main/java/com/fakeframes/game/Components.kt`
+  - `app/src/main/java/com/fakeframes/game/ProfileStore.kt`
+  - `app/src/main/java/com/fakeframes/game/ProfileScreens.kt`
+  - `app/src/main/java/com/fakeframes/game/GameState.kt`
+  - `app/src/main/java/com/fakeframes/game/MainActivity.kt`
+  - `app/src/main/java/com/fakeframes/game/Screens.kt`
+  - `app/src/main/res/drawable-nodpi/ic_creator_avatar.png`
+  - `updates/latest.json`
+  - `tools/checkpoint_manager.py`
+- **2026-12-26T06:31:07Z** [CP49]: Replaced Made by card with standalone cartoon+sunflower CreatorLogoBadge that opens GitHub on double-tap.
+  - `app/src/main/java/com/fakeframes/game/ReleaseFeatures.kt`
+  - `app/src/main/java/com/fakeframes/game/Screens.kt`
+  - `app/src/androidTest/java/com/fakeframes/game/UpdateAndStarterUiTest.kt`
+  - `updates/latest.json`
+- **2026-12-26T06:59:42Z** [CP50]: Renamed app to FakeFrames Party, relocated Home What's New pill cleanly into top bar without squad/sunflower clutter, and upgraded Feedback Send flow.
+  - `app/src/main/res/values/strings.xml`
+  - `app/build.gradle.kts`
+  - `app/src/main/java/com/fakeframes/game/Screens.kt`
+  - `app/src/main/java/com/fakeframes/game/ReleaseFeatures.kt`
+  - `app/src/main/java/com/fakeframes/game/AppUpdater.kt`
+  - `app/src/main/java/com/fakeframes/game/UpdateDialog.kt`
+  - `app/src/main/java/com/fakeframes/game/lan/LanHostService.kt`
+  - `cloudflare-worker/feedback-worker.js`
+  - `app/src/test/java/com/fakeframes/game/ReleaseFeaturesTest.kt`
+  - `app/src/androidTest/java/com/fakeframes/game/FakeFramesUiTest.kt`
+  - `app/src/androidTest/java/com/fakeframes/game/UpdateAndStarterUiTest.kt`
+  - `updates/latest.json`
+  - `tools/checkpoint_manager.py`
+- **2026-12-26T16:40:33Z** [CP51]: v2.3.0 (build 5): Home/Settings/Feedback cleanup with hidden support email & screenshots, bottom creator badge caption, Shuffle order button, and plain-English 49-game How to Play rules.
+  - `app/build.gradle.kts`
+  - `app/src/main/java/com/fakeframes/game/AppUpdater.kt`
+  - `app/src/main/java/com/fakeframes/game/GameState.kt`
+  - `app/src/main/java/com/fakeframes/game/Screens.kt`
+  - `app/src/main/java/com/fakeframes/game/ReleaseFeatures.kt`
+  - `app/src/main/java/com/fakeframes/game/MainActivity.kt`
+  - `app/src/main/java/com/fakeframes/game/games/HowToPlayContent.kt`
+  - `app/src/main/java/com/fakeframes/game/games/GameCatalog.kt`
+  - `app/src/main/java/com/fakeframes/game/games/HowToPlaySheet.kt`
+  - `app/src/main/java/com/fakeframes/game/games/GameHubScreen.kt`
+  - `app/src/test/java/com/fakeframes/game/FortyNineGamesEngineTest.kt`
+  - `app/src/test/java/com/fakeframes/game/ReleaseFeaturesTest.kt`
+  - `app/src/androidTest/java/com/fakeframes/game/UpdateAndStarterUiTest.kt`
+  - `app/src/androidTest/java/com/fakeframes/game/BundledDatabaseTest.kt`
+  - `updates/latest.json`
+  - `tools/checkpoint_manager.py`
+- **2026-12-27T06:26:31Z** [CP52]: Re-packaged unified post-v2.1.0 build cleanly as v2.2.0 (build 4) with combined What's New in v2.2.0 and synced Release & Debug APKs.
+  - `app/build.gradle.kts`
+  - `app/src/main/java/com/fakeframes/game/ReleaseFeatures.kt`
+  - `app/src/test/java/com/fakeframes/game/ReleaseFeaturesTest.kt`
+  - `app/src/androidTest/java/com/fakeframes/game/UpdateAndStarterUiTest.kt`
+  - `updates/latest.json`
+  - `tools/checkpoint_manager.py`
+- **2026-12-27T06:37:22Z** [CP52]: Prepared final v2.2.0 (build 4) release for GitHub: complete post-v2.1.0 What's New changelog, updated README preserving top profile picture, updated issue templates, verified APKs & latest.json.
+  - `app/build.gradle.kts`
+  - `app/src/main/java/com/fakeframes/game/ReleaseFeatures.kt`
+  - `app/src/test/java/com/fakeframes/game/ReleaseFeaturesTest.kt`
+  - `app/src/androidTest/java/com/fakeframes/game/UpdateAndStarterUiTest.kt`
+  - `README.md`
+  - `.github/ISSUE_TEMPLATE/bug_report.yml`
+  - `.github/ISSUE_TEMPLATE/feature_request.yml`
+  - `updates/latest.json`
+  - `tools/checkpoint_manager.py`

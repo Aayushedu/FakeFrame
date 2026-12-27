@@ -3,12 +3,16 @@ package com.fakeframes.game
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.runBlocking
@@ -117,18 +121,18 @@ class BundledDatabaseTest {
 
     @Test
     fun libraryScreen_displaysBundledOfflineDatabaseAndMalayalamRoundPlaysOffline() {
-        composeRule.onNodeWithContentDescription("Settings").performClick()
+        composeRule.onNodeWithText("Movie Impostor").performScrollTo().performClick()
         composeRule.waitUntil(8_000) {
-            composeRule.onAllNodesWithText("(720 total)", substring = true).fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithText("Set the stage").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Open Movie library").performScrollTo().performClick()
-        composeRule.onNodeWithText("669 offline Malayalam DB", substring = true).performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("The Goat Life").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Wikidata movie library", substring = true).performScrollTo().performClick()
+        composeRule.onNodeWithText("669 offline Malayalam DB", substring = true).assertIsDisplayed()
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("The Goat Life"))
+        composeRule.onNodeWithText("The Goat Life").assertIsDisplayed()
         assertTrue(composeRule.onAllNodesWithText("Offline DB").fetchSemanticsNodes().isNotEmpty())
 
-        composeRule.onNodeWithContentDescription("Back to Settings").performScrollTo().performClick()
-        composeRule.onNodeWithContentDescription("Back to Home").performScrollTo().performClick()
-        composeRule.onNodeWithText("Movie Impostor").performScrollTo().performClick()
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
+        composeRule.onNodeWithContentDescription("Back to setup").performClick()
         composeRule.waitUntil(8_000) {
             composeRule.onAllNodesWithText("Set the stage").fetchSemanticsNodes().isNotEmpty()
         }
