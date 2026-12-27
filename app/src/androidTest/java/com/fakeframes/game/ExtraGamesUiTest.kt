@@ -107,11 +107,12 @@ class ExtraGamesUiTest {
         rule.onNodeWithContentDescription("Search games").performTextInput("Wrong Answers")
         rule.onNodeWithTag("hub_game_wrong_answers").performClick()
 
-        // Bottom sheet displays 30s guide, scoring & twist
-        rule.onNodeWithText("HOW TO PLAY IN 30 SECONDS").assertIsDisplayed()
-        rule.onNodeWithText("SCORING").assertIsDisplayed()
-        rule.onNodeWithText("TWIST").assertIsDisplayed()
-        rule.onNodeWithText("Skip the rules next time").performScrollTo().performClick()
+        // Bottom sheet displays dedicated GOAL banner above 30s guide, scoring & twist
+        rule.onNodeWithText("GOAL").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("HOW TO PLAY IN 30 SECONDS").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("SCORING").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("TWIST").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Skip the rules next time").assertIsDisplayed().performClick()
 
         // Lands directly inside Wrong Answers Setup
         rule.onNodeWithText("Start rapid round").performScrollTo().assertIsDisplayed()
@@ -127,7 +128,7 @@ class ExtraGamesUiTest {
     fun splitTabletop2PGames_fillFullViewportHeightCleanly() {
         // 1. Rapid Duel (#23) 50/50 rotated tabletop
         openHubGameBySearch("Rapid Duel", "rapid_duel")
-        rule.onNodeWithText("Start game").performScrollTo().performClick()
+        rule.onNodeWithText("Start game").assertIsDisplayed().performClick()
         rule.onNodeWithText("Start Rapid Duel").performScrollTo().performClick()
 
         val rapidBounds = rule.onNodeWithTag("split_tabletop_arena").getBoundsInRoot()
@@ -142,7 +143,7 @@ class ExtraGamesUiTest {
 
         // 2. Hot Bomb Split-Screen Duel (#4) 50/50 rotated tabletop
         openHubGameBySearch("Category Fuse", "hot_bomb")
-        rule.onNodeWithText("Start game").performScrollTo().performClick()
+        rule.onNodeWithText("Start game").assertIsDisplayed().performClick()
         rule.onNodeWithText("Split-Screen Duel (2 Players)").performScrollTo().performClick()
         rule.onNodeWithText("Start 2P Bomb Duel").performScrollTo().performClick()
 
@@ -168,7 +169,7 @@ class ExtraGamesUiTest {
     fun allNewEngineBatches_completePlayableRoundsStartToResult() {
         // Batch 1 (CardDeck): Party Card Mix (#35, Spicy tier) start -> deal -> complete -> back
         openHubGameBySearch("Party Card Mix", "party_card_mix", unlockSpicy = true)
-        rule.onNodeWithText("Start game").performScrollTo().performClick()
+        rule.onNodeWithText("Start game").assertIsDisplayed().performClick()
         rule.onNodeWithText("Deal Party Card Mix").performScrollTo().performClick()
         rule.onNodeWithText("Done · Next card").performScrollTo().performClick()
         rule.onNodeWithText("Player 2").assertIsDisplayed()
@@ -177,7 +178,7 @@ class ExtraGamesUiTest {
 
         // Batch 1 (Voting): Anonymous Vote (#49) aggregate-only totals
         openHubGameBySearch("Anonymous Vote", "anonymous_vote")
-        rule.onNodeWithText("Start game").performScrollTo().performClick()
+        rule.onNodeWithText("Start game").assertIsDisplayed().performClick()
         rule.onNodeWithText("Start Anonymous Vote").performScrollTo().performClick()
         repeat(4) {
             rule.onNodeWithText("Vote privately").performScrollTo().performClick()
@@ -194,7 +195,7 @@ class ExtraGamesUiTest {
 
         // Batch 3 (BluffPick): Hidden Rating (#16) hold-to-peek + score reveal
         openHubGameBySearch("Hidden Rating", "hidden_rating")
-        rule.onNodeWithText("Start game").performScrollTo().performClick()
+        rule.onNodeWithText("Start game").assertIsDisplayed().performClick()
         rule.onNodeWithText("Start Hidden Rating").performScrollTo().performClick()
         rule.onNodeWithText("GROUP 1-10 GUESSES").performScrollTo().assertIsDisplayed()
         rule.onNodeWithText("Reveal rating", substring = true).performScrollTo().performClick()
@@ -203,7 +204,7 @@ class ExtraGamesUiTest {
 
         // Batch 5 (Teams): Codeword Teams (#40) 5x5 grid + Spymaster confirm lock
         openHubGameBySearch("Codeword", "codeword_teams")
-        rule.onNodeWithText("Start game").performScrollTo().performClick()
+        rule.onNodeWithText("Start game").assertIsDisplayed().performClick()
         rule.onNodeWithText("Start Codeword Teams").performScrollTo().performClick()
         rule.onNodeWithText("Spymaster View").performScrollTo().performClick()
         rule.onNodeWithText("Unlock Key").performClick()
@@ -214,7 +215,7 @@ class ExtraGamesUiTest {
 
         // Batch 6 (Special): Random Picker (#47) Name Draw
         openHubGameBySearch("Random Picker", "random_picker")
-        rule.onNodeWithText("Start game").performScrollTo().performClick()
+        rule.onNodeWithText("Start game").assertIsDisplayed().performClick()
         rule.onNodeWithText("Pick a player fairly").performScrollTo().performClick()
         try {
             rule.waitUntil(30_000) {
@@ -228,7 +229,7 @@ class ExtraGamesUiTest {
 
         // Legacy preserved game launched seamlessly through All Games Hub: Spectrum Clue (#2 Dial)
         openHubGameBySearch("Spectrum Clue", "secret_scale")
-        rule.onNodeWithText("Start game").performScrollTo().performClick()
+        rule.onNodeWithText("Start game").assertIsDisplayed().performClick()
         rule.onNodeWithText("Start Secret Scale").performScrollTo().performClick()
         rule.onNodeWithText("Reveal my target point").performScrollTo().performClick()
         rule.onNodeWithText("Hide target & let group guess").performScrollTo().performClick()

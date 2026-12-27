@@ -1,513 +1,513 @@
 package com.fakeframes.game.games
 
 /**
- * Plain-English, easy-to-scan "How to Play" copy for all 49 catalog games,
- * keyed by GameDefinition.id and reconciled with each game's real mechanics.
+ * Goal-first, plain-English "How to Play" copy for all 49 catalog games,
+ * keyed by GameDefinition.id and double-checked against each game's real engine.
  */
 val howToPlayContent: Map<String, HowToPlaySpec> = mapOf(
     // 1. Two Truths and a Lie
     "two_truths" to HowToPlaySpec(
+        goal = "Hide one lie beside two true statements as Storyteller, or spot the Storyteller's lie.",
         steps = listOf(
-            "Goal: bluff the room with one lie beside two true statements, or spot the Storyteller's lie.",
-            "Pass the phone to the Storyteller. They privately enter three personal statements and mark which one is the lie.",
-            "All three statements appear without revealing the fake. Discuss together and ask quick follow-up questions.",
-            "Everyone else privately votes on the lie. The Storyteller cannot vote on their own statements.",
-            "Reveal the answer and votes. Turn on Casual mode if you want to play with zero points."
+            "Pass privately to the Storyteller. They type three personal statements and secretly mark which one is the lie.",
+            "All three statements appear together while the lie stays hidden. Discuss and ask follow-up questions.",
+            "Everyone else passes the phone to vote privately on the lie (the Storyteller cannot vote).",
+            "Reveal the lie and tally points—or turn on Casual mode to play with zero score."
         ),
         scoringPills = listOf(
             "+1" to "Catch the lie",
             "+1" to "Storyteller (< half caught)",
             "Casual" to "No-points toggle"
         ),
-        twist = "Built-in idea starters help writers get unstuck, and personal statements erase as soon as the round ends."
+        twist = "Idea prompts are built in for stuck writers, and personal statements wipe clean when the round ends."
     ),
     // 2. Spectrum Clue
     "secret_scale" to HowToPlaySpec(
+        goal = "Give one clue so your team places the dial marker close to a hidden 0-100 target.",
         steps = listOf(
-            "Goal: give one clue so your team places the dial marker close to a hidden 0-100 target.",
-            "Two opposite ends appear on the scale, like Terrible movie and Masterpiece film. Pass so only the Clue-giver sees the target.",
-            "The Clue-giver says one word or short clue fitting that spot—no numbers and no words from the scale.",
-            "Everyone talks it through (with an optional timer) and slides the marker or nudges it with +/- before locking.",
-            "Reveal the target spot, tally distance points, and rotate the Clue-giver."
+            "Pass so only the Clue-giver sees the hidden target between two opposite labels (e.g. Boring vs Exciting).",
+            "Say one word or short phrase hinting at that exact spot—never use numbers or the words shown on the scale.",
+            "Discuss together (optional timer) and drag the dial or tap +/- before locking the team guess.",
+            "Reveal the target zone, score distance points, and pass Clue-giver to the next player."
         ),
         scoringPills = listOf(
-            "+4" to "0-5 away",
-            "+3" to "6-15 away",
-            "+2 / +1" to "16-25 / 26-35 away"
+            "+4" to "±5 away",
+            "+3" to "±15 away",
+            "+2 / +1" to "±25 / ±35 away"
         ),
-        twist = "Pick General or Movie decks in setup, and use accessible +/- buttons alongside the draggable dial."
+        twist = "Switch between General and Movie scales in setup, using either dragging or +/- controls."
     ),
     // 3. Wrong Answers Only
     "wrong_answers" to HowToPlaySpec(
+        goal = "Keep your lives by shouting an obviously wrong answer before the 4-second clock hits zero.",
         steps = listOf(
-            "Goal: keep your lives by answering simple questions with an obviously wrong answer before time runs out.",
-            "Everyone starts with 3 lives (or switch to Casual score mode in setup).",
-            "A straightforward question appears, like 'What color is fresh green grass?'. Shout a wrong real answer within 4 seconds.",
-            "Giving the right answer, repeating an answer, hesitating, or hitting zero costs 1 life.",
-            "Use Skip on tricky cards or Undo if the host taps by mistake. Last player standing wins."
+            "Everyone starts with 3 lives by default (or switch on Casual score mode in setup).",
+            "When a simple question appears, the active player shouts a real, clearly wrong answer within 4 seconds.",
+            "Giving the true answer, repeating an answer, hesitating, or timing out costs 1 life.",
+            "Tap Skip on tricky prompts or Undo for host mis-taps. Last player standing wins."
         ),
         scoringPills = listOf(
-            "-1 life" to "Right answer, repeat or timeout",
+            "-1 life" to "Right, repeat or timeout",
             "+1" to "Wrong answer (Casual)",
-            "4s" to "Turn clock"
+            "4s" to "Default turn clock"
         ),
-        twist = "Filter Easy or Cinema packs, adjust turn duration, and tap Undo anytime for instant host corrections."
+        twist = "Filter Easy or Cinema questions, tune turn seconds (3s–7s), and tap Undo anytime."
     ),
     // 4. Category Fuse (Hot Bomb)
     "hot_bomb" to HowToPlaySpec(
+        goal = "Name a category item and pass the phone before the hidden fuse explodes.",
         steps = listOf(
-            "Goal: name a fitting answer and pass the phone before the hidden countdown explodes.",
-            "A category appears and a secret fuse ticks down quietly (10 to 30 seconds by default).",
-            "Say an unrepeated item in that category aloud, then tap Pass and hand the phone straight to the next player.",
-            "Keep passing fast—the fuse never resets when you hand off the phone.",
-            "Whoever holds the phone at BOOM loses 1 of their 3 lives (or play Casual rounds with zero elimination)."
+            "A category appears and a silent hidden countdown starts (10 to 30 seconds by default).",
+            "Shout an unrepeated item that fits the category, then tap Pass and hand off immediately.",
+            "Keep passing fast—the hidden fuse keeps running across handoffs until BOOM!",
+            "Whoever holds the phone when it blows loses 1 of their 3 lives (or toggle non-elimination rounds)."
         ),
         scoringPills = listOf(
             "-1 life" to "Holding at BOOM",
             "3" to "Default lives",
             "2P" to "Split duel toggle"
         ),
-        twist = "Toggle 2P Split Duel for full half-and-half tabletop play bouncing the bomb across the table."
+        twist = "Turn on Split-Screen Duel for a face-to-face 2-player battle where the bomb bounces across the table."
     ),
     // 5. Answer or Penalty
     "answer_or_penalty" to HowToPlaySpec(
+        goal = "Share an honest answer or take a lighthearted non-drinking group penalty on your turn.",
         steps = listOf(
-            "Goal: take relaxed turns answering personal questions or taking a light group penalty.",
-            "Before starting, agree on safe non-drinking penalties like humming a chorus, funny voices, or swapping seats.",
-            "The active player draws a Chill or Spicy question card.",
+            "Agree on safe group penalties before starting (hum a song, funny voice, or swap seats).",
+            "Draw a Chill or Spicy question card on your turn.",
             "Choose freely: Answer Honestly, Take the Penalty, or spend one of your 2 free skips.",
-            "Score 1 point either way so nobody feels pressured to overshare."
+            "Score +1 point either way so nobody ever feels pressured to overshare."
         ),
         scoringPills = listOf(
-            "+1" to "Every completed turn",
+            "+1" to "Completed turn",
             "2" to "Free skips per player",
-            "Pass" to "Send to friend once"
+            "Pass" to "Pass It On (1x/game)"
         ),
-        twist = "Once per game, tap Pass It On to hand your question card over to another player."
+        twist = "Once per game, use Pass It On to hand your question card over to another player."
     ),
     // 6. Truth or Challenge
     "truth_or_challenge" to HowToPlaySpec(
+        goal = "Complete fun truths and upbeat challenges together with built-in safe alternatives.",
         steps = listOf(
-            "Goal: enjoy upbeat truths and challenges together—nothing unsafe or embarrassing ever appears.",
-            "On your turn, pick Truth or Challenge to draw a card.",
-            "Finish it, switch to the built-in Safe Alternative on the card, or spend one of your 2 free skips.",
-            "The group confirms with a thumbs-up; completing a Challenge within 60 seconds earns a bonus point.",
-            "Hosts can skip or swap any card anytime; Spicy prompts unlock only when selected."
+            "Pick Truth or Challenge on your turn to draw a card.",
+            "Do the card, switch to its Safe Alternative, or spend one of your 2 free skips.",
+            "Get a thumbs-up from the room—finishing a Challenge within 60 seconds scores a bonus point.",
+            "Hosts can skip any card freely; Spicy cards stay locked unless enabled."
         ),
         scoringPills = listOf(
             "+1" to "Completed card",
             "+2" to "Done within 60s",
             "-1" to "Skip past free cap"
         ),
-        twist = "Every 6th turn deals a Group Challenge that the whole room tries together."
+        twist = "Every 6th turn deals a Group Challenge that everyone tries at the same time."
     ),
     // 7. Real or Made Up
     "fact_fiction" to HowToPlaySpec(
+        goal = "Spot who invented a fake claim while everyone else shares real unusual facts.",
         steps = listOf(
-            "Goal: spot who bluffed their unusual fact, or fool the group if you are the Inventor.",
-            "Pass privately. Crew players receive a real unusual fact on a topic, while the Inventor only sees the topic and bluffs.",
-            "Take turns sharing your fact out loud in your own words without showing the screen.",
-            "Ask follow-up questions and vote privately on who invented their claim.",
-            "Reveal the Inventor alongside the verified real facts."
+            "Pass privately: Crew players read a real unusual fact on a topic; the Inventor sees only the topic and invents a bluff.",
+            "Take turns sharing your fact out loud naturally without letting anyone see your screen.",
+            "Ask follow-up questions and vote privately on who made theirs up.",
+            "Reveal the Inventor alongside the verified true facts."
         ),
         scoringPills = listOf(
-            "+1" to "Catch the Inventor",
+            "+1" to "Catch Inventor",
             "+1" to "Per player fooled",
             "0" to "On tie vote"
         ),
-        twist = "Every real card reveals verifiable source context after voting for genuine 'wait, really?!' reactions."
+        twist = "Real facts remain visible on reveal for genuine 'wait, that's real?!' moments."
     ),
     // 8. Secret Pattern
     "secret_pattern" to HowToPlaySpec(
+        goal = "Figure out the Rule Holder's hidden word pattern before reaching 12 test clues.",
         steps = listOf(
-            "Goal: figure out the Rule Holder's hidden word pattern before reaching 12 test words.",
-            "One random Rule Holder secretly sees a pattern rule, like 'words with double letters'.",
+            "One random Rule Holder privately views the secret rule (such as 'words with double letters').",
             "Players take turns naming test words aloud; the Rule Holder taps Fits or Doesn't fit.",
-            "On your turn, you may guess the exact rule instead of testing a word. A wrong guess scores +1 for the Holder.",
-            "First person to solve the rule earns +3. After 12 test words, the rule reveals automatically."
+            "Instead of testing a word, anyone may guess the rule—a wrong guess awards +1 to the Holder.",
+            "First person to solve the pattern earns +3. After 12 test words, the rule reveals automatically."
         ),
         scoringPills = listOf(
             "+3" to "Solve the rule",
-            "+1" to "Holder per wrong guess",
-            "12" to "Test word cap"
+            "+1" to "Holder per miss",
+            "12" to "Test clue limit"
         ),
-        twist = "Mystery Rule mode hides the pattern label from the Holder and shows only allowed Fits words."
+        twist = "Enable Mystery Rule so even the Rule Holder only sees allowed Fits examples without seeing the pattern title."
     ),
     // 9. Letter Sprint
     "letter_sprint" to HowToPlaySpec(
+        goal = "Be the fastest player in the room to shout a word fitting both category and starting letter.",
         steps = listOf(
-            "Goal: be the fastest person in the room to shout a valid item matching both category and letter.",
-            "A category and starting letter appear together (Q, X, and Z are never drawn).",
-            "First player to shout a fitting word wins the point; anyone can ask the host for a group check.",
-            "Turn on Long Word Bonus in setup to double points (+2) for answers of 6 or more letters.",
-            "First player to 7 points (or leader after the round cap) wins."
+            "A category and random starting letter appear together (Q, X, and Z are excluded).",
+            "First person to shout a valid matching item wins the round—host calls a quick check on doubtful words.",
+            "Tap the winner's badge to score +1 (or +2 with Long Word Bonus on 6+ letter answers).",
+            "First player to reach 7 points (or leader after the round cap) wins."
         ),
         scoringPills = listOf(
             "+1" to "First valid shout",
             "+2" to "6+ letters (if enabled)",
             "7" to "Target score"
         ),
-        twist = "Long Word Bonus rewards quick thinkers who reach for clever 6+ letter answers."
+        twist = "Long Word Bonus rewards quick thinkers who pull clever 6+ letter words."
     ),
     // 10. Guess My Identity
     "guess_identity" to HowToPlaySpec(
+        goal = "Uncover your secret identity using as few yes-or-no questions as possible.",
         steps = listOf(
-            "Goal: deduce your hidden identity using as few yes-or-no questions as possible.",
-            "Hold the phone facing outward toward the room so everyone else sees your secret identity.",
-            "Ask yes-or-no questions around the circle, tracking each question on screen.",
-            "Make your final guess whenever ready—correct guesses earn +3 down to +1 based on questions asked.",
-            "A wrong final guess costs 1 point; everyone takes turns."
+            "Hold the phone facing outward toward the room so everyone else reads your secret identity.",
+            "Ask yes-or-no questions around the circle while tracking each question on screen.",
+            "Make your final guess whenever ready—solving earns +3 down to +1 based on questions used.",
+            "A wrong final guess costs 1 point; rotate to the next player."
         ),
         scoringPills = listOf(
-            "+3 to +1" to "Solved (fewer questions = more)",
+            "+3 to +1" to "Solved (by questions)",
             "-1" to "Wrong final guess",
-            "Hint" to "One-word helper"
+            "Hint" to "1-word helper"
         ),
-        twist = "Tap Hint once per turn if you're stuck so friends can offer a single-word clue."
+        twist = "Stuck? Tap Hint once per turn so the room can give you a single-word clue."
     ),
     // 11. Team Performance
     "team_performance" to HowToPlaySpec(
+        goal = "Help your team guess as many words as possible in 45 seconds using the round's method.",
         steps = listOf(
-            "Goal: lead your team to the most guessed words in 45 seconds using the active round style.",
-            "Split into teams. Each round sets a method: Speak, Draw on-screen, Mime, Hum, or 3 Words Only.",
-            "The performer acts or clues cards silently or verbally per that rule for 45 seconds.",
-            "Tap Correct (+1) for every guess, or use one free Pass per turn.",
-            "Continue until every player performs once; top team wins."
+            "Split into 2 or 3 teams. Each turn picks a method: Speak, Draw on pad, Silent Mime, Hum, or 3 Words Only.",
+            "Act or clue cards strictly using that rule while teammates shout guesses for 45 seconds.",
+            "Tap Correct (+1) for each win, or use your 1 free Pass for the turn.",
+            "Rotate turns until everyone performs; highest team score wins."
         ),
         scoringPills = listOf(
-            "+1" to "Guessed word",
+            "+1" to "Per guessed word",
             "45s" to "Turn clock",
             "1" to "Pass per turn"
         ),
-        twist = "Toggle Mix-Up mode to switch the performance rule halfway through the 45-second turn!"
+        twist = "Turn on Mix-Up mode to switch the performance rule halfway through a turn!"
     ),
     // 12. Either/Or
     "either_or" to HowToPlaySpec(
+        goal = "Pick sides fast and spark funny mini-debates with zero pressure.",
         steps = listOf(
-            "Goal: pick sides quickly and hear funny explanations behind everyday choices.",
-            "Two choices appear side by side, like Beach or Mountains.",
-            "On three, everyone points or taps their pick together.",
-            "Anyone can share a quick why—no pressure to explain and cards skip freely.",
-            "Play strictly casual or toggle Rebel (+1 minority) and Hot Seat (+1 prediction) scoring."
+            "Two everyday or spicy choices appear side by side, like Beach vs Mountains.",
+            "On three, everyone points or records their side together.",
+            "Anyone can share why they picked it—no forced stories and cards skip freely.",
+            "Play purely casual or turn on Rebel (+1 minority) and Hot Seat (+1 prediction) scoring."
         ),
         scoringPills = listOf(
             "Casual" to "Zero-pressure option",
-            "+1" to "Rebel minority pick",
+            "+1" to "Rebel minority",
             "+1" to "Hot Seat prediction"
         ),
-        twist = "In Hot Seat turns, one player predicts which option the room majority will pick before counting to three."
+        twist = "Hot Seat lets one player guess which choice the room majority will pick before counting to three."
     ),
     // 13. Budget Draft
     "budget_draft" to HowToPlaySpec(
+        goal = "Build the strongest 5-pick squad strictly inside a \$20 budget and win the room vote.",
         steps = listOf(
-            "Goal: build the strongest themed lineup within budget—either in 2P \$20 Draft or 100-Coin Auction.",
-            "Classic \$20 2P Draft: face off head-to-head picking themed cards without passing your \$20 limit.",
-            "100-Coin Auction: bid secretly from 100 coins on one card at a time (ties go to whoever kept more coins).",
-            "Once lineups are finished, each player pitches why their squad wins.",
-            "Vote for the best lineup (+5). Auction mode adds +0.1 per leftover coin and a Wildcard swap."
+            "Choose a themed board (Blockbuster Film, Road Trip, Vault Heist, or Haunted Night).",
+            "Player A secretly picks one \$5, \$3, or \$1 option per category while keeping enough budget for remaining slots.",
+            "Pass to Player B to draft their own \$20 squad from the same board.",
+            "Compare both squads side-by-side and let the room crown a winner (+1)."
         ),
         scoringPills = listOf(
-            "\$20 / 100c" to "2P Draft / Auction",
-            "+5" to "Best pitch vote",
-            "+0.1" to "Per unspent coin"
+            "\$20" to "Strict budget cap",
+            "5" to "Categories per board",
+            "+1" to "Room vote winner"
         ),
-        twist = "Plays great as a quick 2-player couch draft OR a full-room secret bidding showdown."
+        twist = "Auto-budget guard prevents overspending early so you always afford all 5 slots!"
     ),
     // 14. Internal Stopwatch
     "stopwatch" to HowToPlaySpec(
+        goal = "Stop a blind clock closest to your target second while hunting the Impostor.",
         steps = listOf(
-            "Goal: stop a hidden clock right on target using your inner timing while hunting the Impostor.",
-            "Pass privately: Crew sees a target time (4 to 10 seconds default); Impostors get a shifted decoy target (or blind timing).",
-            "Tap Start, count silently with no live digits on screen, and tap Stop when ready (no talking while timing!).",
-            "Inspect all stopped times together on the reveal timeline to spot who drifted unusually.",
-            "Vote privately for the Impostor (or disable voting so the closest Crew member takes +1)."
+            "Pass privately: Crew sees a target second (4–10s default); Impostors see a shifted decoy target (or blind '??.??').",
+            "Tap Start, count silently with no live digits shown, and tap Stop (no talking while timing).",
+            "Compare everyone's recorded times on the timeline to spot anyone noticeably off.",
+            "Vote privately for the Impostor (+1 crew / +2 undetected impostor), or disable voting so closest Crew takes +1."
         ),
         scoringPills = listOf(
             "+1" to "Crew spots Impostor",
             "+2" to "Impostor escapes",
             "+1" to "Closest (no-vote mode)"
         ),
-        twist = "Leaving or backgrounding during an attempt automatically cancels it cleanly so nobody peeks at a clock."
+        twist = "Leaving or backgrounding cancels your blind run cleanly so nobody can peek at another timer."
     ),
     // 15. Secret Scale (1-10 Lineup)
     "intensity_scale" to HowToPlaySpec(
+        goal = "Act out your secret 1-10 intensity so the Sorter lines everyone up in true order.",
         steps = listOf(
-            "Goal: act out your private 1-10 number so the Sorter lines everyone up in true ascending order.",
-            "One player becomes the Sorter; every other player privately sees a unique secret number from 1 to 10.",
-            "A reaction scenario appears, like 'You spot a giant spider in your sneaker'.",
-            "Performers take turns reacting at the drama level of their number (1 = barely blink, 10 = full panic).",
-            "The Sorter arranges players from 1 to 10 before revealing true numbers and tallying points."
+            "One player becomes the Sorter; every other player secretly sees a unique number from 1 to 10.",
+            "Read the reaction scenario aloud (e.g. 'You spot a giant spider in your sneaker').",
+            "Actors perform the reaction at the drama level of their hidden number (1 = tiny, 10 = full panic).",
+            "The Sorter arranges players lowest to highest before revealing real numbers and points."
         ),
         scoringPills = listOf(
             "+1" to "Sorter per exact slot",
             "+1" to "Actor within 1 step",
             "Silent" to "Face-only option"
         ),
-        twist = "Turn on Silent Round to allow facial expressions only—zero words or sound effects."
+        twist = "Turn on Silent Round to restrict reactions strictly to facial expressions with zero words or sound."
     ),
     // 16. Hidden Rating
     "hidden_rating" to HowToPlaySpec(
+        goal = "Give 3 personal examples from a secret 1-10 rating while friends guess your number.",
         steps = listOf(
-            "Goal: name three examples you score at a hidden 1-10 rating while friends guess your number.",
-            "The Rater presses and holds to peek at their secret 1-10 rating for the prompt.",
+            "The Rater holds-to-peek on screen to check their hidden 1-10 rating for the prompt.",
             "They name three films, foods, or habits they personally score at that rating.",
-            "Everyone else enters their secret 1-10 guess.",
-            "Reveal the rating: exact guesses win +3, off-by-1 earns +1, and wider misses score +1 for the Rater."
+            "Everyone else locks in their guess from 1 to 10 before the true score reveals.",
+            "Exact guesses score +3, off-by-1 earns +1, and wider misses score +1 for the Rater."
         ),
         scoringPills = listOf(
             "+3" to "Exact guess",
             "+1" to "Off by 1",
             "+1" to "Rater per wide miss"
         ),
-        twist = "The hold-to-peek card conceals your number again the instant your thumb lifts."
+        twist = "Hold-to-peek conceals the rating again the instant your thumb lifts off the card!"
     ),
     // 17. Deep Questions
     "deep_questions" to HowToPlaySpec(
+        goal = "Enjoy meaningful, unhurried conversations across three gentle levels with zero scores.",
         steps = listOf(
-            "Goal: spark warm, honest group conversation with zero scores or timers.",
-            "Cards gently progress across three depths from Level 1 (Light) to Level 3 (Meaningful).",
-            "Take turns answering while everyone else listens without interrupting.",
-            "Skip any prompt with zero pressure, or tap Swap to hand the card to the next friend.",
-            "Close out smoothly with the built-in Gratitude card."
+            "Cards progress across 12 total turns from Tier 1 (Light) through Tier 2 and Tier 3 (Deeper).",
+            "Take turns answering while others listen openly without interrupting.",
+            "Skip any prompt with zero pressure, or tap Swap to pass the card to the next friend.",
+            "Wrap up smoothly on the built-in final Gratitude card."
         ),
         scoringPills = listOf(
             "None" to "Zero scoring",
             "3 tiers" to "Light to deep",
-            "Swap" to "Pass card freely"
+            "Swap" to "Pass card option"
         ),
-        twist = "Guaranteed Chill-safe deck with no personal pressure and a quiet gratitude finale."
+        twist = "Always Chill-safe with a Swap card button and a calming gratitude finale."
     ),
     // 18. Never Have I Ever
     "never_have_i_ever" to HowToPlaySpec(
+        goal = "See who has done each confession—starting with 5 fingers up and zero drinking.",
         steps = listOf(
-            "Goal: see who has done each confession, starting with 5 fingers up and zero drinking rules.",
-            "Everyone starts the round with 5 life fingers.",
-            "Read 'Never have I ever...' aloud; tap anyone who has done it to take 1 finger down.",
-            "Explaining the story is strictly optional—respect everyone's comfort.",
-            "Last player holding fingers after 15 cards (or last standing) wins."
+            "Everyone begins the round with 5 fingers (lives) shown on screen.",
+            "Read 'Never have I ever...' aloud and tap anyone who has done it to take 1 finger down.",
+            "Telling the story behind a finger is strictly optional—nobody gets pressured.",
+            "Last player holding fingers across the 15-card deck wins!"
         ),
         scoringPills = listOf(
             "5" to "Starting fingers",
-            "Safe" to "Zero drinking",
+            "Safe" to "Zero drinking rules",
             "15" to "Default deck"
         ),
-        twist = "Chill mode stays family-friendly; Spicy cards only appear when unlocked by the host."
+        twist = "Starts Chill and family-friendly; Spicy prompts stay hidden unless toggled."
     ),
     // 19. Most Likely
     "likely" to HowToPlaySpec(
+        goal = "Vote secretly on who best fits each prompt and reveal animated totals with ties handled fairly.",
         steps = listOf(
-            "Goal: vote secretly on who best fits each prompt and crown the group's pick.",
-            "Read a 'Who is most likely to...' card (replace the prompt freely before voting starts).",
-            "Pass the phone so each player votes privately without seeing anyone else's ballot.",
-            "Results animate bar charts cleanly and clearly call out ties.",
-            "Use Optional Scoring or play purely for laughs; players get one self-defense vote per game."
+            "Preview a 'Who is most likely to...' prompt (replace or load custom prompts before starting votes).",
+            "Pass the phone so each player taps their private choice without peeking.",
+            "Reveal the animated vote bars—ties are clearly labeled and shared cleanly.",
+            "Toggle optional +1 Winner Scoring or play casually for laughs."
         ),
         scoringPills = listOf(
-            "Crown" to "Top voted player",
-            "1x" to "Self-vote limit",
-            "Casual" to "Optional score toggle"
+            "Crown" to "Most voted pick",
+            "Optional" to "+1 score toggle",
+            "Tie-safe" to "Shared ties"
         ),
-        twist = "Family-friendly starter bank with clean tie labels and animated result bars."
+        twist = "Lighthearted starter bank supports custom text prompts cleanly with zero embarrassing questions."
     ),
     // 20. Choose One
     "choose_one" to HowToPlaySpec(
+        goal = "Commit secretly to Option A or Option B—minority picks can earn courage points.",
         steps = listOf(
-            "Goal: commit secretly to Option A or Option B—taking the minority side can win courage points.",
-            "Read the two-sided dilemma aloud.",
-            "Pass the phone so each player locks in Option A or Option B silently.",
-            "Debate briefly (when Switch is turned on, players can flip sides once before locking).",
-            "Reveal totals together: whenever sides split unevenly, the minority group wins +1 point."
+            "Read Option A and Option B aloud from the card.",
+            "Pass the phone so everyone privately locks in their side across 5 default rounds.",
+            "Discuss briefly (when Switch is enabled, players can change sides once before reveal).",
+            "Reveal vote totals together: whenever votes split unevenly, the minority earns +1."
         ),
         scoringPills = listOf(
-            "+1" to "Minority side",
+            "+1" to "Minority pick",
             "Switch" to "Optional side flip",
             "5" to "Default rounds"
         ),
-        twist = "Turn on Switch to let persuasive arguments swing undecided friends right before reveal."
+        twist = "Turn on Switch so persuasive debaters can flip undecided friends right before reveal!"
     ),
     // 21. Village Mystery
     "village_mystery" to HowToPlaySpec(
+        goal = "Villagers eliminate every hidden Wolf before Wolves match their numbers.",
         steps = listOf(
-            "Goal: Villagers uncover every hidden Wolf before Wolves match their numbers.",
-            "Night uses a uniform pass-the-phone flow where every player views and confirms, keeping roles secret.",
-            "Wolves pick a night target, the Seer inspects one player, and the Healer protects one player.",
-            "At dawn, announce who fell (or stayed safe!), debate for 3 minutes, then vote out a suspect.",
-            "Alternate Night and Day until Villagers remove all Wolves or Wolves reach parity."
+            "Pass uniformly during Night so every alive player taps through calmly and power roles stay hidden by timing.",
+            "Wolves pick a night victim, the Seer inspects one suspect, and the Healer protects one player.",
+            "At dawn, learn who fell (or got saved!), debate for 3 minutes, and vote out a suspect.",
+            "Alternate Night and Day until Villagers remove every Wolf or Wolves reach parity."
         ),
         scoringPills = listOf(
-            "Villagers" to "Eliminate all Wolves",
-            "Wolves" to "Equal or outnumber",
-            "Uniform" to "Silent night pass"
+            "Villagers" to "Remove all Wolves",
+            "Wolves" to "Equal Villagers",
+            "3m" to "Day debate clock"
         ),
-        twist = "Turn on Fog Night to keep the Seer's inspection result hidden until sunrise!"
+        twist = "Enable Fog Night to hide the Seer's inspection result until morning breaks!"
     ),
     // 22. City Undercover
     "city_undercover" to HowToPlaySpec(
+        goal = "Citizens unmask all Spies while pulling off playful secret side missions.",
         steps = listOf(
-            "Goal: Citizens unmask every Spy while quietly pulling off harmless secret stealth missions.",
-            "Night pass: Spies choose a target, Detective investigates a suspect, and Bodyguard shields one player.",
-            "Citizens also get harmless secret tasks, like casually saying 'banana' during debate.",
-            "Day phase: discuss and vote out a suspect. Tied votes run one re-vote before sparing everyone on a second tie.",
-            "Winning team scores +1, and completed Citizen missions add +1 bonus."
+            "Night pass: Spies choose a target, Detective investigates one player, and Bodyguard protects one.",
+            "Citizens also receive harmless stealth side missions (like casually saying 'banana' in debate).",
+            "By Day, debate and vote out a suspect—tied votes trigger one re-vote before sparing everyone on a second tie.",
+            "Winning side earns +1, and completed Citizen missions add +1 bonus."
         ),
         scoringPills = listOf(
-            "+1" to "Winning side",
-            "+1" to "Stealth mission done",
-            "2x" to "Tie revote rule"
+            "+1" to "Winning team",
+            "+1" to "Stealth mission",
+            "1x" to "Tie revote rule"
         ),
-        twist = "Harmless stealth missions keep everyday Citizen rounds mischievous and unpredictable."
+        twist = "Secret Citizen missions turn quiet crew turns into sneaky comedy improv."
     ),
     // 23. Rapid Duel
     "rapid_duel" to HowToPlaySpec(
+        goal = "Name a valid category item and bounce the orb back before your timer expires.",
         steps = listOf(
-            "Goal: pass the glowing orb back by naming a valid category item before your clock expires.",
-            "Set the phone flat between two facing players in full 50/50 rotated split screen.",
-            "Starting at 4 seconds, the side with the orb names a new item and taps their pad to bounce it over.",
-            "Every clean pass trims 0.3 seconds off the next turn clock! Repeat, hesitate, or time out and lose the round.",
-            "Best of 5 points (first to 3) wins the match and meets the next challenger."
+            "Lay the phone flat between two facing players in full 50/50 rotated split screen.",
+            "Starting with 4 seconds, the player holding the orb names an item and taps their pad to pass it.",
+            "Every clean pass cuts 0.3 seconds off the next turn! Hesitate, repeat, or time out and lose the point.",
+            "First player to 3 points (Best of 5) wins and stays on for the next challenger."
         ),
         scoringPills = listOf(
             "First to 3" to "Best of 5 match",
-            "4s" to "Opening turn clock",
+            "4s" to "Opening clock",
             "-0.3s" to "Faster per pass"
         ),
-        twist = "Dual upright halves let two players play face-to-face without rotating the device."
+        twist = "Both screen halves face outward upright so two players play across the table comfortably."
     ),
     // 24. Forbidden Clues
     "forbidden" to HowToPlaySpec(
+        goal = "Get your team to guess the target word without saying any forbidden word shown below it.",
         steps = listOf(
-            "Goal: help your team guess the target word without mentioning any banned words or gestures.",
-            "Pass to the clue-giver, reveal the card, and start the timer while hiding the 5 red forbidden words.",
-            "Describe the target freely—no rhymes, spelling letters, pointing, or parts of any forbidden word.",
-            "Teammates tap Got It (+1), Skip (up to 3 free), or Buzz (-1 in Strict mode, 0 in Casual).",
-            "Switch clue-givers until everyone goes once; highest score wins."
+            "Pass privately to the describer, tap Reveal card & start, and hide the screen from teammates.",
+            "Describe the target freely—never say, spell, rhyme with, or act out any listed forbidden word.",
+            "Tap Correct (+1), Skip (0) whenever stuck, or Forbidden word used (0) if a banned clue slips out.",
+            "Switch teams or players when the timer ends; highest total score wins."
         ),
         scoringPills = listOf(
-            "+1" to "Guessed word",
-            "-1 / 0" to "Strict / Casual buzz",
-            "3" to "Free skips"
+            "+1" to "Correct guess",
+            "0" to "Skip (unlimited)",
+            "0" to "Forbidden word used"
         ),
-        twist = "48 curated General & Movie cards with a one-tap Strict (-1) or Casual (0) foul toggle."
+        twist = "Filter General or verified Cinema decks and Easy / Medium / Hard difficulty across 45s, 60s, or 90s rounds."
     ),
     // 25. Three-Round Charades
     "three_round_charades" to HowToPlaySpec(
+        goal = "Outscore rival teams across three rounds using one player-written word pool.",
         steps = listOf(
-            "Goal: rack up points across three escalating rounds using one player-written word pool.",
-            "Before Round 1, every player privately enters 3 words or inside jokes into the shared bowl.",
-            "Round 1 (Speak, 45s turns): describe freely without saying the word. Round 2 (Mime): act with zero sound.",
-            "Round 3 (One Word): speak ONE single word per card—use callbacks invented in Round 1!",
-            "The exact same words reshuffle between rounds until total team score crowns a winner."
+            "Setup: every player secretly types 3 words or inside jokes into one shared word bowl.",
+            "Round 1 (Speak, 45s turns): describe the word freely without saying it.",
+            "Round 2 (Silent Mime): act out the exact same words with zero sounds; tap Correct (+1) or use 1 free Pass.",
+            "Round 3 (3 Words Only): clue the recycled pool using at most three words per card! Highest total wins."
         ),
         scoringPills = listOf(
             "+1" to "Per guessed word",
             "45s" to "Turn clock",
-            "3x" to "Same shared words"
+            "3 stages" to "Speak / Mime / 3 Words"
         ),
-        twist = "By Round 3, single-word inside jokes from Round 1 make everyone crack up."
+        twist = "Because the exact same inside jokes repeat in Stage 3, tiny 3-word clues become hilarious!"
     ),
     // 26. Forehead Guessing
     "forehead" to HowToPlaySpec(
+        goal = "Guess as many cards as possible in 60 seconds while friends shout clues.",
         steps = listOf(
-            "Goal: guess as many displayed cards as you can in 60 seconds while friends shout clues.",
-            "Hold the phone outward at arm's length or on your forehead facing the group.",
-            "Friends shout clues without saying any word shown on screen.",
-            "A teammate taps Correct (+1) or Skip for you (or use optional Tilt controls when enabled in setup).",
-            "Review all guessed and skipped cards at the buzzer, then hand over to the next player."
+            "Hold the phone outward at arm's length or on your forehead facing away from yourself.",
+            "The room shouts clues without saying any word displayed on screen.",
+            "Another player taps Correct (+1) or Skip—or enable optional Tilt controls in setup.",
+            "Check your guessed and skipped summary at the buzzer, then pass to the next guesser."
         ),
         scoringPills = listOf(
             "+1" to "Correct guess",
-            "60s" to "Timed round",
+            "60s" to "Default timer",
             "Tilt" to "Optional toggle"
         ),
-        twist = "Draws verified offline Movies, Actors & Characters, with reliable tap buttons always ready."
+        twist = "Draws verified offline Movies, Actors & Characters—with large readable text and tap controls always ready."
     ),
     // 27. Couple Connection
     "couple_connection" to HowToPlaySpec(
+        goal = "Share thoughtful, relaxed conversations face-to-face with zero scoreboards.",
         steps = listOf(
-            "Goal: explore thoughtful questions face-to-face with zero timers or competition.",
-            "Place the phone between two players with optional 2P Tabletop Flip so prompts face both upright.",
-            "Read and answer each Chill prompt aloud at your own pace, or skip freely.",
-            "Tap Reveal Follow-up after both share to uncover a deeper bonus question.",
-            "Keep things light and relaxed—close by picking whichever answer surprised you most."
+            "Place the phone between two players (use the Tabletop Flip toggle so prompts face both upright).",
+            "Read and answer each Chill prompt across 12 cards at your own pace, or skip anytime.",
+            "Tap Reveal Follow-up after both share for a suggested deeper bonus question.",
+            "Close out together by picking whichever answer surprised you most."
         ),
         scoringPills = listOf(
             "None" to "Zero scoring",
             "2P" to "Tabletop flip",
             "Follow" to "Bonus question"
         ),
-        twist = "Tabletop Flip renders prompts upright for two facing players at once."
+        twist = "Rotated split display lets two people read comfortably across a table."
     ),
     // 28. Open Table
     "open_table" to HowToPlaySpec(
+        goal = "Give everyone equal space in group discussions with 30s mic turns and Good Point tokens.",
         steps = listOf(
-            "Goal: share opinions evenly around the circle with 30-second mic spots and Good Point tokens.",
-            "Draw a big conversation prompt, like 'Is it better to know the future?'.",
-            "Everyone gets a clean 30-second speaking turn before open table talk.",
-            "The rotating Moderator can tap 'Be kind' anytime to gently pause heated talk.",
-            "Award 1 Good Point token to someone else each round to crown Best Voice at the end."
+            "Draw a big 'what do you think?' discussion card.",
+            "Each player shares their take during an uninterrupted 30-second mic timer.",
+            "The Moderator can tap 'Be kind' anytime to gently pause heated talk.",
+            "Award 1 Good Point token to someone else each turn to celebrate Best Voice."
         ),
         scoringPills = listOf(
-            "30s" to "Mic turn",
+            "30s" to "Mic timer",
             "+1" to "Good Point token",
             "Crown" to "Best Voice winner"
         ),
-        twist = "Includes a one-tap 'Be kind' pause button so quieter voices stay welcome."
+        twist = "One-tap 'Be kind' timer pause helps shy players get heard without interruptions."
     ),
     // 29. Know My Favorites
     "know_my_favorites" to HowToPlaySpec(
+        goal = "Predict the Subject's real favorite picks across 5 quick prompts.",
         steps = listOf(
-            "Goal: see who truly knows the Subject's everyday favorites across 5 quick prompts.",
-            "Choose one Subject player and draw a topic, such as Comfort Food.",
-            "The Subject secretly types their real favorite while everyone else guesses.",
-            "Reveal the Subject's answer and tap every player who matched (+1 point).",
-            "Round 5 flips to 'Least Favorite' for double points before rotating to a new Subject."
+            "Pick one Subject player and draw a category, like Comfort Food.",
+            "The Subject privately writes their real answer while everyone guesses aloud or on notes.",
+            "Reveal the Subject's answer and tap everyone who matched (+1 point).",
+            "Finish all 5 prompts per Subject (Prompt 5 flips to 'Least Favorite' for +2 points!) before rotating."
         ),
         scoringPills = listOf(
             "+1" to "Exact match",
-            "+2" to "Least Favorite round",
-            "5" to "Prompts per turn"
+            "+2" to "Least Favorite card",
+            "5" to "Prompts per Subject"
         ),
-        twist = "The 5th prompt twists into 'Least Favorite' and pays +2 points for every match!"
+        twist = "Card 5 flips to 'Least Favorite' and pays double points (+2) for accurate reads!"
     ),
     // 30. Estimate and Vote
     "estimate_and_vote" to HowToPlaySpec(
+        goal = "Submit an accurate number estimate and spot whose guess landed farthest from reality.",
         steps = listOf(
-            "Goal: enter a close numeric estimate while spotting whoever guessed farthest from reality.",
-            "Read a verifiable number question aloud, like height, year, or distance.",
-            "Pass privately so everyone locks in a numeric estimate.",
-            "View all estimates together and vote for whichever guess looks farthest off (not your own).",
-            "Reveal the sourced truth: closest wins +3 and spotting the outlier earns +1."
+            "Read a verifiable numeric trivia question aloud (such as height, distance, or year).",
+            "Pass privately so everyone secretly types a number estimate.",
+            "Review all numbers together and vote for whichever guess looks farthest off (not your own).",
+            "Reveal the real answer across 4 rounds: closest estimate gets +3, outlier catch gets +1."
         ),
         scoringPills = listOf(
             "+3" to "Closest estimate",
             "+1" to "Spot furthest miss",
-            "5" to "Default rounds"
+            "4" to "Default rounds"
         ),
-        twist = "Two ways to win points: real estimation skill OR reading everyone's poker face on the outlier."
+        twist = "Even when you miss the trivia fact, spotting the wildest outlier estimate still earns points!"
     ),
     // 31. Bluff Trivia
     "bluff_trivia" to HowToPlaySpec(
+        goal = "Invent convincing fake trivia answers to trick friends while finding the real truth.",
         steps = listOf(
-            "Goal: write fake trivia answers that fool friends while spotting the real truth yourself.",
-            "Read a trivia question, then pass privately so every player types a believable fake answer.",
-            "If anyone writes the true answer by coincidence, the app flags and credits them so they write a fake instead.",
-            "All fakes shuffle alongside the truth. Everyone privately votes for the real answer (no self-votes).",
-            "Picking the truth pays +2, and every friend fooled by your fake earns +1."
+            "Read the trivia prompt, then pass privately so every player writes a believable fake.",
+            "Exact matches to the real answer are quietly flagged & credited automatically so you write a fake instead.",
+            "All fakes shuffle alongside the truth—everyone votes secretly (no self-votes).",
+            "Play 4 rounds: spotting truth scores +2, fooling a friend pays +1, and the Final Round doubles points!"
         ),
         scoringPills = listOf(
             "+2" to "Pick the truth",
             "+1" to "Per friend fooled",
-            "2x" to "Final round"
+            "2x" to "Final round bonus"
         ),
-        twist = "The final round doubles all points so trailing players can always pull off a comeback."
+        twist = "Double-point Final Round lets trailing players stage dramatic comebacks."
     ),
     // 32. Comedy Vote
     "comedy_vote" to HowToPlaySpec(
+        goal = "Write anonymous punchlines to silly setup prompts and earn the table's favorite votes.",
         steps = listOf(
-            "Goal: write the funniest anonymous punchline to a silly setup prompt.",
-            "Read the prompt, then pass the phone for silent punchline entries.",
-            "All entries appear shuffled anonymously (the host can remove any unwanted line before voting).",
-            "Everyone secretly votes for their favorite punchline (never your own).",
+            "Read the comedy prompt, then pass the phone for silent punchline entries.",
+            "All punchlines appear shuffled anonymously (hosts can remove any off-color line before voting).",
+            "Pass again to vote privately for your favorite answer (never your own).",
             "Play 4 default rounds: every vote gives +1 plus a +1 round-winner bonus!"
         ),
         scoringPills = listOf(
@@ -515,282 +515,282 @@ val howToPlayContent: Map<String, HowToPlaySpec> = mapOf(
             "+1" to "Round winner bonus",
             "4" to "Default rounds"
         ),
-        twist = "Built-in host moderation lets you dismiss any line cleanly before voting opens."
+        twist = "Keep lines snappy—host moderation removes any awkward entry before ballots open."
     ),
     // 33. Word Intruder
     "word_intruder" to HowToPlaySpec(
+        goal = "Expose the player without the secret word through one-word clues—or survive if it's you.",
         steps = listOf(
-            "Goal: expose the player who lacks the secret word using crisp one-word clues.",
-            "Pass privately: Crew sees the secret word; the Intruder sees nothing (or a similar decoy word if toggled).",
-            "Go around the circle twice giving ONE related clue word per turn (no synonyms or saying the word).",
-            "Discuss suspicions together and vote privately for the Intruder.",
-            "If caught, the Intruder gets 1 final shot to guess the secret word for +2!"
+            "Pass privately: Crew sees the secret word; the Intruder sees nothing (or a close decoy word if toggled).",
+            "Go around twice giving ONE related clue word per turn (no synonyms or saying the word).",
+            "Discuss suspicions and vote privately for the Intruder.",
+            "Even if caught, the Intruder gets 1 final shot to guess the secret word for bonus points!"
         ),
         scoringPills = listOf(
             "+2" to "Catch Intruder",
             "+3" to "Intruder escapes",
-            "+2" to "Caught Intruder guess"
+            "+2" to "Last-chance guess"
         ),
-        twist = "Enable Similar Word Decoy so even the Intruder isn't sure whether their word matches at first."
+        twist = "Enable Similar Word Decoy so even the Intruder isn't immediately sure whether they have the real word!"
     ),
     // 34. Silent Assassin
     "wink_murder" to HowToPlaySpec(
+        goal = "Catch the secret Murderer before they quietly wink out every Civilian.",
         steps = listOf(
-            "Goal: spot the secret Assassin before they wink out the entire room.",
-            "Pass privately to deal Assassin, Crew, and optional Detective cards.",
-            "Talk and mingle naturally—the Assassin knocks players out with discreet winks (never touching!).",
-            "If winked at, wait 5 silent seconds, say 'I'm out!' cleanly, and step back.",
-            "Anyone may accuse a suspect with 1 seconder: right call wins for Crew, wrong call eliminates both accusers."
+            "Pass privately to deal Murderer, Civilian, and optional Detective cards.",
+            "Put the phone down and talk normally—Murderers knock players out with discreet winks (never touching).",
+            "If winked at, wait 2 calm seconds, then fold your arms cleanly.",
+            "When ready (or suspecting two witnesses), call the catch, reveal roles, and award +1 to the winning side!"
         ),
         scoringPills = listOf(
-            "+1" to "Crew right call",
-            "+1" to "Assassin survives",
-            "Safe" to "Winks only"
+            "+1" to "Civilians / Detective",
+            "+1" to "Murderers",
+            "2s" to "Wink reaction cue"
         ),
-        twist = "Keep the optional Detective role on for live investigations inside the circle."
+        twist = "Keep Detective enabled so one investigator can watch eyes across the circle."
     ),
     // 35. Party Card Mix
     "party_card_mix" to HowToPlaySpec(
+        goal = "Keep turns flowing through a zero-repeat mix of questions, songs, categories & mini-tasks.",
         steps = listOf(
-            "Goal: keep the energy moving through an endless non-repeating variety deck.",
-            "Draw a card on your turn—mixing questions, category sprints, songs, mini-dares, and choices.",
-            "Complete the card, take a group penalty, or use one of your 2 free skips.",
-            "Cards never repeat until the entire deck has been played.",
-            "Turn scoring on (+1 per completed card) or play purely for vibes."
+            "Draw the top card on your turn—prompts rotate cleanly across 5 upbeat card styles.",
+            "Complete the card, take a light group penalty, or spend one of your 2 free skips.",
+            "Cards never repeat during a session until the full 15-card deck clears.",
+            "Toggle optional +1 per completed card or keep play 100% score-free."
         ),
         scoringPills = listOf(
-            "+1" to "Completed (optional)",
+            "+1" to "Per card (optional)",
             "2" to "Free skips",
-            "Mix" to "5 prompt types"
+            "5" to "Prompt styles"
         ),
-        twist = "Zero rule overhead—open this anytime when a group just wants quick mixed prompts."
+        twist = "Zero setup decisions—open anytime when you want instant mixed group energy."
     ),
     // 36. Survey Showdown
     "survey_showdown" to HowToPlaySpec(
+        goal = "Match what the room wrote rather than guessing obscure answers.",
         steps = listOf(
-            "Goal: think like the room and match the group's most popular written answer.",
-            "A survey prompt appears, like 'Name something everyone brings to the beach'.",
-            "Pass privately so everyone submits one honest answer without peeking.",
-            "All answers reveal together; the host taps matching answers (like 'towels' and 'towel') to merge groups.",
-            "You earn points equal to how many people matched your group—unique solo answers score 0."
+            "A survey question appears (e.g. 'Name something people bring to a beach').",
+            "Pass privately so everyone types one answer without peeking.",
+            "Reveal all entries together; the host taps matching phrasings to merge twin answers into one group.",
+            "Across 4 default rounds, earn points equal to how many friends matched you (unique solo answers score 0)."
         ),
         scoringPills = listOf(
-            "+N pts" to "Players matching you",
-            "0" to "Unique answer",
-            "5" to "Default rounds"
+            "+N pts" to "Friends matching you",
+            "0" to "Unique solo answer",
+            "4" to "Default rounds"
         ),
         twist = "Your friends ARE the survey—predicting tonight's table mindset beats trivia!"
     ),
     // 37. Biggest Wins
     "biggest_wins" to HowToPlaySpec(
+        goal = "Pick whichever of 4 options holds the highest true real-world measurement.",
         steps = listOf(
-            "Goal: pick whichever of the 4 choices holds the largest true real-world value.",
-            "A measurable prompt appears (like longest river or tallest tower) with numbers hidden.",
-            "Each player secretly picks 1 of the 4 choices (works seamlessly in 2P split view too).",
-            "Reveal real measurements side by side—picking the highest value wins +2 points.",
-            "Play through 5 default rounds; highest score wins."
+            "A measurable prompt appears (like tallest tower or oldest city) with numbers hidden.",
+            "Each player secretly picks 1 of the 4 choices (supports 2P pass/split play too).",
+            "Reveal real sourced values side by side—picking the highest measurement scores +2.",
+            "Play through 6 default rounds; highest total wins."
         ),
         scoringPills = listOf(
-            "+2" to "Highest true option",
-            "2P" to "Split pick support",
-            "5" to "Default rounds"
+            "+2" to "Highest true pick",
+            "2P" to "Supports 2 players",
+            "6" to "Default rounds"
         ),
-        twist = "Zero typing required—fast tap choices with instant sourced comparisons on reveal."
+        twist = "Fast tap choices with zero typing—great for rapid intuition battles."
     ),
     // 38. Name It Challenge (Prove It!)
     "prove_it" to HowToPlaySpec(
+        goal = "Raise the topic bid if you know enough answers—or hit Prove It! to test your rival on the clock.",
         steps = listOf(
-            "Goal: bid how many items you can name—or dare your rival with Prove It! to race the 30s clock.",
-            "A category appears (movies, food, geography). Players take turns raising how many items they can name.",
-            "Raise the bid higher than the current number, or tap Challenge ('Prove It!') to lock it in.",
-            "The bidder gets 30 seconds to name all promised items while the host counts each valid answer.",
-            "Naming every item earns +1 toward the win target (5 default); falling short awards +1 to the challenger!"
+            "Reveal a category (All, Movies, or General) and bid how many items you can name.",
+            "The next player either raises the bid or taps Challenge ('Prove It!') to lock it in.",
+            "The bidder gets 30 seconds to name all promised items while the host counts them off.",
+            "Finish the full bid to score +1 toward the target score (5 default); fail and the challenger gets +1."
         ),
         scoringPills = listOf(
             "+1" to "Bid completed",
             "+1" to "Challenger if failed",
             "5" to "Default win target"
         ),
-        twist = "Switch All, Movies, or General categories and nudge the count up or down live."
+        twist = "Adjust max bid caps and round timer in setup, and tap +/- live while counting items aloud."
     ),
     // 39. Self-View Grid
     "self_view_grid" to HowToPlaySpec(
+        goal = "Guess where the Subject placed themselves on two positive personality trait axes.",
         steps = listOf(
-            "Goal: place a pin where you think the Subject rated themselves across two positive trait axes.",
-            "The Subject privately taps one spot on a 1-10 x 1-10 trait grid (such as Early Bird vs Night Owl).",
-            "Friends pass the phone and drag their guess dots onto the grid without peeking.",
-            "Reveal everyone's guesses around the Subject's dot at once.",
-            "Top 3 closest friends score +3/+2/+1, and the Subject wins +1 per guess within 2 units."
+            "The Subject secretly taps a dot on a 1–10 x 1–10 grid (e.g. Organized vs Cozy).",
+            "Friends pass the phone and drag their guess pins (or use +/- nudges) without peeking.",
+            "Reveal all friend pins together beside the Subject's secret spot.",
+            "Top 3 closest friends score +3 / +2 / +1, and the Subject earns +1 per guess within 2 units."
         ),
         scoringPills = listOf(
-            "+3 / +2 / +1" to "Closest 3 guesses",
+            "+3 / +2 / +1" to "Closest 3 pins",
             "+1" to "Subject (within 2)",
             "Kind" to "100% upbeat traits"
         ),
-        twist = "Strictly warm, complimentary traits—great for breaking the ice kindly."
+        twist = "Strictly warm, complimentary traits—zero mean prompts ever appear."
     ),
     // 40. Codeword Teams
     "codeword_teams" to HowToPlaySpec(
+        goal = "Reveal all of your team's secret tiles on a 5x5 grid before hitting the black Losing word.",
         steps = listOf(
-            "Goal: uncover all of your team's secret tiles on a 5x5 grid before hitting the black Losing word.",
-            "Split into two teams with one Spymaster each. Spymasters unlock the Key Shield toggle on screen to peek privately.",
-            "Your Spymaster speaks ONE clue word plus a count (e.g. 'Ocean 3') linking that many board words.",
-            "Team members tap cards: your color lets you keep going; Neutral or Opponent color ends the turn.",
+            "Split into two teams with one Spymaster each. Spymasters unlock the Key Shield toggle on screen to peek safely.",
+            "Give ONE clue word plus a count (e.g. 'Ocean 3') linking that many of your team's board tiles.",
+            "Teammates tap cards: own color continues the turn; Neutral or Opponent card ends the turn.",
             "Tapping the black Losing word ends the game immediately with a win for the other team."
         ),
         scoringPills = listOf(
             "5x5" to "Word board",
             "Shield" to "Spymaster key lock",
-            "Black" to "Instant loss card"
+            "Black" to "Instant loss tile"
         ),
-        twist = "Built-in Spymaster Key lock shield lets cluesters check colors right on the shared board safely."
+        twist = "On-board Key Shield keeps the secret color map locked behind a safety confirmation prompt."
     ),
     // 41. Match-Free Answers
     "dont_say_same" to HowToPlaySpec(
+        goal = "Think of a category item nobody else says aloud at the exact same moment.",
         steps = listOf(
-            "Goal: think fast and say a category answer nobody else says at the same moment.",
-            "Read the category, think quietly through the 5-second prep timer, then count down 3-2-1!",
-            "Everyone shouts ONE valid answer aloud together on zero.",
-            "Host taps players whose answer matched someone else (-1 of 3 lives, with Undo anytime).",
-            "Last player alive wins; if all remaining players get eliminated together, declare a tie or rematch!"
+            "Read the category and think quietly during the prep countdown, then count 3-2-1!",
+            "Everyone shouts ONE valid answer simultaneously on zero.",
+            "Host taps players whose answers matched someone else (-1 of 3 lives, with Undo anytime).",
+            "Last player with lives wins (or declare a tie/rematch on simultaneous knockout). Toggle Casual for +1 unique points."
         ),
         scoringPills = listOf(
-            "-1 life" to "Matched someone",
+            "-1 life" to "Matched answer",
             "3" to "Default lives",
-            "Casual" to "+1 unique toggle"
+            "Casual" to "+1 unique mode"
         ),
-        twist = "Turn on Casual mode to award +1 per unique answer without knocking anyone out."
+        twist = "Turn on Casual mode when you want scores for unique answers instead of player elimination."
     ),
     // 42. Rare Answer
     "rare_answer" to HowToPlaySpec(
+        goal = "Write a valid category answer that nobody else in the room wrote.",
         steps = listOf(
-            "Goal: submit a valid category answer that nobody else in the room wrote.",
-            "A category appears and everyone secretly types one valid answer.",
-            "Reveal all entries; the host merges near-twin spellings and marks any invalid entry for 0.",
-            "Only you wrote it = +3, shared by two = +1, three or more = 0.",
-            "Play through 5 default rounds; highest rarity score wins."
+            "A category appears and everyone secretly types one valid item.",
+            "Reveal all answers; the host merges near-twin spellings and marks invalid answers for 0.",
+            "Only you wrote it = +3, shared by two players = +1, three or more = 0.",
+            "Play through 5 default rounds; highest score wins."
         ),
         scoringPills = listOf(
             "+3" to "Only you wrote it",
             "+1" to "Shared by 2",
             "0" to "3+ or invalid"
         ),
-        twist = "Flip your brain from Survey Showdown—dig deep past the obvious first picks!"
+        twist = "Opposite strategy from Survey Showdown—dig past the obvious first answers!"
     ),
     // 43. Similar Question Intruder
     "prompt_impostor" to HowToPlaySpec(
+        goal = "Spot who answered a slightly different question, or blend in as the Impostor.",
         steps = listOf(
-            "Goal: spot who answered a slightly different question, or blend in cleanly as the Impostor.",
-            "Pass privately: Crew sees Question A while the Impostor sees tricky Question B.",
-            "Write private answers (or switch to Speak-Aloud mode in setup) while both questions stay hidden.",
-            "Compare answers, discuss anything suspicious, and vote privately.",
-            "Reveal both questions and the Impostor! Ties grant no survival bonus."
+            "Pass privately: Crew sees Question A while the Impostor gets tricky Question B.",
+            "Type answers privately (or switch to Speak-Aloud mode in setup) while questions stay hidden.",
+            "Discuss whose answer sounds strangely off-topic, then submit private votes.",
+            "Reveal both questions and the Impostor! Tie votes award 0 survivor points."
         ),
         scoringPills = listOf(
             "+1" to "Catch Impostor",
-            "+2" to "Impostor survives",
+            "+2" to "Impostor escapes",
             "0" to "On tie vote"
         ),
-        twist = "Switch seamlessly between Secret Typing and Speak-Aloud fast host mode."
+        twist = "Mix Questions & Numbers or switch between Secret Typing and Speak-Aloud mode right in setup."
     ),
     // 44. Number Question Intruder
     "number_intruder" to HowToPlaySpec(
+        goal = "Spot whose secret number answered a shifted prompt—or survive via a tie.",
         steps = listOf(
-            "Goal: spot whose secret number answered a shifted prompt—or defend a wild number on a tie.",
-            "Pass privately: Crew gets Numeric Question A while the Intruder gets Numeric Question B.",
-            "Everyone enters a number silently, then all numbers appear together without revealing prompts.",
-            "Discuss outliers and submit private votes.",
-            "Watch out: any vote tie counts as a win for the Intruder (+2)!"
+            "Pass privately: Crew receives Numeric Question A; the Intruder gets shifted Numeric Question B.",
+            "Everyone enters a secret number, then all numbers appear together with questions still hidden.",
+            "Justify why your number makes sense and vote out the outlier.",
+            "Important rule: any vote tie breaks in the Intruder's favor (+2)!"
         ),
         scoringPills = listOf(
             "+1" to "Catch Intruder",
             "+2" to "Intruder or Tie",
             "Hidden" to "Questions till reveal"
         ),
-        twist = "Tie votes always break in the Intruder's favor—a bold alibi can split the table!"
+        twist = "Because tie votes award +2 to the Intruder, a confident alibi can steal the round!"
     ),
     // 45. Word Link
     "word_link" to HowToPlaySpec(
+        goal = "Chain real two-word compounds around the circle—first to 10 points wins.",
         steps = listOf(
-            "Goal: keep chaining real two-word compounds around the group—first to 10 points wins.",
-            "Start from the prompt word, like 'Fire'.",
-            "The active player adds a word that builds a real phrase ('Fire-work'), leaving 'work' for the next friend.",
-            "Tap Next Link (+1) or Challenge a questionable phrase (wrong link or false challenge costs -1).",
-            "Stuck after 10 seconds? Tap Hint to flash a real matching starting letter."
+            "Start from the prompt word on screen, such as 'Fire'.",
+            "The active player says a word creating a real phrase ('Fire-work'), leaving 'work' as the next link.",
+            "Tap Next Link (+1) or Challenge a fake compound (invalid link or false challenge costs -1).",
+            "Stuck past 10 seconds? Tap Hint to flash a real matching starting letter."
         ),
         scoringPills = listOf(
-            "+1" to "Valid compound link",
-            "-1" to "Fake link or bad challenge",
+            "+1" to "Valid link",
+            "-1" to "Bad link / challenge",
             "10" to "Target score"
         ),
-        twist = "Works smoothly as a whole-group circle chain or a fast 2P split-screen duel!"
+        twist = "Works smoothly as a circle party game OR a quick 2P face-to-face split duel!"
     ),
     // 46. Reverse Voice Challenge
     "reverse_voice" to HowToPlaySpec(
+        goal = "Mimic a reversed 4-second audio clip and hear your imitation flipped back forward!",
         steps = listOf(
-            "Goal: imitate a backwards 4-second voice clip, then hear your imitation reversed back forward!",
-            "Allow microphone access (strictly in-memory RAM audio—deleted right after each round).",
-            "Speaker A records up to 4 seconds; tap Play Reversed so Imitator B listens once or twice.",
-            "Record Player B mimicking that reversed gibberish, then hit Reveal Forward to compare!",
-            "Group rates closeness 1-5 stars and awards +1 to clever original lines."
+            "Allow microphone access (audio stays 100% in RAM inside this game and wipes every round).",
+            "Speaker A records up to 4 seconds; tap Play Reversed so Imitator B can listen up to twice.",
+            "Record Player B mimicking that reversed gibberish, then tap Reveal Forward to play it back!",
+            "Rate closeness from 1–5 stars (plus optional +1 for funny original lines)."
         ),
         scoringPills = listOf(
             "1-5" to "Mimic closeness",
             "+1" to "Funny original line",
-            "RAM" to "Zero disk save"
+            "RAM" to "Cleared per round"
         ),
-        twist = "Short punchy words reverse into the weirdest sounds when flipped back forward!"
+        twist = "Punchy, multi-syllable movie quotes reverse into the funniest sounds when flipped forward!"
     ),
     // 47. Random Picker
     "random_picker" to HowToPlaySpec(
+        goal = "Pick a player fairly in seconds using animated Name Draw or multi-touch Finger Hold.",
         steps = listOf(
-            "Goal: settle 'who goes first?' fairly in seconds with Spin Wheel, Finger Hold, or Name Draw.",
-            "Pick Spin Wheel, Multi-Touch Finger Hold, or Quick Name Draw.",
-            "Optionally enable 'Exclude previous picks' so everyone gets chosen before repeats happen.",
-            "Spin the tactile wheel, hold fingers on screen together, or draw one card instantly.",
-            "Hand the first turn, prompt, or tie-break straight to the picked player."
+            "Choose either Name Draw or multi-touch Finger Hold at the top.",
+            "Optionally enable 'Avoid repeats until everyone picked' so turns rotate fairly.",
+            "For Name Draw, tap Pick a player fairly; for Finger Hold, place 2+ fingers on the pad for 1.3s (or tap Quick accessible pick).",
+            "Use the picked friend to go first, settle a tie, or kick off the next game."
         ),
         scoringPills = listOf(
-            "None" to "Utility tool",
-            "3" to "Picker styles",
+            "None" to "Utility picker",
+            "2" to "Picker modes",
             "Fair" to "Skip repeats toggle"
         ),
-        twist = "Wheel flapper physics and multi-finger touch picks resolve group ties effortlessly."
+        twist = "Switch to Finger Hold for instant multi-touch table picks—plus an accessible single-tap button anytime."
     ),
     // 48. Three-Way Choice
     "three_way_choice" to HowToPlaySpec(
+        goal = "Assign Keep, Trade, or Ditch to three picks and defend your reasoning inside 20 seconds (18+ hub filter).",
         steps = listOf(
-            "Goal: assign Keep, Trade, or Ditch to three picks and defend your choices with humor (unlocks via 18+ hub filter).",
-            "Play Keep, Trade, and Ditch with foods, objects, or fun scenarios by default—or pick fictional Kiss, Marry, Kill.",
-            "Take up to 20 seconds to assign each pick and pitch why.",
-            "Only fictional characters or objects ever appear—never real classmates, coworkers, or friends.",
-            "Skip freely anytime; the game unlocks only after host confirmation of the 18+ gate."
+            "Unlock via the 18+ filter in the hub; toggle between Chill Keep/Trade/Ditch trios or fictional Kiss/Marry/Kill.",
+            "Assign each of the three slots before the 20-second pitch timer expires.",
+            "Only fictional characters, foods, or objects appear—never real classmates, coworkers, or friends.",
+            "Pass to the next player or draw a fresh trio anytime with zero scores."
         ),
         scoringPills = listOf(
             "None" to "Zero scoring",
-            "20s" to "Pitch window",
-            "18+" to "Host filter gate"
+            "20s" to "Pitch timer",
+            "18+" to "Host hub gate"
         ),
-        twist = "Keep, Trade, Ditch works playfully with foods and objects while Kiss, Marry, Kill stays strictly fictional."
+        twist = "Includes both playful food/object Keep-Trade-Ditch trios and strictly fictional character trios."
     ),
     // 49. Anonymous Vote
     "anonymous_vote" to HowToPlaySpec(
+        goal = "See what the group thinks on lighthearted questions without ever keeping who voted for whom.",
         steps = listOf(
-            "Goal: find out what the whole group truly thinks without tracking anyone's individual vote.",
-            "Read a lighthearted group question (e.g. 'Who survives a zombie apocalypse longest?').",
-            "Pass privately so every player taps their pick.",
-            "Voter identities discard immediately—only final group totals are ever displayed.",
-            "Sensitive appearance or relationship prompts stay filtered out in Chill mode."
+            "Read a group question aloud (e.g. 'Who survives a zombie apocalypse longest?').",
+            "Pass the phone across 5 default rounds so each player privately taps their pick.",
+            "Individual voter choices discard immediately on save—only aggregate totals survive.",
+            "Sensitive appearance or relationship prompts stay excluded at Chill level."
         ),
         scoringPills = listOf(
-            "None" to "Anonymous totals only",
-            "0" to "Voter history kept",
-            "Safe" to "Chill level filter"
+            "None" to "Totals only",
+            "0" to "Voter log kept",
+            "5" to "Default rounds"
         ),
-        twist = "Choose whether totals show after each question or wait until the end!"
+        twist = "No individual ballot is ever saved or displayed—only group counts appear at reveal!"
     )
 )
 
-/** Returns this [GameDefinition] with the reconciled plain-English rules applied. */
+/** Returns this [GameDefinition] with the goal-first plain-English rules applied. */
 fun GameDefinition.withFullRules(): GameDefinition =
     howToPlayContent[id]?.let { copy(howToPlay = it) } ?: this

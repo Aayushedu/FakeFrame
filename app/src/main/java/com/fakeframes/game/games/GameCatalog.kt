@@ -6,7 +6,8 @@ import androidx.compose.runtime.Immutable
 data class HowToPlaySpec(
     val steps: List<String>,
     val scoringPills: List<Pair<String, String>>,
-    val twist: String
+    val twist: String,
+    val goal: String = ""
 )
 
 @Immutable

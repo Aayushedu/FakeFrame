@@ -1,8 +1,8 @@
 # Fake Frame — Offline Malayalam Database Progress
 
-- **Updated (UTC):** 2026-12-27T06:37:22Z
+- **Updated (UTC):** 2026-12-27T16:53:10Z
 - **Paused:** `False`
-- **Git:** branch=`main`, commit=`b995cb3`, dirty=`True`
+- **Git:** branch=`main`, commit=`2071884`, dirty=`True`
 
 ## Checkpoints
 
@@ -745,6 +745,48 @@
   - apksigner verify passed on FakeFrame-debug.apk (15,629,204 B) and FakeFrame-release.apk (11,381,193 B)
 - **Next action:** Push main to GitHub and publish v2.2.0 release with FakeFrame-release.apk attached
 
+### CP53 — v2.3.0 Goal-First How-to-Play Sheets, Full 49-Game Accuracy Audit & Minor Update Baseline (v2.3.1+) `[DONE]` (completed)
+- **Last update:** 2026-12-27T07:16:53Z
+- **Completed:**
+  - Added dedicated goal field on HowToPlaySpec (GameCatalog.kt) and separated GOAL banner above numbered steps 1-4 inside HowToPlayBottomSheet (HowToPlaySheet.kt)
+  - Placed Skip the rules next time and Report a bug cleanly side by side below Start game with full 48dp touch height and hairline footer divider
+  - Audited and updated all 49 games in HowToPlayContent.kt: removed 'Goal:' from numbered rules, and aligned Forbidden Clues (+1/Skip 0/Forbidden 0), $20 Budget Draft (removed non-existent 100-coin auction), Three-Round Charades stage 3 (3 Words Only), Wink Murder (2s cue), Random Picker (Name Draw & Finger Hold), and Bluff/Biggest default round counts (4 / 6)
+  - Bumped app to v2.3.0 (versionCode = 5) cleanly above GitHub's live v2.2.0 (versionCode = 4), establishing baseline for v2.3.1, v2.3.2, ... minor update cadence
+  - Updated FortyNineGamesEngineTest.kt, ExtraGamesUiTest.kt, ReleaseFeaturesTest.kt, UpdateAndStarterUiTest.kt, and updates/latest.json
+- **Artifacts:**
+  - `FakeFrame-release.apk`
+  - `FakeFrame-debug.apk`
+  - `../FakeFrame-release.apk`
+  - `../FakeFrame-debug.apk`
+  - `updates/latest.json`
+- **Validation:**
+  - 78/78 unit tests passing (0 failures, 0 skipped)
+  - 0 lint errors (38 warnings), lintVitalRelease passed
+  - 10/10 Android UI instrumentation tests passed on FakeFrames_Test AVD (ExtraGamesUiTest + UpdateAndStarterUiTest + BundledDatabaseTest)
+  - apksigner verified Debug APK (16,315,173 B) and Release APK (11,397,584 B)
+- **Next action:** Push/publish v2.3.0 when ready, then release ongoing fixes sequentially as v2.3.1 (build 6), v2.3.2 (build 7), etc. for a consistent What's New & auto-update section
+
+### CP54 — Re-version Goal-First 49-Game Rules release cleanly as v2.2.1 (versionCode 5) before v2.3.x minor series `[DONE]` (completed)
+- **Last update:** 2026-12-27T16:53:10Z
+- **Completed:**
+  - Set Goal-first 49-game rules & engine-reconciliation release cleanly to v2.2.1 (versionCode = 5) directly above GitHub's live v2.2.0 (versionCode = 4)
+  - Updated app/build.gradle.kts, ReleaseFeatures.kt (What's New in v2.2.1), ReleaseFeaturesTest.kt, UpdateAndStarterUiTest.kt, and updates/latest.json
+  - Froze standalone upload copy in ../FakeFrame_v2.2.1_upload/ (signed APKs, latest.json, RELEASE_NOTES_v2.2.1.md, and source archive) + local Git branch release/v2.2.1 & tag v2.2.1
+  - Added permanent Standing Release & Headroom Policy to RESUME.md via checkpoint_manager.py
+- **Artifacts:**
+  - `../FakeFrame_v2.2.1_upload/FakeFrame-release.apk`
+  - `../FakeFrame_v2.2.1_upload/FakeFrame-debug.apk`
+  - `../FakeFrame_v2.2.1_upload/latest.json`
+  - `../FakeFrame_v2.2.1_upload/RELEASE_NOTES_v2.2.1.md`
+  - `../FakeFrame_v2.2.1_upload/FakeFrame-v2.2.1-source.zip`
+  - `updates/latest.json`
+- **Validation:**
+  - 78/78 unit tests passing (0 failures, 0 skipped)
+  - 0 lint errors (38 warnings), lintVitalRelease passed
+  - 10/10 Android UI instrumentation tests passed on FakeFrames_Test AVD (ExtraGamesUiTest + UpdateAndStarterUiTest + BundledDatabaseTest)
+  - apksigner verified both Debug & Release v2.2.1 APKs
+- **Next action:** Publish frozen release/v2.2.1 & v2.2.1 to GitHub when ready (even if v2.3.0+ work starts on main), then continue sequentially v2.3.0 (6) -> v2.3.1 (7) -> v2.3.2 (8)+
+
 ## Metrics
 
 - **raw_imdb_bytes:** `1961897058`
@@ -776,6 +818,6 @@
 - **stage1_debug_apk_bytes:** `18401323`
 - **unit_tests_total:** `71`
 - **debug_apk_bytes:** `18401323`
-- **version_name:** `2.2.0`
-- **version_code:** `4`
+- **version_name:** `2.2.1`
+- **version_code:** `5`
 - **lint_warnings:** `38`

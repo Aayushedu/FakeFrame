@@ -1,8 +1,8 @@
 {
-  "versionCode": 4,
-  "versionName": "2.2.0",
-  "apkUrl": "https://github.com/Aayushedu/FakeFrame/releases/download/v2.2.0/FakeFrame-release.apk",
-  "notes": "Everything added since v2.1.0: Stage 1 LAN Multi-Phone & Profiles, 60/90/120 Hz & Battery Saver, Wallpaper dynamic themes, FakeFrames Party Home/Settings cleanup, 48 Truth & Dare starter prompts, bug screenshot attachments, Players shuffle order, and plain-English 49-game How to Play rules.",
+  "versionCode": 5,
+  "versionName": "2.2.1",
+  "apkUrl": "https://github.com/Aayushedu/FakeFrame/releases/download/v2.2.1/FakeFrame-release.apk",
+  "notes": "Goal-first How to Play sheets across all 49 games (Goal card placed above numbered steps 1-4), double-checked engine alignment (Forbidden Clues +1/0/0, $20 Budget Draft, Three-Round Charades 3 Words Only, Wink Murder 2s cue, Random Picker modes, and Bluff/Biggest round counts), and compact 48dp bottom rule actions.",
   "mandatory": false,
-  "sha256": "2b3c11bbbefb90f3842d07b17731bc753439ed6f9209a2179a79ccbe382bb8e6"
+  "sha256": "0eaaa93b65a10d78e2bef97335eea1afdf5286367589228748e62d4db0118a5e"
 }

@@ -167,6 +167,43 @@ fun HowToPlayBottomSheet(
                 }
             }
 
+            val goalText = game.howToPlay.goal.ifBlank { game.oneLiner }
+            if (goalText.isNotBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(
+                        topStart = 10.dp,
+                        topEnd = 24.dp,
+                        bottomEnd = 24.dp,
+                        bottomStart = 24.dp
+                    ),
+                    color = p.surfaceHigh,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.md),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+                    ) {
+                        Surface(shape = FakeFrameShapes.pill, color = p.lemon) {
+                            Text(
+                                text = "GOAL",
+                                color = p.onLemon,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.padding(horizontal = Spacing.sm + 2.dp, vertical = 4.dp)
+                            )
+                        }
+                        Text(
+                            text = goalText,
+                            color = p.text,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+
             SectionLabel("HOW TO PLAY IN 30 SECONDS")
 
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm + 2.dp)) {
@@ -278,11 +315,17 @@ fun HowToPlayBottomSheet(
             }
 
             }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(p.outline.copy(alpha = 0.14f))
+            )
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = Spacing.xs, bottom = Spacing.md),
-                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    .padding(top = Spacing.sm, bottom = Spacing.md),
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 ExpressivePrimaryButton(
@@ -295,22 +338,27 @@ fun HowToPlayBottomSheet(
                     },
                     onClick = onStartGame
                 )
-                ExpressiveTextAction(
-                    label = "Skip the rules next time",
-                    color = p.textMuted,
-                    onClick = {
-                        feedback?.trigger(HapticEvent.SELECT)
-                        onSkipRulesNextTime()
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(SizeTokens.minTouchTarget)
-                )
-                ExpressiveTextAction(
-                    label = "Report a bug",
-                    color = p.coral,
-                    onClick = { onReportBug(game) }
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ExpressiveTextAction(
+                        label = "Skip the rules next time",
+                        color = p.textMuted,
+                        onClick = {
+                            feedback?.trigger(HapticEvent.SELECT)
+                            onSkipRulesNextTime()
+                        },
+                        modifier = Modifier.height(SizeTokens.minTouchTarget)
+                    )
+                    ExpressiveTextAction(
+                        label = "Report a bug",
+                        color = p.coral,
+                        onClick = { onReportBug(game) },
+                        modifier = Modifier.height(SizeTokens.minTouchTarget)
+                    )
+                }
             }
         }
     }

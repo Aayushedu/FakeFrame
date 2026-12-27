@@ -97,9 +97,41 @@ data class WhatsNewRelease(
 
 internal val FAKE_FRAME_RELEASES: List<WhatsNewRelease> = listOf(
     WhatsNewRelease(
+        versionCode = 5,
+        versionName = "2.2.1",
+        headline = "What's New in v2.2.1",
+        subtitle = "Goal-first How to Play sheets and an exact 49-game rules audit matched to live gameplay.",
+        sections = listOf(
+            WhatsNewSection(
+                title = "Goal-First How to Play Sheets",
+                badge = "CLARITY",
+                items = listOf(
+                    "Moved every game's Goal into its own highlighted GOAL banner right above the numbered rules so step 1 starts straight with the action.",
+                    "Balanced bottom sheet touch targets cleanly around Start game, Skip the rules next time, and Report a bug."
+                )
+            ),
+            WhatsNewSection(
+                title = "All 49 Rules Double-Checked",
+                badge = "VERIFIED",
+                items = listOf(
+                    "Aligned Forbidden Clues buttons (+1 / Skip 0 / Forbidden 0), \$20 Budget Draft, Three-Round Charades (Speak, Mime, 3 Words Only), Wink Murder (2s cue), and Random Picker modes (Name Draw & Finger Hold) with exact in-game mechanics.",
+                    "Corrected default round counts on Bluff Trivia, Estimate & Vote, Survey Showdown (4 rounds), and Biggest Wins (6 rounds)."
+                )
+            ),
+            WhatsNewSection(
+                title = "Update & Sheet Polish",
+                badge = "CONSISTENCY",
+                items = listOf(
+                    "Placed Skip the rules next time and Report a bug side by side in a 48dp footer row beneath Start game, keeping more rules and scoring in view.",
+                    "Version v2.2.1 (build 5) refines v2.2.0 cleanly ahead of the v2.3.0, v2.3.1, and v2.3.2 minor updates."
+                )
+            )
+        )
+    ),
+    WhatsNewRelease(
         versionCode = 4,
         versionName = "2.2.0",
-        headline = "What's New in v2.2.0",
+        headline = "Version 2.2.0 Highlights",
         subtitle = "Everything added since v2.1.0: LAN Multi-Phone, Profiles, Wallpaper themes, Battery Saver, 120 Hz, 49 plain-English rules & screenshot bug reports.",
         sections = listOf(
             WhatsNewSection(

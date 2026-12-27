@@ -228,3 +228,22 @@
   - `.github/ISSUE_TEMPLATE/feature_request.yml`
   - `updates/latest.json`
   - `tools/checkpoint_manager.py`
+- **2026-12-27T07:16:53Z** [CP53]: v2.3.0 (build 5): Goal-first How to Play sheets across all 49 games, full engine-to-rule reconciliation audit, compact footer actions, and baseline for v2.3.1+ minor updates.
+  - `app/build.gradle.kts`
+  - `app/src/main/java/com/fakeframes/game/ReleaseFeatures.kt`
+  - `app/src/main/java/com/fakeframes/game/games/GameCatalog.kt`
+  - `app/src/main/java/com/fakeframes/game/games/HowToPlaySheet.kt`
+  - `app/src/main/java/com/fakeframes/game/games/HowToPlayContent.kt`
+  - `app/src/test/java/com/fakeframes/game/FortyNineGamesEngineTest.kt`
+  - `app/src/test/java/com/fakeframes/game/ReleaseFeaturesTest.kt`
+  - `app/src/androidTest/java/com/fakeframes/game/ExtraGamesUiTest.kt`
+  - `app/src/androidTest/java/com/fakeframes/game/UpdateAndStarterUiTest.kt`
+  - `updates/latest.json`
+  - `tools/checkpoint_manager.py`
+- **2026-12-27T07:25:32Z** [CP54]: Finalized Goal-first 49-game rules & compact sheet release cleanly as v2.2.1 (build 5), leaving v2.3.0 -> v2.3.1 -> v2.3.2 ready for the next minor series.
+  - `app/build.gradle.kts`
+  - `app/src/main/java/com/fakeframes/game/ReleaseFeatures.kt`
+  - `app/src/test/java/com/fakeframes/game/ReleaseFeaturesTest.kt`
+  - `app/src/androidTest/java/com/fakeframes/game/UpdateAndStarterUiTest.kt`
+  - `updates/latest.json`
+  - `tools/checkpoint_manager.py`

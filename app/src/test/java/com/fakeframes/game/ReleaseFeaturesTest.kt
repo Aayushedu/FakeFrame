@@ -14,19 +14,19 @@ class ReleaseFeaturesTest {
 
     @Test
     fun whatsNewAutoOpenTriggersOnlyOnUpdateOrOsUpgrade() {
-        assertFalse(shouldAutoOpenWhatsNew(previousSeenVersionCode = 0, currentVersionCode = 4, autoShowEnabled = true, appWasUpgradedByOs = false))
-        assertTrue(shouldAutoOpenWhatsNew(previousSeenVersionCode = 3, currentVersionCode = 4, autoShowEnabled = true, appWasUpgradedByOs = false))
-        assertTrue(shouldAutoOpenWhatsNew(previousSeenVersionCode = 0, currentVersionCode = 4, autoShowEnabled = true, appWasUpgradedByOs = true))
-        assertFalse(shouldAutoOpenWhatsNew(previousSeenVersionCode = 4, currentVersionCode = 4, autoShowEnabled = true, appWasUpgradedByOs = true))
-        assertFalse(shouldAutoOpenWhatsNew(previousSeenVersionCode = 3, currentVersionCode = 4, autoShowEnabled = false, appWasUpgradedByOs = true))
+        assertFalse(shouldAutoOpenWhatsNew(previousSeenVersionCode = 0, currentVersionCode = 5, autoShowEnabled = true, appWasUpgradedByOs = false))
+        assertTrue(shouldAutoOpenWhatsNew(previousSeenVersionCode = 4, currentVersionCode = 5, autoShowEnabled = true, appWasUpgradedByOs = false))
+        assertTrue(shouldAutoOpenWhatsNew(previousSeenVersionCode = 0, currentVersionCode = 5, autoShowEnabled = true, appWasUpgradedByOs = true))
+        assertFalse(shouldAutoOpenWhatsNew(previousSeenVersionCode = 5, currentVersionCode = 5, autoShowEnabled = true, appWasUpgradedByOs = true))
+        assertFalse(shouldAutoOpenWhatsNew(previousSeenVersionCode = 4, currentVersionCode = 5, autoShowEnabled = false, appWasUpgradedByOs = true))
     }
 
     @Test
     fun releasesRegistryHasSectionedChangelogEntries() {
         assertTrue(FAKE_FRAME_RELEASES.isNotEmpty())
         val latest = FAKE_FRAME_RELEASES.first()
-        assertEquals("2.2.0", latest.versionName)
-        assertEquals(4, latest.versionCode)
+        assertEquals("2.2.1", latest.versionName)
+        assertEquals(5, latest.versionCode)
         assertTrue(latest.sections.size >= 3)
         assertTrue(latest.sections.all { it.title.isNotBlank() && it.items.isNotEmpty() })
     }
@@ -38,8 +38,8 @@ class ReleaseFeaturesTest {
         assertTrue(validateFeedbackDraft("", "Timer lags when battery saver is toggled"))
 
         val diag = buildFeedbackDiagnostics(
-            versionName = "2.2.0",
-            versionCode = 4,
+            versionName = "2.2.1",
+            versionCode = 5,
             androidRelease = "15",
             sdkInt = 35,
             deviceName = "Google Pixel",
@@ -47,7 +47,7 @@ class ReleaseFeaturesTest {
             offlineCatalogSize = 720,
             lastScreen = "party_hub"
         )
-        assertTrue(diag.contains("FakeFrames Party v2.2.0 (build 4)"))
+        assertTrue(diag.contains("FakeFrames Party v2.2.1 (build 5)"))
         assertTrue(diag.contains("party_hub"))
 
         val json = JSONObject(
@@ -57,8 +57,8 @@ class ReleaseFeaturesTest {
                 details = "Add woodblock tick",
                 includeDiagnostics = true,
                 diagnosticsBlock = diag,
-                versionName = "2.2.0",
-                versionCode = 4
+                versionName = "2.2.1",
+                versionCode = 5
             )
         )
         assertEquals("feature", json.getString("type"))

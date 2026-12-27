@@ -297,7 +297,7 @@ class FortyNineGamesEngineTest {
     }
 
     @Test
-    fun all49GamesHaveCompletePlainEnglishHowToPlayRulesReconciledWithEngines() {
+    fun all49GamesHaveGoalFirstPlainEnglishRulesReconciledWithEngines() {
         val ids = allPartyGames.map { it.id }
         assertEquals(49, ids.size)
         assertEquals(49, howToPlayContent.size)
@@ -305,8 +305,13 @@ class FortyNineGamesEngineTest {
 
         allPartyGames.forEach { def ->
             val spec = def.howToPlay
-            assertTrue("${def.id} steps count out of 4..6", spec.steps.size in 4..6)
-            assertTrue("${def.id} must start with Goal:", spec.steps.first().startsWith("Goal:"))
+            assertTrue("${def.id} must have non-blank goal", spec.goal.isNotBlank())
+            assertFalse("${def.id} goal should not repeat 'Goal:' prefix", spec.goal.startsWith("Goal:", ignoreCase = true))
+            assertTrue("${def.id} steps count out of 3..5", spec.steps.size in 3..5)
+            assertTrue(
+                "${def.id} steps must not start with Goal:",
+                spec.steps.none { it.startsWith("Goal:", ignoreCase = true) }
+            )
             assertTrue("${def.id} must have scoring pills", spec.scoringPills.isNotEmpty())
             assertTrue("${def.id} must have non-blank twist", spec.twist.isNotBlank())
         }
@@ -318,12 +323,20 @@ class FortyNineGamesEngineTest {
         assertTrue(wrongAnswers.contains("4 seconds"))
         val hotBomb = allPartyGames.first { it.id == "hot_bomb" }.howToPlay.steps.joinToString(" ")
         assertTrue(hotBomb.contains("10 to 30 seconds") && hotBomb.contains("3 lives"))
-        val budget = allPartyGames.first { it.id == "budget_draft" }.howToPlay.steps.joinToString(" ")
-        assertTrue(budget.contains("\$20") && budget.contains("100-Coin"))
+        val forbidden = allPartyGames.first { it.id == "forbidden" }.howToPlay.steps.joinToString(" ")
+        assertTrue(forbidden.contains("Correct (+1)") && forbidden.contains("Forbidden word used (0)"))
+        val budget = allPartyGames.first { it.id == "budget_draft" }.howToPlay
+        assertTrue(budget.goal.contains("\$20") && !budget.steps.joinToString(" ").contains("100-Coin"))
+        val charades3 = allPartyGames.first { it.id == "three_round_charades" }.howToPlay.steps.joinToString(" ")
+        assertTrue(charades3.contains("3 Words Only"))
+        val wink = allPartyGames.first { it.id == "wink_murder" }.howToPlay.steps.joinToString(" ")
+        assertTrue(wink.contains("2 calm seconds"))
+        val picker = allPartyGames.first { it.id == "random_picker" }.howToPlay.goal
+        assertTrue(picker.contains("Name Draw") && picker.contains("Finger Hold"))
         val forehead = allPartyGames.first { it.id == "forehead" }.howToPlay.steps.joinToString(" ")
         assertTrue(forehead.contains("Correct (+1)") && forehead.contains("optional Tilt"))
-        val threeWay = allPartyGames.first { it.id == "three_way_choice" }.howToPlay.steps.joinToString(" ")
-        assertTrue(threeWay.contains("Keep, Trade, or Ditch") && threeWay.contains("18+ gate"))
+        val threeWay = allPartyGames.first { it.id == "three_way_choice" }.howToPlay
+        assertTrue(threeWay.goal.contains("Keep, Trade, or Ditch") && threeWay.goal.contains("18+"))
         val codewords = allPartyGames.first { it.id == "codeword_teams" }.howToPlay.steps.joinToString(" ")
         assertTrue(codewords.contains("Key Shield"))
     }
