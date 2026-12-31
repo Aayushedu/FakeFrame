@@ -18,7 +18,6 @@ import android.util.Size
 import android.view.Surface
 import android.view.TextureView
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -31,20 +30,22 @@ import com.google.zxing.MultiFormatReader
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeWriter
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import java.util.EnumMap
 
 object LanQrGenerator {
-    fun generateBitmap(content: String, sizePx: Int = 512): Bitmap? = runCatching {
+    fun generateBitmap(content: String, sizePx: Int = 768): Bitmap? = runCatching {
         val hints = EnumMap<EncodeHintType, Any>(EncodeHintType::class.java).apply {
-            put(EncodeHintType.MARGIN, 1)
+            put(EncodeHintType.MARGIN, 2)
             put(EncodeHintType.CHARACTER_SET, "UTF-8")
+            put(EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.L)
         }
         val matrix = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, sizePx, sizePx, hints)
         val pixels = IntArray(sizePx * sizePx)
         for (y in 0 until sizePx) {
             val rowOff = y * sizePx
             for (x in 0 until sizePx) {
-                pixels[rowOff + x] = if (matrix.get(x, y)) 0xFF1A1033.toInt() else Color.WHITE
+                pixels[rowOff + x] = if (matrix.get(x, y)) Color.BLACK else Color.WHITE
             }
         }
         Bitmap.createBitmap(pixels, sizePx, sizePx, Bitmap.Config.ARGB_8888)
@@ -52,8 +53,9 @@ object LanQrGenerator {
 }
 
 /**
- * Dependency-free native Camera2 + ZXing Core offline QR scanner.
- * Only opened when the user chooses Scan QR and CAMERA permission is granted.
+ * Fast, dependency-free native Camera2 + ZXing Core offline QR scanner.
+ * Scans QR format only, crops to center square ROI, reuses luminance buffers,
+ * and alternates fast-pass vs TRY_HARDER for near-instant lock.
  */
 @Composable
 fun LanQrScannerPreview(
@@ -63,10 +65,6 @@ fun LanQrScannerPreview(
 ) {
     val latestOnScanned by rememberUpdatedState(onScanned)
     val latestOnError by rememberUpdatedState(onError)
-
-    DisposableEffect(Unit) {
-        onDispose { }
-    }
 
     AndroidView(
         modifier = modifier,
@@ -99,16 +97,29 @@ private class Camera2QrController(
     private var cameraDevice: CameraDevice? = null
     private var session: CameraCaptureSession? = null
     private var imageReader: ImageReader? = null
+    private var reusableLuma: ByteArray = ByteArray(0)
+    private var frameCounter = 0
+
     @Volatile
     private var released = false
     @Volatile
     private var detected = false
     private var lastAnalyzeMs = 0L
 
-    private val qrReader = MultiFormatReader().apply {
+    private val fastReader = MultiFormatReader().apply {
         setHints(
             mapOf(
                 DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE),
+                DecodeHintType.CHARACTER_SET to "UTF-8"
+            )
+        )
+    }
+
+    private val hardReader = MultiFormatReader().apply {
+        setHints(
+            mapOf(
+                DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE),
+                DecodeHintType.CHARACTER_SET to "UTF-8",
                 DecodeHintType.TRY_HARDER to true
             )
         )
@@ -156,6 +167,10 @@ private class Camera2QrController(
             return
         }
 
+        val afModes = runCatching {
+            mgr.getCameraCharacteristics(cameraId).get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES)
+        }.getOrNull()
+
         val previewSize = chooseSize(mgr, cameraId)
         surfaceTexture.setDefaultBufferSize(previewSize.width, previewSize.height)
         val previewSurface = Surface(surfaceTexture)
@@ -167,26 +182,56 @@ private class Camera2QrController(
             try {
                 if (released || detected) return@setOnImageAvailableListener
                 val now = System.currentTimeMillis()
-                if (now - lastAnalyzeMs < 140L) return@setOnImageAvailableListener
+                if (now - lastAnalyzeMs < 45L) return@setOnImageAvailableListener
                 lastAnalyzeMs = now
+                frameCounter++
 
                 val yPlane = img.planes[0]
+                val w = img.width
+                val h = img.height
+                val needed = w * h
+                if (reusableLuma.size != needed) {
+                    reusableLuma = ByteArray(needed)
+                }
                 val buf = yPlane.buffer
-                val bytes = ByteArray(buf.remaining())
-                buf.get(bytes)
-                val source = PlanarYUVLuminanceSource(
-                    bytes,
-                    yPlane.rowStride,
-                    img.height,
-                    0,
-                    0,
-                    img.width,
-                    img.height,
-                    false
-                )
+                val rowStride = yPlane.rowStride
+                val pixelStride = yPlane.pixelStride
+                if (rowStride == w && pixelStride == 1 && buf.remaining() >= needed) {
+                    buf.get(reusableLuma, 0, needed)
+                } else {
+                    val rowBuf = ByteArray(rowStride)
+                    for (row in 0 until h) {
+                        val rowStart = row * rowStride
+                        if (rowStart >= buf.limit()) break
+                        buf.position(rowStart)
+                        val toRead = minOf(rowStride, buf.remaining())
+                        buf.get(rowBuf, 0, toRead)
+                        val dstOff = row * w
+                        if (pixelStride == 1) {
+                            System.arraycopy(rowBuf, 0, reusableLuma, dstOff, minOf(w, toRead))
+                        } else {
+                            for (col in 0 until w) {
+                                val srcIdx = col * pixelStride
+                                reusableLuma[dstOff + col] = if (srcIdx < toRead) rowBuf[srcIdx] else 0
+                            }
+                        }
+                    }
+                }
+
+                // Crop center 75% square for faster decode; every 4th frame scan full frame with TRY_HARDER
+                val useFullHard = (frameCounter % 4 == 0)
+                val source = if (useFullHard) {
+                    PlanarYUVLuminanceSource(reusableLuma, w, h, 0, 0, w, h, false)
+                } else {
+                    val cropSize = (minOf(w, h) * 3) / 4
+                    val left = (w - cropSize) / 2
+                    val top = (h - cropSize) / 2
+                    PlanarYUVLuminanceSource(reusableLuma, w, h, left, top, cropSize, cropSize, false)
+                }
+                val activeReader = if (useFullHard) hardReader else fastReader
                 val bmp = BinaryBitmap(HybridBinarizer(source))
-                val res = runCatching { qrReader.decodeWithState(bmp) }.getOrNull()
-                qrReader.reset()
+                val res = runCatching { activeReader.decodeWithState(bmp) }.getOrNull()
+                activeReader.reset()
                 if (res != null && res.text.isNotBlank()) {
                     detected = true
                     textureView.post { onDecoded(res.text) }
@@ -204,7 +249,7 @@ private class Camera2QrController(
                         return
                     }
                     cameraDevice = cam
-                    createCaptureSession(cam, previewSurface, reader.surface)
+                    createCaptureSession(cam, previewSurface, reader.surface, afModes)
                 }
                 override fun onDisconnected(cam: CameraDevice) {
                     cam.close()
@@ -224,18 +269,36 @@ private class Camera2QrController(
             mgr.getCameraCharacteristics(cameraId).get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
         }.getOrNull()
         val choices = map?.getOutputSizes(SurfaceTexture::class.java) ?: emptyArray()
-        return choices.firstOrNull { it.width in 640..1280 && it.height in 480..960 }
+        // Target crisp 640x480..960x720 for low latency and sharp QR edges
+        return choices
+            .filter { it.width in 640..960 && it.height in 480..720 }
+            .minByOrNull { kotlin.math.abs(it.width * it.height - 640 * 480) }
+            ?: choices.firstOrNull { it.width in 480..1280 && it.height in 360..960 }
             ?: choices.firstOrNull()
             ?: Size(640, 480)
     }
 
     @Suppress("DEPRECATION")
-    private fun createCaptureSession(cam: CameraDevice, previewSurface: Surface, readerSurface: Surface) {
+    private fun createCaptureSession(
+        cam: CameraDevice,
+        previewSurface: Surface,
+        readerSurface: Surface,
+        afModes: IntArray?
+    ) {
         runCatching {
             val reqBuilder = cam.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
                 addTarget(previewSurface)
                 addTarget(readerSurface)
-                set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
+                set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
+                set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
+                when {
+                    afModes == null || CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE in afModes ->
+                        set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
+                    CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO in afModes ->
+                        set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO)
+                    CaptureRequest.CONTROL_AF_MODE_AUTO in afModes ->
+                        set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_AUTO)
+                }
             }
             cam.createCaptureSession(
                 listOf(previewSurface, readerSurface),

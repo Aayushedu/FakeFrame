@@ -1120,42 +1120,24 @@ fun SetupScreen(
             backDescription = "Back to Home",
             onBack = { s.navigateTo("home") },
             trailing = {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    VisualModeTogglePill()
-                    Surface(
-                        shape = FakeFrameShapes.pill,
-                        color = p.surface,
-                        modifier = Modifier
-                            .size(SizeTokens.iconControl)
-                            .clip(FakeFrameShapes.pill)
-                            .clickable {
-                                feedback?.trigger(HapticEvent.TAP)
-                                onShowHelp(s.gameMode)
-                            }
-                            .semantics { contentDescription = "How to play" }
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            HelpQuestionIcon(tint = p.text, modifier = Modifier.size(22.dp))
+                Surface(
+                    shape = FakeFrameShapes.pill,
+                    color = p.surface,
+                    modifier = Modifier
+                        .size(SizeTokens.iconControl)
+                        .clip(FakeFrameShapes.pill)
+                        .clickable {
+                            feedback?.trigger(HapticEvent.TAP)
+                            onShowHelp(s.gameMode)
                         }
+                        .semantics { contentDescription = "How to play" }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        HelpQuestionIcon(tint = p.text, modifier = Modifier.size(22.dp))
                     }
                 }
             }
         )
-
-        if (s.gameMode == "movie" && LocalVisual3dEnabled.current) {
-            FakeFrame3DStage(
-                props = FakeFrame3DProps(scene = FakeFrame3DScene.CLAPPER),
-                showToggle = false,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(126.dp)
-                    .clip(expressiveCardShape(2)),
-                fallback2D = {}
-            )
-        }
 
         SquadEditorSection(
             s = s,
@@ -1719,67 +1701,121 @@ fun RevealScreen(
             }
 
             if (LocalVisual3dEnabled.current) {
+                val actors = if (showBackFace && !isImpostor && s.gameMode == "movie") {
+                    currentMovie.clues
+                        .filter { it.startsWith("Actor: ") }
+                        .map { it.removePrefix("Actor: ").trim() }
+                        .distinct()
+                        .take(3)
+                } else emptyList()
+                val directors = if (showBackFace && !isImpostor && s.gameMode == "movie") {
+                    currentMovie.directors.take(2)
+                } else emptyList()
+                val genres = if (showBackFace && !isImpostor && s.gameMode == "movie") {
+                    currentMovie.genres.take(3)
+                } else emptyList()
+                val cardProps = FakeFrame3DProps(
+                    scene = FakeFrame3DScene.CARD,
+                    primaryBool = showBackFace,
+                    secondaryBool = showBackFace && isImpostor,
+                    labelA = activePlayer.name,
+                    labelB = if (showBackFace && !isImpostor) currentMovie.title else "",
+                    actionTick = s.index,
+                    cardFrontBadge = "Pass phone cleanly",
+                    cardFrontBody = "Tap the card or Reveal below to flip it over. Do not let others peek.",
+                    cardBadge = when {
+                        !showBackFace -> ""
+                        isImpostor -> "IMPOSTOR"
+                        s.gameMode == "word" -> "SECRET WORD"
+                        else -> "SECRET MOVIE"
+                    },
+                    cardTitle = when {
+                        !showBackFace -> ""
+                        isImpostor -> "You're the impostor!"
+                        else -> currentMovie.title
+                    },
+                    cardSubtitle = when {
+                        !showBackFace -> ""
+                        isImpostor && s.hints.isEmpty() -> "No hint this round. Listen carefully and blend in!"
+                        !isImpostor && s.gameMode == "word" -> "Category: ${currentMovie.language}"
+                        else -> ""
+                    },
+                    cardActors = actors,
+                    cardDirectors = directors,
+                    cardYear = if (showBackFace && !isImpostor && s.gameMode == "movie") currentMovie.year else "",
+                    cardGenres = genres,
+                    cardClues = if (showBackFace && isImpostor) s.hints else emptyList(),
+                    cardFooter = if (showBackFace && isImpostor) "Blend in without giving away that you don't know the secret." else ""
+                )
+                val a11ySummary = when {
+                    !showBackFace -> "Private card for ${activePlayer.name}. Tap to reveal."
+                    isImpostor -> "You're the impostor. ${s.hints.joinToString(", ")}"
+                    s.gameMode == "word" -> "Secret word: ${currentMovie.title}. Category: ${currentMovie.language}."
+                    else -> buildString {
+                        append("Secret movie: ${currentMovie.title}. ")
+                        if (actors.isNotEmpty()) append("Starring ${actors.joinToString(", ")}. ")
+                        if (directors.isNotEmpty()) append("Director ${directors.joinToString(", ")}. ")
+                        if (currentMovie.year.isNotBlank()) append("Released in ${currentMovie.year}. ")
+                        if (genres.isNotEmpty()) append("Genres: ${genres.joinToString(", ")}.")
+                    }
+                }
                 FakeFrame3DStage(
-                    props = FakeFrame3DProps(
-                        scene = FakeFrame3DScene.CARD,
-                        primaryBool = showBackFace,
-                        secondaryBool = showBackFace && isImpostor,
-                        labelA = activePlayer.name,
-                        labelB = if (showBackFace) {
-                            if (isImpostor) "IMPOSTOR" else formatMovieTitleYear(currentMovie).take(22)
-                        } else "",
-                        actionTick = s.index
-                    ),
+                    props = cardProps,
                     showToggle = false,
+                    onClick = {
+                        if (!s.reveal) {
+                            feedback?.trigger(HapticEvent.CARD_FLIP)
+                            s.reveal = true
+                        }
+                    },
+                    accessibilityLabel = a11ySummary,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(176.dp)
-                        .clip(expressiveCardShape(1)),
+                        .height(440.dp),
                     fallback2D = {}
                 )
-            }
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .elasticSwipeGesture(
-                        enabled = true,
-                        animationsOn = animationsOn,
-                        onSwipeRight = {
-                            if (!s.reveal) {
-                                feedback?.trigger(HapticEvent.CARD_FLIP)
-                                s.reveal = true
-                            } else {
-                                feedback?.trigger(HapticEvent.SWIPE_STEP)
-                                s.next()
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .elasticSwipeGesture(
+                            enabled = true,
+                            animationsOn = animationsOn,
+                            onSwipeRight = {
+                                if (!s.reveal) {
+                                    feedback?.trigger(HapticEvent.CARD_FLIP)
+                                    s.reveal = true
+                                } else {
+                                    feedback?.trigger(HapticEvent.SWIPE_STEP)
+                                    s.next()
+                                }
+                            },
+                            onSwipeLeft = {
+                                if (!s.reveal) {
+                                    feedback?.trigger(HapticEvent.CARD_FLIP)
+                                    s.reveal = true
+                                } else {
+                                    feedback?.trigger(HapticEvent.SWIPE_STEP)
+                                    s.next()
+                                }
                             }
-                        },
-                        onSwipeLeft = {
-                            if (!s.reveal) {
-                                feedback?.trigger(HapticEvent.CARD_FLIP)
-                                s.reveal = true
-                            } else {
-                                feedback?.trigger(HapticEvent.SWIPE_STEP)
-                                s.next()
-                            }
+                        )
+                        .inkSparkleOverlay(
+                            color = if (isImpostor) p.pink else p.lemon,
+                            triggerKey = s.reveal,
+                            animationsOn = animationsOn
+                        )
+                        .graphicsLayer {
+                            val angle = flipRotation.value
+                            val flipped = angle >= 90f
+                            rotationY = if (flipped) angle - 180f else angle
+                            cameraDistance = 14f * density
+                            val lift = sin((angle / 180f) * PI).toFloat()
+                            val sc = entryProgress.value * (1f + lift * 0.045f)
+                            scaleX = sc
+                            scaleY = sc
                         }
-                    )
-                    .inkSparkleOverlay(
-                        color = if (isImpostor) p.pink else p.lemon,
-                        triggerKey = s.reveal,
-                        animationsOn = animationsOn
-                    )
-                    .graphicsLayer {
-                        val angle = flipRotation.value
-                        val flipped = angle >= 90f
-                        rotationY = if (flipped) angle - 180f else angle
-                        cameraDistance = 14f * density
-                        val lift = sin((angle / 180f) * PI).toFloat()
-                        val sc = entryProgress.value * (1f + lift * 0.045f)
-                        scaleX = sc
-                        scaleY = sc
-                    }
-            ) {
+                ) {
                 if (!showBackFace) {
                     ExpressiveHeroCard(
                         cornerIndex = s.index,
@@ -2003,6 +2039,7 @@ fun RevealScreen(
             }
         }
     }
+}
 }
 
 @Composable
@@ -2510,7 +2547,7 @@ fun ResultScreen(s: GameState, animationsOn: Boolean) {
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(186.dp)
+                        .height(220.dp)
                         .clip(expressiveCardShape(2)),
                     fallback2D = {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -3010,11 +3047,11 @@ fun ThemesAndSettingsScreen(
                         .background(p.outline.copy(alpha = 0.16f))
                 )
                 ExpressiveSwitchRow(
-                    title = "3D visual effects",
+                    title = "3D visual effects · BETA",
                     subtitle = if (batterySaverPreference) {
-                        "Paused while Battery Saver is active (2D mode)"
+                        "Beta · Paused while Battery Saver is active (2D mode)"
                     } else {
-                        "Render real-time OpenGL 3D cards, bombs, wheels & trophies"
+                        "Beta · May not work properly on all devices. Switch back to 2D anytime."
                     },
                     checked = visual3dPreference && !batterySaverPreference,
                     animationsOn = animationsOn,

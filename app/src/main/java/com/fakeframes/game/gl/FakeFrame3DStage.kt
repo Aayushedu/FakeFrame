@@ -14,8 +14,14 @@ import android.opengl.GLUtils
 import android.opengl.Matrix
 import android.view.TextureView
 import androidx.core.graphics.createBitmap
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
@@ -95,7 +101,19 @@ data class FakeFrame3DProps(
     val labelA: String = "",
     val labelB: String = "",
     val actionTick: Int = 0,
-    val wheelSliceColors: List<Color> = emptyList()
+    val wheelSliceColors: List<Color> = emptyList(),
+    // Full card details so 3D cards match 2D ExpressiveHeroCard 1:1 with theme styling
+    val cardBadge: String = "",
+    val cardTitle: String = "",
+    val cardSubtitle: String = "",
+    val cardActors: List<String> = emptyList(),
+    val cardDirectors: List<String> = emptyList(),
+    val cardYear: String = "",
+    val cardGenres: List<String> = emptyList(),
+    val cardClues: List<String> = emptyList(),
+    val cardFooter: String = "",
+    val cardFrontBadge: String = "Pass phone cleanly",
+    val cardFrontBody: String = "Tap the card or Reveal below to flip it over. Do not let others peek."
 )
 
 @Composable
@@ -105,6 +123,8 @@ fun FakeFrame3DStage(
     targetFps: Int = 0,
     interactiveDrag: Boolean = true,
     showToggle: Boolean = true,
+    onClick: (() -> Unit)? = null,
+    accessibilityLabel: String? = null,
     fallback2D: @Composable () -> Unit
 ) {
     val visual3dOn = LocalVisual3dEnabled.current
@@ -158,10 +178,16 @@ fun FakeFrame3DStage(
         }
     } else Modifier
 
-    Box(modifier = modifier) {
+    val clickMod = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier
+    val semMod = if (!accessibilityLabel.isNullOrBlank()) {
+        Modifier.semantics { contentDescription = accessibilityLabel }
+    } else Modifier
+
+    Box(modifier = modifier.then(semMod)) {
         AndroidView(
             modifier = Modifier
                 .matchParentSize()
+                .then(clickMod)
                 .then(dragModifier),
             factory = { ctx ->
                 TextureView(ctx).apply {
@@ -871,27 +897,28 @@ private class Stage3DRenderThread(
         val pink = pal.pink.toLin3()
         val high = pal.surfaceHighest.toLin3()
 
-        GLES20.glClearColor(bg[0], bg[1], bg[2], 1f)
+        // GLES20 clear color writes directly to the sRGB RGBA8888 surface (NOT linear!)
+        GLES20.glClearColor(pal.bg.red, pal.bg.green, pal.bg.blue, 1f)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
 
         val aspect = vpWidth.toFloat() / vpHeight.toFloat().coerceAtLeast(1f)
         Matrix.perspectiveM(projM, 0, 42f, aspect, 0.1f, 40f)
 
         val baseZ = when (props.scene) {
-            FakeFrame3DScene.CARD -> 5.75f
-            FakeFrame3DScene.DECK -> 5.90f
-            FakeFrame3DScene.BOMB -> 6.15f
-            FakeFrame3DScene.WHEEL -> 6.45f
-            FakeFrame3DScene.CROWN -> 6.10f
-            FakeFrame3DScene.CLAPPER -> 6.25f
-            FakeFrame3DScene.ORB -> 6.20f
-            FakeFrame3DScene.GYRO -> 6.10f
-            FakeFrame3DScene.GAUGE -> 6.00f
-            FakeFrame3DScene.COIN -> 5.90f
-            FakeFrame3DScene.SCALE -> 6.00f
-            FakeFrame3DScene.VORTEX -> 6.20f
-            FakeFrame3DScene.LAN_RADAR -> 6.20f
-            FakeFrame3DScene.LAN_BALLOT -> 6.10f
+            FakeFrame3DScene.CARD -> 4.95f
+            FakeFrame3DScene.DECK -> 5.60f
+            FakeFrame3DScene.BOMB -> 5.75f
+            FakeFrame3DScene.WHEEL -> 6.00f
+            FakeFrame3DScene.CROWN -> 5.65f
+            FakeFrame3DScene.CLAPPER -> 5.95f
+            FakeFrame3DScene.ORB -> 5.80f
+            FakeFrame3DScene.GYRO -> 5.70f
+            FakeFrame3DScene.GAUGE -> 5.60f
+            FakeFrame3DScene.COIN -> 5.60f
+            FakeFrame3DScene.SCALE -> 5.70f
+            FakeFrame3DScene.VORTEX -> 5.90f
+            FakeFrame3DScene.LAN_RADAR -> 5.80f
+            FakeFrame3DScene.LAN_BALLOT -> 5.75f
         }
         val camZ = baseZ / min(1f, aspect / 0.72f)
         var sx = 0f
@@ -1418,51 +1445,125 @@ private class Stage3DRenderThread(
     // ---------------- POT Canvas Textures (Aspect-Matched) ----------------
 
     private fun ensureTexturesFor(props: FakeFrame3DProps, pal: FakeFramePalette) {
-        val sig = "${pal.id}_${pal.bg.toArgb()}_${props.secondaryBool}_${props.labelA}_${props.labelB}"
+        val sig = buildString {
+            append(pal.id).append('_').append(pal.bg.toArgb()).append('_')
+            append(pal.surfaceHigh.toArgb()).append('_').append(pal.mint.toArgb()).append('_')
+            append(props.secondaryBool).append('_').append(props.labelA).append('_')
+            append(props.labelB).append('_').append(props.cardBadge).append('_')
+            append(props.cardTitle).append('_').append(props.cardSubtitle).append('_')
+            append(props.cardYear).append('_').append(props.cardActors.joinToString(",")).append('_')
+            append(props.cardDirectors.joinToString(",")).append('_')
+            append(props.cardGenres.joinToString(",")).append('_')
+            append(props.cardClues.joinToString(",")).append('_')
+            append(props.cardFrontBadge).append('_').append(props.cardFrontBody)
+        }
         if (sig == lastTexSignature) return
         lastTexSignature = sig
         textures.values.forEach { GLES20.glDeleteTextures(1, intArrayOf(it), 0) }
         textures.clear()
 
-        val cardBackTitle = props.labelA.ifBlank { "HOLD & PASS" }.take(20)
-        val roleHeader = if (props.secondaryBool) "IMPOSTOR!" else "CREW MEMBER"
-        val roleSub = props.labelB.ifBlank { if (props.secondaryBool) "Blend In!" else "Keep Clue Crisp" }.take(24)
+        val cardOwnerName = props.labelA.ifBlank { "Player" }.take(22)
+        val frontBadge = props.cardFrontBadge.ifBlank { "Pass phone cleanly" }.take(26)
+        val frontBody = props.cardFrontBody.ifBlank { "Tap the card or Reveal below to flip it over. Do not let others peek." }
 
-        textures["cardFront"] = uploadPotTexture(512, 718, 512, 1024) { c, w, h ->
-            val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), 0xFF5E3FD1.toInt(), 0xFF362182.toInt(), Shader.TileMode.CLAMP)
+        // Front (hidden) card: matches 2D ExpressiveHeroCard styling in every theme
+        textures["cardFront"] = uploadPotTexture(768, 1076, 768, 1024) { c, w, h ->
+            drawExpressiveCardBg(c, w, h, pal.surfaceHigh.toArgb(), pal.surfaceHighest.toArgb(), pal.lemon.toArgb())
+            var y = 64f
+            y = drawPill(c, frontBadge, 48f, y, pal.lemon.toArgb(), pal.onLemon.toArgb(), 30f, 30f, 18f)
+            y += 42f
+            val headline = "Make sure only $cardOwnerName can see this screen."
+            y = drawWrappedText(c, headline, 48f, y, w - 96f, pal.text.toArgb(), 54f, bold = true, maxLines = 4)
+            y += 32f
+            drawWrappedText(c, frontBody, 48f, y, w - 96f, pal.textMuted.toArgb(), 32f, bold = false, maxLines = 4)
+            // Bottom action pill hint
+            val ctaLabel = "TAP TO REVEAL"
+            val ctaP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pal.coral.toArgb() }
+            c.drawRoundRect(48f, h - 134f, w - 48f, h - 56f, 39f, 39f, ctaP)
+            val txtP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = pal.onCoral.toArgb()
+                textSize = 32f
+                typeface = Typeface.DEFAULT_BOLD
+                textAlign = Paint.Align.CENTER
             }
-            c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), bgPaint)
-            val strokeP = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 14f; color = pal.lemon.toArgb() }
-            c.drawRoundRect(18f, 18f, w - 18f, h - 18f, 42f, 42f, strokeP)
-            val fillP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pal.lemon.toArgb() }
-            c.drawRoundRect(w / 2f - 74f, 120f, w / 2f + 74f, 268f, 38f, 38f, fillP)
-            fillP.color = pal.onLemon.toArgb()
-            val tri = Path().apply { moveTo(w / 2f - 22f, 158f); lineTo(w / 2f + 38f, 194f); lineTo(w / 2f - 22f, 230f); close() }
-            c.drawPath(tri, fillP)
-            val txtP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; textSize = 44f; typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER }
-            c.drawText(cardBackTitle, w / 2f, 350f, txtP)
-            fillP.color = pal.coral.toArgb()
-            c.drawRoundRect(56f, 518f, w - 56f, 606f, 44f, 44f, fillP)
-            txtP.color = pal.onCoral.toArgb(); txtP.textSize = 32f
-            c.drawText("TAP TO REVEAL", w / 2f, 573f, txtP)
+            c.drawText(ctaLabel, w / 2f, h - 84f, txtP)
         }
 
-        textures["cardBack"] = uploadPotTexture(512, 718, 512, 1024) { c, w, h ->
-            val aCol = if (props.secondaryBool) 0xFFA62157.toInt() else 0xFF117C5B.toInt()
-            val bCol = if (props.secondaryBool) 0xFF5C0F2E.toInt() else 0xFF084532.toInt()
-            val rimC = if (props.secondaryBool) pal.coral else pal.mint
-            val onRimC = if (props.secondaryBool) pal.onCoral else pal.onMint
-            val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), aCol, bCol, Shader.TileMode.CLAMP) }
-            c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), bgPaint)
-            val strokeP = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 14f; color = rimC.toArgb() }
-            c.drawRoundRect(18f, 18f, w - 18f, h - 18f, 42f, 42f, strokeP)
-            val pillP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = rimC.toArgb() }
-            c.drawRoundRect(44f, 52f, 320f, 118f, 33f, 33f, pillP)
-            val txtP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = onRimC.toArgb(); textSize = 30f; typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER }
-            c.drawText(roleHeader, 182f, 95f, txtP)
-            txtP.color = android.graphics.Color.WHITE; txtP.textSize = 42f; txtP.textAlign = Paint.Align.LEFT
-            c.drawText(roleSub, 44f, 248f, txtP)
+        // Back (revealed) card: FULL 1:1 details matching the 2D ExpressiveHeroCard
+        textures["cardBack"] = uploadPotTexture(768, 1076, 768, 1024) { c, w, h ->
+            val isImp = props.secondaryBool
+            val baseCol = if (isImp) pal.surfaceHighest.toArgb() else pal.surfaceHigh.toArgb()
+            val blobCol = if (isImp) pal.pink.toArgb() else pal.mint.toArgb()
+            val rimCol = if (isImp) pal.pink.toArgb() else pal.mint.toArgb()
+            val badgeBg = if (isImp) pal.pink.toArgb() else pal.mint.toArgb()
+            val badgeFg = if (isImp) pal.onPink.toArgb() else pal.onMint.toArgb()
+            drawExpressiveCardBg(c, w, h, baseCol, blobCol, rimCol)
+
+            val pad = 48f
+            val maxW = w - pad * 2f
+            var y = 58f
+            val badgeText = props.cardBadge.ifBlank { if (isImp) "IMPOSTOR" else "SECRET MOVIE" }
+            y = drawPill(c, badgeText, pad, y, badgeBg, badgeFg, 28f, 28f, 15f)
+            y += 30f
+
+            val headline = props.cardTitle.ifBlank {
+                if (isImp) "You're the impostor!" else props.labelB.ifBlank { "Secret" }
+            }
+            val titleSize = when {
+                headline.length > 26 -> 46f
+                headline.length > 18 -> 54f
+                else -> 62f
+            }
+            y = drawWrappedText(c, headline, pad, y, maxW, pal.text.toArgb(), titleSize, bold = true, maxLines = 3)
+            y += 22f
+
+            if (isImp) {
+                if (props.cardClues.isNotEmpty()) {
+                    y = drawSectionHeading(c, "YOUR CLUES", pad, y, pal.textMuted.toArgb())
+                    y = drawPillFlow(c, props.cardClues, pad, y, maxW, pal.surface.toArgb(), pal.text.toArgb(), 30f, null)
+                    y += 24f
+                } else if (props.cardSubtitle.isNotBlank()) {
+                    y = drawWrappedText(c, props.cardSubtitle, pad, y, maxW, pal.accentText.toArgb(), 34f, bold = true, maxLines = 3)
+                    y += 20f
+                }
+                val foot = props.cardFooter.ifBlank { "Blend in without giving away that you don't know the secret." }
+                drawWrappedText(c, foot, pad, y, maxW, pal.textMuted.toArgb(), 28f, bold = false, maxLines = 3)
+            } else {
+                if (props.cardSubtitle.isNotBlank()) {
+                    y = drawPill(c, props.cardSubtitle, pad, y, pal.surface.toArgb(), pal.accentText.toArgb(), 28f, 26f, 13f)
+                    y += 24f
+                }
+                if (props.cardActors.isNotEmpty()) {
+                    y = drawSectionHeading(c, "STARRING", pad, y, pal.textMuted.toArgb())
+                    y = drawPillFlow(c, props.cardActors.take(3), pad, y, maxW, pal.surface.toArgb(), pal.text.toArgb(), 27f, null)
+                    y += 20f
+                }
+                if (props.cardDirectors.isNotEmpty()) {
+                    y = drawSectionHeading(c, "DIRECTOR", pad, y, pal.textMuted.toArgb())
+                    y = drawPillFlow(c, props.cardDirectors.take(2), pad, y, maxW, pal.surface.toArgb(), pal.text.toArgb(), 27f, null)
+                    y += 20f
+                }
+                val bottomPills = mutableListOf<Pair<String, Int>>()
+                if (props.cardYear.isNotBlank()) {
+                    bottomPills.add("Released in ${props.cardYear}" to pal.lemon.toArgb())
+                }
+                props.cardGenres.take(3).forEach { g ->
+                    bottomPills.add(g to pal.outline.toArgb())
+                }
+                if (bottomPills.isNotEmpty()) {
+                    drawPillFlow(
+                        c = c,
+                        items = bottomPills.map { it.first },
+                        startX = pad,
+                        startY = y,
+                        maxW = maxW,
+                        fillColor = pal.surface.toArgb(),
+                        textColor = pal.text.toArgb(),
+                        textSize = 24f,
+                        borderColors = bottomPills.map { it.second }
+                    )
+                }
+            }
         }
 
         textures["lanCard"] = uploadPotTexture(512, 718, 512, 1024) { c, w, h ->
@@ -1530,6 +1631,140 @@ private class Stage3DRenderThread(
             val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF2B1B04.toInt(); textSize = 38f; typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER }
             c.drawText("DAY BREAK!", w / 2f, h - 64f, txt)
         }
+    }
+
+    private fun drawExpressiveCardBg(
+        c: Canvas,
+        w: Int,
+        h: Int,
+        baseColor: Int,
+        blobColor: Int,
+        borderColor: Int
+    ) {
+        c.drawColor(baseColor)
+        val blobPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = blobColor
+            alpha = 90
+        }
+        c.drawCircle(w * 0.92f, h * 0.24f, w * 0.56f, blobPaint)
+        val strokeP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 14f
+            color = borderColor
+            alpha = 215
+        }
+        c.drawRoundRect(14f, 14f, w - 14f, h - 14f, 46f, 46f, strokeP)
+    }
+
+    private fun drawSectionHeading(c: Canvas, text: String, x: Float, y: Float, color: Int): Float {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color
+            textSize = 23f
+            typeface = Typeface.DEFAULT_BOLD
+            letterSpacing = 0.08f
+        }
+        c.drawText(text, x, y + 23f, p)
+        return y + 38f
+    }
+
+    private fun drawPill(
+        c: Canvas,
+        text: String,
+        x: Float,
+        y: Float,
+        fillColor: Int,
+        textColor: Int,
+        textSize: Float,
+        padH: Float,
+        padV: Float,
+        borderColor: Int? = null
+    ): Float {
+        val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = textColor
+            this.textSize = textSize
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        val tw = tp.measureText(text)
+        val pillW = (tw + padH * 2f).coerceAtMost(672f)
+        val pillH = textSize + padV * 2f
+        val rect = RectF(x, y, x + pillW, y + pillH)
+        val fp = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fillColor }
+        c.drawRoundRect(rect, pillH / 2f, pillH / 2f, fp)
+        if (borderColor != null) {
+            val bp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 3f
+                color = borderColor
+            }
+            c.drawRoundRect(rect, pillH / 2f, pillH / 2f, bp)
+        }
+        val baseline = y + padV + textSize * 0.82f
+        c.drawText(text, x + padH, baseline, tp)
+        return y + pillH
+    }
+
+    private fun drawPillFlow(
+        c: Canvas,
+        items: List<String>,
+        startX: Float,
+        startY: Float,
+        maxW: Float,
+        fillColor: Int,
+        textColor: Int,
+        textSize: Float,
+        borderColors: List<Int>?
+    ): Float {
+        val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.textSize = textSize
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        var x = startX
+        var y = startY
+        val padH = 22f
+        val padV = 13f
+        val gap = 14f
+        val pillH = textSize + padV * 2f
+        items.forEachIndexed { idx, raw ->
+            val label = raw.take(26)
+            val w = (tp.measureText(label) + padH * 2f).coerceAtMost(maxW)
+            if (x > startX && x + w > startX + maxW) {
+                x = startX
+                y += pillH + gap
+            }
+            drawPill(c, label, x, y, fillColor, textColor, textSize, padH, padV, borderColors?.getOrNull(idx))
+            x += w + gap
+        }
+        return y + pillH
+    }
+
+    @Suppress("DEPRECATION")
+    private fun drawWrappedText(
+        c: Canvas,
+        text: String,
+        x: Float,
+        y: Float,
+        maxW: Float,
+        color: Int,
+        textSize: Float,
+        bold: Boolean,
+        maxLines: Int
+    ): Float {
+        val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color
+            this.textSize = textSize
+            typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        }
+        val layout = StaticLayout.Builder
+            .obtain(text, 0, text.length, tp, maxW.toInt().coerceAtLeast(100))
+            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+            .setMaxLines(maxLines)
+            .setLineSpacing(4f, 1.05f)
+            .build()
+        c.save()
+        c.translate(x, y)
+        layout.draw(c)
+        c.restore()
+        return y + layout.height
     }
 
     private fun uploadPotTexture(dw: Int, dh: Int, tw: Int, th: Int, drawFn: (Canvas, Int, Int) -> Unit): Int {

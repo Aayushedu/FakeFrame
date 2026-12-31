@@ -1,8 +1,8 @@
 {
-  "versionCode": 6,
-  "versionName": "2.3.0",
-  "apkUrl": "https://github.com/Aayushedu/FakeFrame/releases/download/v2.3.0/FakeFrame-release.apk",
-  "notes": "Theme-matched OpenGL ES 2.0 3D stages across signature modes, Hot Bomb, Party Wheel, Secret Scale, Stopwatch Impostor & LAN rooms with spring-back drag and 3D/2D toggle (Battery Saver auto-2D); upgraded 2D Rapid Duel Orb Toss trail; custom .wav audio clips with pitch variation; GameHub Surprise Me, Sync Squad & Pinned Favorites; and reduced-motion haptic, background reveal, screen-on & Two Truths fixes.",
+  "versionCode": 7,
+  "versionName": "2.3.1",
+  "apkUrl": "https://github.com/Aayushedu/FakeFrame/releases/download/v2.3.1/FakeFrame-release.apk",
+  "notes": "Major LAN multiplayer fixes (ordered background socket worker fixing host main-thread crash, Lobby Resume/End Round recovery, improved Nearby discovery with separate MulticastLocks & API 34+ callbacks, compact Base64URL high-contrast QR & instant center-cropped scanning), fair persisted impostor selection across local & LAN modes, 5+ minute phone-lock survival with WakeLock/WifiLock & active-round restore, and cleaner 3D Beta mode (no duplicate 2D/3D, full theme-matched 3D card details, Set the stage 3D removed, BETA badge & Enable/Cancel pop-up).",
   "mandatory": false,
-  "sha256": "86ab254cb4ff58fa069aadd802a9865146444e4405dd0d42d45443a1f64be57f"
+  "sha256": "fd8260c7284b1732edff66b706524afffb1a481d8f48ba6b4173b6872ac641ef"
 }

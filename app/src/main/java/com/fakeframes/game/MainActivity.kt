@@ -87,7 +87,7 @@ import kotlinx.coroutines.withContext
 data class AppearanceState(
     val themeMode: String = "system",
     val animationsPref: Boolean = true,
-    val visual3dPref: Boolean = true,
+    val visual3dPref: Boolean = false,
     val soundEffectsPref: Boolean = true,
     val hapticsPref: Boolean = true,
     val batterySaverPref: Boolean = false,
@@ -173,7 +173,7 @@ class AppearanceViewModel(
                 AppearanceState(
                     themeMode = prefs.getString("theme", "system") ?: "system",
                     animationsPref = prefs.getBoolean("animations", true),
-                    visual3dPref = prefs.getBoolean("visual_3d_mode", true),
+                    visual3dPref = prefs.getBoolean("visual_3d_mode", false),
                     soundEffectsPref = prefs.getBoolean("sound_effects", true),
                     hapticsPref = prefs.getBoolean("haptics", true),
                     batterySaverPref = prefs.getBoolean("battery_saver", false),
@@ -362,12 +362,14 @@ class MainActivity : ComponentActivity() {
                         Lifecycle.Event.ON_RESUME -> {
                             updateVm.controller.retryInstallAfterResume()
                             updateVm.controller.checkOnLaunchIfNeeded()
+                            state.lanSession.onAppResume()
                             applyWindowFrameRate(this@MainActivity, latestTargetFps)
                             if (Build.VERSION.SDK_INT >= 33) {
                                 this@MainActivity.setRecentsScreenshotEnabled(true)
                             }
                         }
                         Lifecycle.Event.ON_PAUSE -> {
+                            state.saveActiveSessionSnapshot()
                             val hasSensitive = state.lanSession.hasSensitiveOverlayVisible() ||
                                 state.hasSensitivePassAndPlayOverlayVisible()
                             if (Build.VERSION.SDK_INT >= 33) {
@@ -440,9 +442,9 @@ fun Game(
     animationsOn: Boolean = true,
     animationsPreference: Boolean = true,
     onAnimationsChange: (Boolean) -> Unit = {},
-    visual3dPreference: Boolean = true,
+    visual3dPreference: Boolean = false,
     onVisual3dChange: (Boolean) -> Unit = {},
-    visual3dOn: Boolean = true,
+    visual3dOn: Boolean = false,
     effectiveFps: Int = 0,
     soundEffectsPreference: Boolean = true,
     onSoundEffectsChange: (Boolean) -> Unit = {},
@@ -476,6 +478,43 @@ fun Game(
         soundEnabled = effectiveSoundEffects,
         reducedMotion = !animationsOn
     )
+
+    // Keep the screen awake during any active single-device or LAN round
+    KeepScreenOnEffect(s.isActiveRound())
+
+    var pendingBeta3dConfirm by remember { mutableStateOf(false) }
+
+    if (pendingBeta3dConfirm) {
+        AlertDialog(
+            onDismissRequest = { pendingBeta3dConfirm = false },
+            containerColor = p.surface,
+            titleContentColor = p.text,
+            textContentColor = p.textMuted,
+            title = { Text("Enable 3D Animation (BETA)?") },
+            text = {
+                Text("3D animation mode is still in beta and may not work properly on all devices. You can switch back to 2D anytime.")
+            },
+            confirmButton = {
+                ExpressiveTextAction(
+                    label = "Enable",
+                    color = p.mint,
+                    onClick = {
+                        pendingBeta3dConfirm = false
+                        onVisual3dChange(true)
+                    }
+                )
+            },
+            dismissButton = {
+                ExpressiveTextAction(
+                    label = "Cancel",
+                    color = p.textMuted,
+                    onClick = {
+                        pendingBeta3dConfirm = false
+                    }
+                )
+            }
+        )
+    }
 
     var pendingNavigation by remember { mutableStateOf<String?>(null) }
     var helpMode by remember { mutableStateOf<String?>(null) }
@@ -539,7 +578,11 @@ fun Game(
         LocalTargetFps provides effectiveFps,
         LocalOnToggleVisual3d provides {
             if (!batterySaverPreference) {
-                onVisual3dChange(!visual3dPreference)
+                if (!visual3dPreference) {
+                    pendingBeta3dConfirm = true
+                } else {
+                    onVisual3dChange(false)
+                }
             }
         }
     ) {
@@ -791,7 +834,13 @@ fun Game(
                                         batterySaverPreference = batterySaverPreference,
                                         onBatterySaverChange = onBatterySaverChange,
                                         visual3dPreference = visual3dPreference,
-                                        onVisual3dChange = onVisual3dChange,
+                                        onVisual3dChange = { enabled ->
+                                            if (enabled) {
+                                                pendingBeta3dConfirm = true
+                                            } else {
+                                                onVisual3dChange(false)
+                                            }
+                                        },
                                         preferredFps = preferredFps,
                                         onPreferredFpsChange = onPreferredFpsChange,
                                         onOpenFeedback = { kind -> s.openFeedback(kind) },

@@ -1080,35 +1080,60 @@ fun LanLobbyScreen(
     PinnedScreenScaffold(
         bottomBar = {
             if (isHost) {
+                val roundInProgress = snap.phase !in setOf(LanPhase.LOBBY, LanPhase.RESULTS, LanPhase.ENDED)
                 val canStart = activeCount >= minRequired &&
                     !lan.busyAction &&
                     (snap.settings.modeId == LanModeId.WORD_IMPOSTOR || snap.settings.playablePoolCount > 0)
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
-                    ) {
-                        ExpressiveSecondaryButton(
-                            label = if (snap.isLocked) "Unlock Room" else "Lock Room",
-                            containerColor = p.surfaceHigh,
-                            contentColor = p.text,
-                            animationsOn = animationsOn,
-                            onClick = { lan.toggleRoomLock() },
-                            modifier = Modifier.weight(1f)
-                        )
-                        ExpressivePrimaryButton(
-                            label = if (lan.busyAction) "Starting…" else "Start Game",
-                            containerColor = p.coral,
-                            contentColor = p.onCoral,
-                            enabled = canStart,
-                            animationsOn = animationsOn,
-                            leadingIcon = { SolidPlayTriangleIcon(tint = p.onCoral, modifier = Modifier.size(16.dp)) },
-                            onClick = {
-                                feedback?.trigger(HapticEvent.CONFIRM)
-                                lan.startHostRound()
-                            },
-                            modifier = Modifier.weight(1.4f)
-                        )
+                    if (roundInProgress) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                        ) {
+                            ExpressiveSecondaryButton(
+                                label = "End Round",
+                                containerColor = p.surfaceHigh,
+                                contentColor = p.dangerText,
+                                animationsOn = animationsOn,
+                                onClick = { lan.hostReturnToLobby() },
+                                modifier = Modifier.weight(1f)
+                            )
+                            ExpressivePrimaryButton(
+                                label = "Resume Round",
+                                containerColor = p.mint,
+                                contentColor = p.onMint,
+                                animationsOn = animationsOn,
+                                onClick = { s.navigateTo("lan_game") },
+                                modifier = Modifier.weight(1.4f)
+                            )
+                        }
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                        ) {
+                            ExpressiveSecondaryButton(
+                                label = if (snap.isLocked) "Unlock Room" else "Lock Room",
+                                containerColor = p.surfaceHigh,
+                                contentColor = p.text,
+                                animationsOn = animationsOn,
+                                onClick = { lan.toggleRoomLock() },
+                                modifier = Modifier.weight(1f)
+                            )
+                            ExpressivePrimaryButton(
+                                label = if (lan.busyAction) "Starting…" else "Start Game",
+                                containerColor = p.coral,
+                                contentColor = p.onCoral,
+                                enabled = canStart,
+                                animationsOn = animationsOn,
+                                leadingIcon = { SolidPlayTriangleIcon(tint = p.onCoral, modifier = Modifier.size(16.dp)) },
+                                onClick = {
+                                    feedback?.trigger(HapticEvent.CONFIRM)
+                                    lan.startHostRound()
+                                },
+                                modifier = Modifier.weight(1.4f)
+                            )
+                        }
                     }
                 }
             } else {
@@ -1903,13 +1928,19 @@ private fun LanRoleRevealView(
             backDescription = "Leave round",
             onBack = onRequestLeave,
             trailing = {
-                Surface(shape = FakeFrameShapes.pill, color = p.surface) {
-                    Text(
-                        text = "${snap.readySessionIds.size}/$activeConnected ready",
-                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                        color = p.accentText,
-                        modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 2.dp)
-                    )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+                ) {
+                    VisualModeTogglePill()
+                    Surface(shape = FakeFrameShapes.pill, color = p.surface) {
+                        Text(
+                            text = "${snap.readySessionIds.size}/$activeConnected ready",
+                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                            color = p.accentText,
+                            modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 2.dp)
+                        )
+                    }
                 }
             }
         )
@@ -1926,6 +1957,102 @@ private fun LanRoleRevealView(
                 .clip(FakeFrameShapes.pill)
         )
 
+        if (LocalVisual3dEnabled.current) {
+            val localPlayerName = snap.members.firstOrNull { it.sessionPlayerId == lan.localSessionId }?.displayName ?: "You"
+            val cardProps = when (val c = card) {
+                is LanPrivateRoleCard.MovieCrew -> FakeFrame3DProps(
+                    scene = FakeFrame3DScene.CARD,
+                    primaryBool = showBackFace,
+                    secondaryBool = false,
+                    labelA = localPlayerName,
+                    labelB = if (showBackFace) c.title else "",
+                    actionTick = snap.roundId,
+                    cardFrontBadge = if (amReady) "Card locked · Hidden" else "Only on your screen",
+                    cardFrontBody = if (amReady) {
+                        "Once everyone confirms, clockwise speaking order will pop up on every phone."
+                    } else {
+                        "Tap or flip to view your private card."
+                    },
+                    cardBadge = if (showBackFace) "SECRET MOVIE" else "",
+                    cardTitle = if (showBackFace) c.title else "",
+                    cardActors = if (showBackFace) c.cast else emptyList(),
+                    cardDirectors = if (showBackFace) c.directors else emptyList(),
+                    cardYear = if (showBackFace) c.year else "",
+                    cardGenres = if (showBackFace) c.genres else emptyList()
+                )
+                is LanPrivateRoleCard.WordCrew -> FakeFrame3DProps(
+                    scene = FakeFrame3DScene.CARD,
+                    primaryBool = showBackFace,
+                    secondaryBool = false,
+                    labelA = localPlayerName,
+                    labelB = if (showBackFace) c.word else "",
+                    actionTick = snap.roundId,
+                    cardFrontBadge = if (amReady) "Card locked · Hidden" else "Only on your screen",
+                    cardFrontBody = if (amReady) {
+                        "Once everyone confirms, clockwise speaking order will pop up on every phone."
+                    } else {
+                        "Tap or flip to view your private card."
+                    },
+                    cardBadge = if (showBackFace) "SECRET WORD" else "",
+                    cardTitle = if (showBackFace) c.word else "",
+                    cardSubtitle = if (showBackFace) "Category: ${c.category}" else ""
+                )
+                is LanPrivateRoleCard.MovieImpostor -> FakeFrame3DProps(
+                    scene = FakeFrame3DScene.CARD,
+                    primaryBool = showBackFace,
+                    secondaryBool = showBackFace,
+                    labelA = localPlayerName,
+                    actionTick = snap.roundId,
+                    cardFrontBadge = if (amReady) "Card locked · Hidden" else "Only on your screen",
+                    cardFrontBody = if (amReady) {
+                        "Once everyone confirms, clockwise speaking order will pop up on every phone."
+                    } else {
+                        "Tap or flip to view your private card."
+                    },
+                    cardBadge = if (showBackFace) "IMPOSTOR" else "",
+                    cardTitle = if (showBackFace) "You're the impostor!" else "",
+                    cardClues = if (showBackFace) listOf("Genre: ${c.genreClue}", "Actor: ${c.actorClue}") else emptyList(),
+                    cardFooter = if (showBackFace) "Blend in without giving away that you don't know the secret." else ""
+                )
+                is LanPrivateRoleCard.WordImpostor -> FakeFrame3DProps(
+                    scene = FakeFrame3DScene.CARD,
+                    primaryBool = showBackFace,
+                    secondaryBool = showBackFace,
+                    labelA = localPlayerName,
+                    actionTick = snap.roundId,
+                    cardFrontBadge = if (amReady) "Card locked · Hidden" else "Only on your screen",
+                    cardFrontBody = if (amReady) {
+                        "Once everyone confirms, clockwise speaking order will pop up on every phone."
+                    } else {
+                        "Tap or flip to view your private card."
+                    },
+                    cardBadge = if (showBackFace) "IMPOSTOR" else "",
+                    cardTitle = if (showBackFace) "You're the impostor!" else "",
+                    cardClues = if (showBackFace && !c.categoryHint.isNullOrBlank()) listOf("Category: ${c.categoryHint}") else emptyList(),
+                    cardSubtitle = if (showBackFace && c.categoryHint.isNullOrBlank()) "No hint this round. Listen carefully and blend in!" else "",
+                    cardFooter = if (showBackFace) "Blend in without giving away that you don't know the secret." else ""
+                )
+                null -> FakeFrame3DProps(
+                    scene = FakeFrame3DScene.CARD,
+                    primaryBool = false,
+                    secondaryBool = false,
+                    labelA = localPlayerName,
+                    cardFrontBadge = "Receiving card…",
+                    cardFrontBody = "Waiting for host to deal your private role."
+                )
+            }
+            FakeFrame3DStage(
+                props = cardProps,
+                showToggle = false,
+                onClick = if (card != null && !amReady) {
+                    { lan.privateCardRevealed = !lan.privateCardRevealed }
+                } else null,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(440.dp),
+                fallback2D = {}
+            )
+        } else {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -2010,9 +2137,12 @@ private fun LanRoleRevealView(
                     blobColor = if (isImpostor) p.pink else p.mint,
                     animationsOn = animationsOn
                 ) {
-                    LanPrivateCardContent(card = card!!, animationsOn = animationsOn, showBackFace = true)
+                    card?.let { safeCard ->
+                        LanPrivateCardContent(card = safeCard, animationsOn = animationsOn, showBackFace = true)
+                    }
                 }
             }
+        }
         }
     }
 }
@@ -2480,14 +2610,15 @@ private fun LanVotingView(
                         countB = snap.totalVotersCount.coerceAtLeast(1),
                         actionTick = snap.votesSubmittedCount
                     ),
+                    showToggle = false,
+                    accessibilityLabel = "Vote submitted for $suspectName. ${snap.votesSubmittedCount} of ${snap.totalVotersCount} votes submitted.",
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(144.dp)
-                        .clip(expressiveCardShape(2)),
+                        .height(220.dp),
                     fallback2D = {}
                 )
-            }
-            ExpressiveHeroCard(
+            } else {
+                ExpressiveHeroCard(
                 cornerIndex = 2,
                 containerColor = p.surfaceHigh,
                 blobColor = p.mint,
@@ -2523,6 +2654,7 @@ private fun LanVotingView(
                         textAlign = TextAlign.Center
                     )
                 }
+            }
             }
         } else {
             Text(
@@ -2766,7 +2898,7 @@ private fun LanResultsView(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(186.dp)
+                        .height(220.dp)
                         .clip(expressiveCardShape(1)),
                     fallback2D = {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

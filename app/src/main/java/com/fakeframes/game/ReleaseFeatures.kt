@@ -97,6 +97,42 @@ data class WhatsNewRelease(
 
 internal val FAKE_FRAME_RELEASES: List<WhatsNewRelease> = listOf(
     WhatsNewRelease(
+        versionCode = 7,
+        versionName = "2.3.1",
+        headline = "What's New in v2.3.1",
+        subtitle = "Major LAN multiplayer fixes, instant QR scan, fair impostor picks, phone-lock survival & cleaner 3D beta.",
+        sections = listOf(
+            WhatsNewSection(
+                title = "LAN Multiplayer & Discovery Fixes",
+                badge = "MULTIPLAYER",
+                items = listOf(
+                    "Fixed a main-thread network crash on the host when starting rounds, flipping cards, and sending votes by routing all host socket writes through an ordered background worker.",
+                    "Fixed the lobby Start Game error ('Finish or end the current round before starting.') and added Resume Round / End Round controls whenever a round is already active.",
+                    "Improved Nearby Games discovery with separate host/discovery Wi-Fi multicast locks, serialized API < 34 resolve queue, Android 14+ ServiceInfoCallback support, IPv4 preference, and clearer Wi-Fi isolation errors.",
+                    "Made QR scanning much faster with a smaller Base64URL QR payload, pure black/white high-contrast QR rendering, QR-only center-cropped scanning, reusable frame buffers, and continuous autofocus."
+                )
+            ),
+            WhatsNewSection(
+                title = "Fair Impostors & Phone-Lock Survival",
+                badge = "GAMEPLAY",
+                items = listOf(
+                    "Added a shared fair impostor selector across single-device and LAN modes: prevents the same player from being impostor two games in a row, weights picks fairly toward players chosen less often, and remembers history per group across app restarts.",
+                    "Kept active rounds alive through phone lock, brief app switching, and process recreation—restoring your exact screen and turn while keeping secret cards hidden until tapped.",
+                    "Added WakeLock/WifiLock foreground keep-alive for both LAN Host and Client devices with a 6.5-minute reconnect window that retries immediately on unlock, plus screen-awake protection during active games."
+                )
+            ),
+            WhatsNewSection(
+                title = "3D Animation Mode (BETA)",
+                badge = "BETA",
+                items = listOf(
+                    "Fixed duplicate 2D/3D visuals: when 3D is on, only the 3D view renders; when 3D is off, zero 3D rendering runs.",
+                    "Removed 3D completely from the 'Set the stage' setup screen so it stays clean and uncluttered.",
+                    "Fixed the black 3D background to match every theme exactly, upgraded 3D cards to display full movie/word details and theme styling (while keeping impostor cards strictly limited to clues), and added a BETA badge with an Enable/Cancel confirmation pop-up every time 3D is turned on."
+                )
+            )
+        )
+    ),
+    WhatsNewRelease(
         versionCode = 6,
         versionName = "2.3.0",
         headline = "What's New in v2.3.0",

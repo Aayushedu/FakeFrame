@@ -416,6 +416,11 @@ class GameState(
     private var profileModifiedByUser = false
     internal var partyPrefs: SharedPreferences? = null
     private val rng = SecureRandom().asKotlinRandom()
+    private val localImpostorSelector = FairImpostorSelector(
+        prefs = appContextForPrefs?.getSharedPreferences("fair_impostor_history", android.content.Context.MODE_PRIVATE),
+        prefsKey = "local_impostor_history_v1",
+        rng = rng
+    )
 
     init {
         recomputeInMemoryStats()
@@ -478,6 +483,7 @@ class GameState(
                     localProfile = loadedProfile
                 }
                 loadSavedPartySettings()
+                restoreActiveSessionIfFresh()
                 recomputeInMemoryStats()
 
                 if (repo != null) {
@@ -948,7 +954,10 @@ class GameState(
         recent = (recent + selected.id).takeLast((poolSize - 1).coerceIn(0, 30))
         movie = selected
         hints = buildHintsForMovie(selected)
-        impostors = playerSlots.indices.shuffled(rng).take(impostorCount).toSet()
+        impostors = localImpostorSelector.pickImpostorIndices(
+            playerNames = playerSlots.map { it.name },
+            impostorCount = impostorCount
+        )
         startingPlayerIndex = selectStartingPlayerIndex(playerSlots.size, impostors, rng)
         index = 0
         reveal = false
@@ -958,6 +967,107 @@ class GameState(
         message = ""
         isStartingRound = false
         screen = "reveal"
+    }
+
+    fun saveActiveSessionSnapshot() {
+        val prefs = appContextForPrefs?.getSharedPreferences("active_round_snapshot", android.content.Context.MODE_PRIVATE) ?: return
+        val curScreen = screen
+        if (curScreen !in setOf("reveal", "discussion", "vote", "result") || movie == null) {
+            prefs.edit { remove("snapshot_json") }
+            return
+        }
+        val m = movie ?: return
+        val root = JSONObject()
+            .put("savedAt", System.currentTimeMillis())
+            .put("screen", curScreen)
+            .put("gameMode", gameMode)
+            .put("wordHint", wordHint)
+            .put("wordCategory", wordCategory)
+            .put("impostorCount", impostorCount)
+            .put("index", index)
+            .put("startingPlayerIndex", startingPlayerIndex)
+            .put("impostors", JSONArray(impostors.toList()))
+            .put("votes", JSONArray(votes))
+            .put("eliminated", JSONArray(eliminated.toList()))
+            .put("hints", JSONArray(hints))
+            .put("roundsPlayed", roundsPlayed)
+            .put("movie", JSONObject().apply {
+                put("id", m.id)
+                put("title", m.title)
+                put("year", m.year)
+                put("language", m.language)
+                put("clues", JSONArray(m.clues))
+                put("genres", JSONArray(m.genres))
+                put("directors", JSONArray(m.directors))
+                put("votes", m.votes)
+            })
+        val scoresObj = JSONObject()
+        scores.forEach { (id, pts) -> scoresObj.put(id.toString(), pts) }
+        root.put("scores", scoresObj)
+        prefs.edit { putString("snapshot_json", root.toString()) }
+    }
+
+    fun clearActiveSessionSnapshot() {
+        val prefs = appContextForPrefs?.getSharedPreferences("active_round_snapshot", android.content.Context.MODE_PRIVATE) ?: return
+        prefs.edit { remove("snapshot_json") }
+    }
+
+    private fun restoreActiveSessionIfFresh() {
+        val prefs = appContextForPrefs?.getSharedPreferences("active_round_snapshot", android.content.Context.MODE_PRIVATE) ?: return
+        val raw = prefs.getString("snapshot_json", null) ?: return
+        runCatching {
+            val root = JSONObject(raw)
+            val savedAt = root.optLong("savedAt", 0L)
+            // Restore only if saved within the last 30 minutes
+            if (System.currentTimeMillis() - savedAt > 30L * 60L * 1000L) {
+                prefs.edit { remove("snapshot_json") }
+                return
+            }
+            val savedScreen = root.optString("screen", "")
+            if (savedScreen !in setOf("reveal", "discussion", "vote", "result")) return
+            val mj = root.optJSONObject("movie") ?: return
+            val cluesArr = mj.optJSONArray("clues") ?: JSONArray()
+            val genresArr = mj.optJSONArray("genres") ?: JSONArray()
+            val dirsArr = mj.optJSONArray("directors") ?: JSONArray()
+            val restoredMovie = Movie(
+                id = mj.getInt("id"),
+                title = mj.getString("title"),
+                year = mj.optString("year", ""),
+                language = mj.optString("language", "en"),
+                clues = (0 until cluesArr.length()).map { cluesArr.getString(it) },
+                genres = (0 until genresArr.length()).map { genresArr.getString(it) },
+                directors = (0 until dirsArr.length()).map { dirsArr.getString(it) },
+                votes = mj.optInt("votes", 0)
+            )
+            val impArr = root.optJSONArray("impostors") ?: JSONArray()
+            val votesArr = root.optJSONArray("votes") ?: JSONArray()
+            val elimArr = root.optJSONArray("eliminated") ?: JSONArray()
+            val hintsArr = root.optJSONArray("hints") ?: JSONArray()
+            val scoresObj = root.optJSONObject("scores") ?: JSONObject()
+            val restoredScores = mutableMapOf<Int, Int>()
+            scoresObj.keys().forEach { k ->
+                k.toIntOrNull()?.let { pid -> restoredScores[pid] = scoresObj.optInt(k, 0) }
+            }
+            gameMode = root.optString("gameMode", "movie")
+            wordHint = root.optBoolean("wordHint", true)
+            wordCategory = root.optString("wordCategory", "Random")
+            impostorCount = root.optInt("impostorCount", 1).coerceAtLeast(1)
+            movie = restoredMovie
+            impostors = (0 until impArr.length()).map { impArr.getInt(it) }.toSet()
+            votes = (0 until votesArr.length()).map { votesArr.getInt(it) }
+            eliminated = (0 until elimArr.length()).map { elimArr.getInt(it) }.toSet()
+            hints = (0 until hintsArr.length()).map { hintsArr.getString(it) }
+            startingPlayerIndex = root.optInt("startingPlayerIndex", -1)
+            index = root.optInt("index", 0).coerceIn(0, (playerSlots.size - 1).coerceAtLeast(0))
+            roundsPlayed = root.optInt("roundsPlayed", 0)
+            scores = restoredScores
+            // Never auto-reveal secret card after unlocking / restoring
+            reveal = false
+            // Only restore if user hasn't already navigated away
+            if (screen == "home") {
+                screen = savedScreen
+            }
+        }
     }
 
     fun hasSensitivePassAndPlayOverlayVisible(): Boolean = when {

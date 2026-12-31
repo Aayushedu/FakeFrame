@@ -1,5 +1,6 @@
 package com.fakeframes.game.lan
 
+import com.fakeframes.game.FairImpostorSelector
 import com.fakeframes.game.Movie
 import com.fakeframes.game.PlayerProfile
 import com.fakeframes.game.ProfileFrame
@@ -23,7 +24,8 @@ class LanRoomEngine(
     val pairingPin: String,
     val certSha256Hex: String,
     private val clockNowMs: () -> Long = { System.currentTimeMillis() },
-    private val rng: Random = SecureRandom().asKotlinRandom()
+    private val rng: Random = SecureRandom().asKotlinRandom(),
+    private val impostorSelector: FairImpostorSelector = FairImpostorSelector(rng = rng)
 ) {
     data class HostMember(
         val sessionPlayerId: Int,
@@ -386,7 +388,10 @@ class LanRoomEngine(
         val activeIds = eligibleMembers.map { it.sessionPlayerId }
         val maxImp = ((activeIds.size - 1) / 2).coerceAtLeast(1)
         val impCount = settings.impostorCount.coerceIn(1, maxImp)
-        val impostorIdxSet = activeIds.indices.shuffled(rng).take(impCount).toSet()
+        val impostorIdxSet = impostorSelector.pickImpostorIndices(
+            playerNames = eligibleMembers.map { it.displayName },
+            impostorCount = impCount
+        )
         val impostorIds = impostorIdxSet.map { activeIds[it] }.toSet()
 
         val starterIdx = selectStartingPlayerIndex(activeIds.size, impostorIdxSet, rng).let {
@@ -788,6 +793,7 @@ class LanRoomEngine(
                 lastResult = null
                 prePausePhase = null
                 pauseReason = "Round ended: fewer than ${settings.modeId.minPlayers} players remaining."
+                bumpRevision()
                 return
             }
             if (phase == LanPhase.ROLE_REVEAL && activeConnected.all { it in roleReadySessionIds }) {

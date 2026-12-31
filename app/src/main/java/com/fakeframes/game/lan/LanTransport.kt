@@ -6,9 +6,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
@@ -45,9 +47,11 @@ class LanHostServer(
     }
 
     private val clients = ConcurrentHashMap<Int, ClientHandle>()
+    private val sendQueue = Channel<() -> Unit>(Channel.UNLIMITED)
     private var serverSocket: SSLServerSocket? = null
     private var acceptJob: Job? = null
     private var timerJob: Job? = null
+    private var sendWorkerJob: Job? = null
 
     @Volatile
     var boundPort: Int = 0
@@ -60,6 +64,12 @@ class LanHostServer(
         ss.bind(InetSocketAddress("0.0.0.0", requestedPort))
         serverSocket = ss
         boundPort = ss.localPort
+
+        sendWorkerJob = scope.launch(Dispatchers.IO) {
+            for (task in sendQueue) {
+                runCatching { task() }
+            }
+        }
 
         acceptJob = scope.launch(Dispatchers.IO) {
             while (isActive && !ss.isClosed) {
@@ -125,17 +135,18 @@ class LanHostServer(
         val handle = clients.remove(targetSessionId)
         val out = engine.removePlayerByHost(engine.hostSessionId, targetSessionId)
         if (handle != null) {
-            handle.send(
-                LanEnvelope(
-                    type = LanMessageType.SESSION_CLOSED,
-                    roomId = engine.roomId,
-                    stateRevision = engine.stateRevision,
-                    payload = JSONObject()
-                        .put("code", "removed")
-                        .put("message", "You were removed from the room by the host.")
-                )
+            val env = LanEnvelope(
+                type = LanMessageType.SESSION_CLOSED,
+                roomId = engine.roomId,
+                stateRevision = engine.stateRevision,
+                payload = JSONObject()
+                    .put("code", "removed")
+                    .put("message", "You were removed from the room by the host.")
             )
-            runCatching { handle.socket.close() }
+            sendQueue.trySend {
+                handle.send(env)
+                runCatching { handle.socket.close() }
+            }
         }
         if (out is LanRoomEngine.ActionOutcome.Applied && out.snapshotChanged) {
             broadcastState()
@@ -209,16 +220,22 @@ class LanHostServer(
                 .put("code", "room_closed")
                 .put("message", "Host ended the LAN room.")
         )
-        clients.values.toList().forEach { h ->
-            h.send(closeEnv)
-            runCatching { h.socket.close() }
-        }
+        val activeHandles = clients.values.toList()
         clients.clear()
-        timerJob?.cancel()
-        acceptJob?.cancel()
-        runCatching { serverSocket?.close() }
+        val ss = serverSocket
         serverSocket = null
         boundPort = 0
+        timerJob?.cancel()
+        acceptJob?.cancel()
+        sendWorkerJob?.cancel()
+        sendQueue.close()
+        scope.launch(Dispatchers.IO) {
+            activeHandles.forEach { h ->
+                h.send(closeEnv)
+                runCatching { h.socket.close() }
+            }
+            runCatching { ss?.close() }
+        }
     }
 
     private fun handleIncomingSocket(socket: SSLSocket) {
@@ -498,23 +515,26 @@ class LanHostServer(
             stateRevision = snap.stateRevision,
             payload = snap.toJson()
         )
-        clients.values.toList().forEach { h ->
-            if (excludeSid != null && h.sessionPlayerId == excludeSid) return@forEach
-            if (sendPrivateCards) {
-                val card = engine.privateCardFor(h.sessionPlayerId)
-                if (card != null) {
-                    h.send(
-                        LanEnvelope(
-                            type = LanMessageType.PRIVATE_PLAYER_STATE,
-                            roomId = engine.roomId,
-                            roundId = snap.roundId,
-                            stateRevision = snap.stateRevision,
-                            payload = card.toJson()
-                        )
+        val targets = clients.values.toList().filter { excludeSid == null || it.sessionPlayerId != excludeSid }
+        val payloads = targets.map { h ->
+            val cardEnv = if (sendPrivateCards) {
+                engine.privateCardFor(h.sessionPlayerId)?.let { card ->
+                    LanEnvelope(
+                        type = LanMessageType.PRIVATE_PLAYER_STATE,
+                        roomId = engine.roomId,
+                        roundId = snap.roundId,
+                        stateRevision = snap.stateRevision,
+                        payload = card.toJson()
                     )
                 }
+            } else null
+            Triple(h, cardEnv, pubEnv)
+        }
+        sendQueue.trySend {
+            payloads.forEach { (h, cardEnv, pEnv) ->
+                if (cardEnv != null) h.send(cardEnv)
+                h.send(pEnv)
             }
-            h.send(pubEnv)
         }
         notifyHostListener()
     }
@@ -565,6 +585,10 @@ class LanClientConnection(
     @Volatile
     private var lastStateRevision: Long = -1L
 
+    @Volatile
+    private var lastRoundId: Int = -1
+
+    private val retryWake = Channel<Unit>(Channel.CONFLATED)
     private var connectionJob: Job? = null
 
     fun connect() {
@@ -600,7 +624,11 @@ class LanClientConnection(
 
     fun retryNow() {
         if (!stoppedByUser) {
-            connect()
+            if (connectionJob?.isActive == true) {
+                retryWake.trySend(Unit)
+            } else {
+                connect()
+            }
         }
     }
 
@@ -608,9 +636,31 @@ class LanClientConnection(
 
     fun disconnectAndLeave() {
         stoppedByUser = true
-        sendMessage(LanMessageType.LEAVE_ROOM)
-        closeSocket()
+        retryWake.trySend(Unit)
+        val out = output
+        val sock = socket
+        output = null
+        socket = null
         connectionJob?.cancel()
+        scope.launch(Dispatchers.IO) {
+            if (out != null) {
+                withTimeoutOrNull(400L) {
+                    synchronized(writeLock) {
+                        runCatching {
+                            writeLanFrame(
+                                out,
+                                LanEnvelope(
+                                    type = LanMessageType.LEAVE_ROOM,
+                                    roomId = roomId.orEmpty(),
+                                    actionId = UUID.randomUUID().toString()
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+            runCatching { sock?.close() }
+        }
     }
 
     private fun sendMessage(
@@ -639,6 +689,8 @@ class LanClientConnection(
 
     private suspend fun runConnectLoop() {
         var attempt = 0
+        var disconnectStartMs = 0L
+        val maxReconnectWindowMs = 6L * 60L * 1000L + 30_000L // Survive 5+ min phone lock
         while (!stoppedByUser) {
             var shouldRetry = false
             var authFatal = false
@@ -721,14 +773,18 @@ class LanClientConnection(
                         sessionToken = resp.payload.getString("token")
                         val snap = LanPublicSnapshot.fromJson(resp.payload.getJSONObject("snapshot"))
                         lastStateRevision = snap.stateRevision
+                        lastRoundId = snap.roundId
                         attempt = 0
+                        disconnectStartMs = 0L
                         onJoined(sessionPlayerId, snap, pinnedCertHex)
                     }
                     LanMessageType.RECONNECT_ACCEPTED -> {
                         sessionPlayerId = resp.payload.getInt("sid")
                         val snap = LanPublicSnapshot.fromJson(resp.payload.getJSONObject("snapshot"))
                         lastStateRevision = snap.stateRevision
+                        lastRoundId = snap.roundId
                         attempt = 0
+                        disconnectStartMs = 0L
                         resp.payload.optJSONObject("privateCard")
                             ?.let { LanPrivateRoleCard.fromJson(it) }
                             ?.let { onPrivateCard(it) }
@@ -770,11 +826,15 @@ class LanClientConnection(
                             LanMessageType.LOBBY_STATE -> {
                                 if (env.stateRevision > lastStateRevision) {
                                     lastStateRevision = env.stateRevision
+                                    lastRoundId = maxOf(lastRoundId, env.roundId)
                                     onSnapshot(LanPublicSnapshot.fromJson(env.payload))
                                 }
                             }
                             LanMessageType.PRIVATE_PLAYER_STATE -> {
-                                LanPrivateRoleCard.fromJson(env.payload)?.let { onPrivateCard(it) }
+                                if (env.roundId >= lastRoundId) {
+                                    lastRoundId = env.roundId
+                                    LanPrivateRoleCard.fromJson(env.payload)?.let { onPrivateCard(it) }
+                                }
                             }
                             LanMessageType.SESSION_CLOSED -> {
                                 authFatal = true
@@ -804,7 +864,10 @@ class LanClientConnection(
                 if (stoppedByUser) return
                 // Before initial join succeeds with no token, fail fast instead of endless reconnects on wrong IP
                 if (sessionToken.isBlank()) {
-                    onRejectedOrClosed("unreachable", e.message ?: "Could not reach host on $hostIp:$port.")
+                    onRejectedOrClosed(
+                        "unreachable",
+                        "Could not reach host on $hostIp:$port. If you're on public or college Wi-Fi, client isolation may block LAN—try a personal hotspot."
+                    )
                     return
                 }
                 shouldRetry = true
@@ -813,14 +876,17 @@ class LanClientConnection(
             }
 
             if (!shouldRetry || stoppedByUser) return
-            attempt++
-            if (attempt > 6) {
-                onRejectedOrClosed("reconnect_failed", "Lost connection to host. Please rejoin or check Wi-Fi.")
+            val nowMs = System.currentTimeMillis()
+            if (disconnectStartMs == 0L) disconnectStartMs = nowMs
+            if (nowMs - disconnectStartMs > maxReconnectWindowMs) {
+                onRejectedOrClosed("reconnect_failed", "Lost connection to host for over 6 minutes. Please rejoin.")
                 return
             }
+            attempt++
             onReconnecting(attempt)
-            val backoffMs = minOf(6_000L, 1_000L shl (attempt - 1).coerceAtMost(3))
-            delay(backoffMs)
+            val backoffMs = minOf(8_000L, 1_000L shl (attempt - 1).coerceAtMost(3))
+            // Wake early if user unlocks the phone and triggers retryNow()
+            withTimeoutOrNull(backoffMs) { retryWake.receive() }
         }
     }
 

@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import org.json.JSONObject
+import com.fakeframes.game.FairImpostorSelector
 import com.fakeframes.game.Movie
 import com.fakeframes.game.MovieRepository
 import com.fakeframes.game.PlayerProfile
@@ -123,6 +124,10 @@ class LanSessionController(
     private val discoveryManager: LanNsdDiscoveryManager? = appContext?.let { LanNsdDiscoveryManager(it) }
     private val ticketStore = LanReconnectTicketStore(
         appContext?.getSharedPreferences("lan_reconnect_tmp", Context.MODE_PRIVATE)
+    )
+    private val impostorSelector = FairImpostorSelector(
+        prefs = appContext?.getSharedPreferences("fair_impostor_history", Context.MODE_PRIVATE),
+        prefsKey = "lan_impostor_history_v1"
     )
 
     private var hostServer: LanHostServer? = null
@@ -296,7 +301,8 @@ class LanSessionController(
                     initialRoomName = cleanRoomName,
                     hostProfile = hostProfile,
                     pairingPin = pin,
-                    certSha256Hex = identity.certSha256Hex
+                    certSha256Hex = identity.certSha256Hex,
+                    impostorSelector = impostorSelector
                 ).also {
                     it.updateSettings(it.hostSessionId, seededSettings)
                 }
@@ -318,11 +324,11 @@ class LanSessionController(
                     certSha256 = identity.certSha256Hex
                 )
                 val uri = invite.toUriString()
-                val qr = if (appContext != null) LanQrGenerator.generateBitmap(uri, 520) else null
+                val qr = if (appContext != null) LanQrGenerator.generateBitmap(uri, 768) else null
                 val initSnap = engine.publicSnapshot()
                 lastNsdSignature = Triple(initSnap.members.size, initSnap.isLocked, initSnap.settings.modeId)
                 discoveryManager?.registerHostService(initSnap, boundPort)
-                appContext?.let { LanHostService.start(it, cleanRoomName) }
+                appContext?.let { LanHostService.start(it, cleanRoomName, isHost = true) }
 
                 withContext(Dispatchers.Main.immediate) {
                     hostServer = srv
@@ -580,6 +586,7 @@ class LanSessionController(
                     )
                 } else null
                 if (ticket != null) ticketStore.save(ticket)
+                appContext?.let { LanHostService.start(it, snap.roomName, isHost = false) }
                 scope.launch(Dispatchers.Main.immediate) {
                     localSessionId = sid
                     certSha256 = fp
@@ -651,6 +658,7 @@ class LanSessionController(
             scope = scope,
             onJoined = { _, _, _ -> },
             onSnapshot = { snap ->
+                appContext?.let { LanHostService.start(it, snap.roomName, isHost = false) }
                 scope.launch(Dispatchers.Main.immediate) {
                     localSessionId = ticket.sessionPlayerId
                     certSha256 = ticket.certSha256
@@ -688,6 +696,12 @@ class LanSessionController(
 
     fun retryReconnectNow() {
         clientConn?.retryNow()
+    }
+
+    fun onAppResume() {
+        if (roleMode == LanRoleMode.CLIENT) {
+            clientConn?.retryNow()
+        }
     }
 
     fun setClientLobbyReady(ready: Boolean) {

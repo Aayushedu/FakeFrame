@@ -473,15 +473,22 @@ data class LanInvitePayload(
     val pairingCode: String,
     val certSha256: String
 ) {
+    /**
+     * Compact QR payload (~95 chars instead of ~133 hex chars) using URL-safe Base64 for the
+     * 32-byte certificate SHA-256 fingerprint so QR modules stay larger and lock faster.
+     */
     fun toUriString(): String {
         val enc = { s: String -> URLEncoder.encode(s, StandardCharsets.UTF_8.name()) }
-        return "fakeframe://join?v=$protocolVersion&ip=${enc(hostIp)}&port=$port&room=${enc(roomId)}&pin=${enc(pairingCode)}&fp=${enc(certSha256)}"
+        val fpB64 = hexToBase64Url(certSha256)
+        return "ff://j?v=$protocolVersion&i=${enc(hostIp)}&p=$port&r=${enc(roomId)}&c=${enc(pairingCode)}&f=$fpB64"
     }
 
     companion object {
         fun parse(raw: String): LanInvitePayload? {
             val trimmed = raw.trim()
-            if (!trimmed.startsWith("fakeframe://join?")) return null
+            val isCompact = trimmed.startsWith("ff://j?")
+            val isLegacy = trimmed.startsWith("fakeframe://join?")
+            if (!isCompact && !isLegacy) return null
             val query = trimmed.substringAfter("?")
             val params = mutableMapOf<String, String>()
             query.split("&").forEach { pair ->
@@ -493,15 +500,79 @@ data class LanInvitePayload(
                 }
             }
             val ver = params["v"]?.toIntOrNull() ?: return null
-            val ip = params["ip"]?.trim().orEmpty()
-            val port = params["port"]?.toIntOrNull() ?: return null
-            val room = params["room"]?.trim().orEmpty()
-            val pin = params["pin"]?.filter { it.isDigit() }.orEmpty()
-            val fp = params["fp"]?.trim()?.lowercase().orEmpty()
-            if (ip.isBlank() || port !in 1..65535 || room.isBlank() || pin.length !in 4..12 || fp.length != 64) {
+            val ip = (params["i"] ?: params["ip"])?.trim().orEmpty()
+            val port = (params["p"] ?: params["port"])?.toIntOrNull() ?: return null
+            val room = (params["r"] ?: params["room"])?.trim().orEmpty()
+            val pin = (params["c"] ?: params["pin"])?.filter { it.isDigit() }.orEmpty()
+            val rawFp = (params["f"] ?: params["fp"])?.trim().orEmpty()
+            val fpHex = if (rawFp.length == 64) {
+                rawFp.lowercase()
+            } else {
+                base64UrlToHex(rawFp) ?: ""
+            }
+            if (ip.isBlank() || port !in 1..65535 || room.isBlank() || pin.length !in 4..12 || fpHex.length != 64) {
                 return null
             }
-            return LanInvitePayload(ver, ip, port, room, pin, fp)
+            return LanInvitePayload(ver, ip, port, room, pin, fpHex)
+        }
+
+        private const val B64_URL = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+
+        private fun hexToBase64Url(hex: String): String {
+            val clean = hex.trim().lowercase()
+            if (clean.length != 64) return clean
+            val bytes = ByteArray(32)
+            for (i in 0 until 32) {
+                bytes[i] = clean.substring(i * 2, i * 2 + 2).toInt(16).toByte()
+            }
+            val out = StringBuilder(44)
+            var i = 0
+            while (i < bytes.size) {
+                val b0 = bytes[i].toInt() and 0xFF
+                val b1 = if (i + 1 < bytes.size) bytes[i + 1].toInt() and 0xFF else 0
+                val b2 = if (i + 2 < bytes.size) bytes[i + 2].toInt() and 0xFF else 0
+                out.append(B64_URL[(b0 ushr 2) and 0x3F])
+                out.append(B64_URL[((b0 shl 4) or (b1 ushr 4)) and 0x3F])
+                if (i + 1 < bytes.size) out.append(B64_URL[((b1 shl 2) or (b2 ushr 6)) and 0x3F])
+                if (i + 2 < bytes.size) out.append(B64_URL[b2 and 0x3F])
+                i += 3
+            }
+            return out.toString()
+        }
+
+        private fun base64UrlToHex(b64: String): String? {
+            if (b64.isBlank()) return null
+            val vals = IntArray(b64.length)
+            for (i in b64.indices) {
+                val ch = b64[i]
+                val v = when (ch) {
+                    in 'A'..'Z' -> ch - 'A'
+                    in 'a'..'z' -> ch - 'a' + 26
+                    in '0'..'9' -> ch - '0' + 52
+                    '-', '+' -> 62
+                    '_', '/' -> 63
+                    else -> return null
+                }
+                vals[i] = v
+            }
+            val bytes = mutableListOf<Byte>()
+            var i = 0
+            while (i + 1 < vals.size) {
+                val v0 = vals[i]
+                val v1 = vals[i + 1]
+                bytes.add(((v0 shl 2) or (v1 ushr 4)).toByte())
+                if (i + 2 < vals.size) {
+                    val v2 = vals[i + 2]
+                    bytes.add((((v1 and 0x0F) shl 4) or (v2 ushr 2)).toByte())
+                    if (i + 3 < vals.size) {
+                        val v3 = vals[i + 3]
+                        bytes.add((((v2 and 0x03) shl 6) or v3).toByte())
+                    }
+                }
+                i += 4
+            }
+            if (bytes.size != 32) return null
+            return bytes.joinToString("") { "%02x".format(it) }
         }
     }
 }
