@@ -2,9 +2,7 @@ package com.fakeframes.game
 
 import android.content.Context
 import android.media.AudioAttributes
-import android.media.AudioManager
 import android.media.SoundPool
-import android.media.ToneGenerator
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
@@ -26,6 +24,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ThreadLocalRandom
 
 enum class HapticEvent {
     TAP,
@@ -83,7 +82,10 @@ class AppFeedbackService(
                     R.raw.sfx_soft_tap,
                     R.raw.sfx_card_flip,
                     R.raw.sfx_wheel_land,
-                    R.raw.sfx_win_fanfare
+                    R.raw.sfx_win_fanfare,
+                    R.raw.sfx_bomb_blast,
+                    R.raw.sfx_buzzer,
+                    R.raw.sfx_urgent_tick
                 )
                 raws.forEach { resId ->
                     sampleIds[resId] = pool.load(context, resId, 1)
@@ -98,6 +100,11 @@ class AppFeedbackService(
         soundPool = null
         sampleIds.clear()
         loadedIds.clear()
+    }
+
+    private fun microPitchRate(baseRate: Float, spread: Float = 0.045f): Float {
+        val offset = (ThreadLocalRandom.current().nextFloat() * 2f - 1f) * spread
+        return (baseRate + offset).coerceIn(0.6f, 1.5f)
     }
 
     private fun playSample(resId: Int, volume: Float = 0.72f, rate: Float = 1f): Boolean {
@@ -115,9 +122,9 @@ class AppFeedbackService(
         if (now - lastSegmentTickMs < 38L) return
         lastSegmentTickMs = now
         if (soundEnabled) {
-            playSample(R.raw.sfx_wheel_tick, volume = 0.58f, rate = speedRate)
+            playSample(R.raw.sfx_wheel_tick, volume = 0.58f, rate = microPitchRate(speedRate, spread = 0.03f))
         }
-        if (hapticsEnabled && !reducedMotion) {
+        if (hapticsEnabled) {
             runCatching {
                 composeHaptics?.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             }
@@ -158,7 +165,7 @@ class AppFeedbackService(
     }
 
     fun haptic(event: HapticEvent) {
-        if (!hapticsEnabled || reducedMotion) return
+        if (!hapticsEnabled) return
         val now = System.currentTimeMillis()
         if (now - lastHapticAtMs < 50L) return
         lastHapticAtMs = now
@@ -220,50 +227,42 @@ class AppFeedbackService(
         runCatching {
             when (event) {
                 HapticEvent.TAP, HapticEvent.SELECT, HapticEvent.SWIPE_STEP, HapticEvent.TILT_SKIP -> {
-                    if (!playSample(R.raw.sfx_soft_tap, volume = 0.50f)) {
+                    if (!playSample(R.raw.sfx_soft_tap, volume = 0.50f, rate = microPitchRate(1.0f, 0.05f))) {
                         view?.playSoundEffect(SoundEffectConstants.CLICK)
                     }
                 }
                 HapticEvent.CARD_FLIP -> {
-                    if (!playSample(R.raw.sfx_card_flip, volume = 0.72f)) {
+                    if (!playSample(R.raw.sfx_card_flip, volume = 0.72f, rate = microPitchRate(1.0f, 0.04f))) {
                         view?.playSoundEffect(SoundEffectConstants.CLICK)
                     }
                 }
                 HapticEvent.WHEEL_LAND -> {
-                    if (!playSample(R.raw.sfx_wheel_land, volume = 0.78f)) {
+                    if (!playSample(R.raw.sfx_wheel_land, volume = 0.78f, rate = microPitchRate(1.0f, 0.03f))) {
                         view?.playSoundEffect(SoundEffectConstants.CLICK)
                     }
                 }
                 HapticEvent.CONFIRM, HapticEvent.SUCCESS, HapticEvent.TILT_CORRECT -> {
-                    if (!playSample(R.raw.sfx_soft_tap, volume = 0.68f, rate = 1.18f)) {
+                    if (!playSample(R.raw.sfx_soft_tap, volume = 0.68f, rate = microPitchRate(1.18f, 0.045f))) {
                         view?.playSoundEffect(SoundEffectConstants.CLICK)
                     }
                 }
                 HapticEvent.WIN -> {
-                    if (!playSample(R.raw.sfx_win_fanfare, volume = 0.80f)) {
-                        val tg = ToneGenerator(AudioManager.STREAM_MUSIC, 34)
-                        tg.startTone(ToneGenerator.TONE_PROP_ACK, 90)
-                        view?.postDelayed({ runCatching { tg.release() } }, 180L) ?: tg.release()
-                    }
+                    playSample(R.raw.sfx_win_fanfare, volume = 0.80f, rate = 1.0f)
                 }
                 HapticEvent.TICK, HapticEvent.BOMB_TICK -> {
-                    val rate = if (event == HapticEvent.BOMB_TICK) 1.25f else 0.95f
-                    if (!playSample(R.raw.sfx_wheel_tick, volume = 0.50f, rate = rate)) {
+                    val base = if (event == HapticEvent.BOMB_TICK) 1.18f else 0.96f
+                    if (!playSample(R.raw.sfx_urgent_tick, volume = if (event == HapticEvent.BOMB_TICK) 0.64f else 0.52f, rate = microPitchRate(base, 0.045f))) {
                         view?.playSoundEffect(SoundEffectConstants.CLICK)
                     }
                 }
                 HapticEvent.BOMB_EXPLODE -> {
-                    val tg = ToneGenerator(AudioManager.STREAM_MUSIC, 48)
-                    tg.startTone(ToneGenerator.TONE_SUP_BUSY, 260)
-                    view?.postDelayed({ runCatching { tg.release() } }, 320L) ?: tg.release()
+                    playSample(R.raw.sfx_bomb_blast, volume = 0.88f, rate = microPitchRate(1.0f, 0.03f))
                 }
                 HapticEvent.SPIN -> {
-                    playSample(R.raw.sfx_wheel_tick, volume = 0.60f, rate = 1.15f)
+                    playSample(R.raw.sfx_wheel_tick, volume = 0.60f, rate = microPitchRate(1.14f, 0.05f))
                 }
                 HapticEvent.ERROR, HapticEvent.BUZZ -> {
-                    val tg = ToneGenerator(AudioManager.STREAM_MUSIC, 34)
-                    tg.startTone(ToneGenerator.TONE_PROP_NACK, 110)
-                    view?.postDelayed({ runCatching { tg.release() } }, 180L) ?: tg.release()
+                    playSample(R.raw.sfx_buzzer, volume = 0.72f, rate = microPitchRate(1.0f, 0.04f))
                 }
             }
         }

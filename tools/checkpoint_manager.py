@@ -65,6 +65,7 @@ CP_ORDER = [
     ("CP52", "Re-package unified release as v2.2.0 (versionCode 4) with combined post-v2.1.0 What's New & verified APKs"),
     ("CP53", "v2.3.0 Goal-First How-to-Play Sheets, Full 49-Game Accuracy Audit & Minor Update Baseline (v2.3.1+)"),
     ("CP54", "Re-version Goal-First 49-Game Rules release cleanly as v2.2.1 (versionCode 5) before v2.3.x minor series"),
+    ("CP55", "v2.3.0 Polish, Custom WAV Audio, GameHub Shortcuts, Native 3D/2D Animations & Visual Toggle"),
 ]
 
 
@@ -251,8 +252,8 @@ def save_all(project_root: Path, state: dict[str, Any]) -> None:
         "## Standing Release & Headroom Policy",
         "",
         "- **Before starting any new improvement or version:** Ensure the previous finished release-ready version has a frozen local Git branch/tag (`release/vX.Y.Z` & `vX.Y.Z`) and an untouched upload folder under `../FakeFrame_vX.Y.Z_upload/` containing its signed `FakeFrame-release.apk`, `latest.json`, `RELEASE_NOTES_*.md`, and clean source archive.",
-        "- **Frozen upload ready now:** `v2.2.1` (`versionCode = 5`) on branch `release/v2.2.1` + `../FakeFrame_v2.2.1_upload/` (built above live GitHub `v2.2.0` / `versionCode = 4`).",
-        "- **Next sequence:** Publish `v2.2.1` (5) -> build/publish minor updates `v2.3.0` (6), `v2.3.1` (7), `v2.3.2` (8)+ sequentially -> reserve `v3.0.0` for completed all-games LAN multiplayer.",
+        "- **Frozen uploads ready now:** `v2.2.1` (`versionCode = 5`) on branch `release/v2.2.1` + `../FakeFrame_v2.2.1_upload/` (built above live GitHub `v2.2.0` / `versionCode = 4`), and `v2.3.0` (`versionCode = 6`) on branch `release/v2.3.0` + `../FakeFrame_v2.3.0_upload/`.",
+        "- **Next sequence:** Publish `v2.2.1` (5) -> publish `v2.3.0` (6) -> build/publish minor updates `v2.3.1` (7), `v2.3.2` (8)+ sequentially -> reserve `v3.0.0` for completed all-games LAN multiplayer.",
         "- Never push to GitHub unprompted; wait for explicit user approval.",
         "",
     ])

@@ -677,6 +677,10 @@ fun resolvePalette(
     }
 
 val LocalFakeFramePalette = staticCompositionLocalOf { MidnightPartyPalette }
+val LocalVisual3dEnabled = staticCompositionLocalOf { true }
+val LocalBatterySaverActive = staticCompositionLocalOf { false }
+val LocalTargetFps = staticCompositionLocalOf { 0 }
+val LocalOnToggleVisual3d = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 fun expressiveCardShape(cornerIndex: Int): Shape {
     val big = 40.dp

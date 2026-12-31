@@ -1,8 +1,10 @@
 package com.fakeframes.game.games
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,10 +15,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -26,11 +30,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -44,6 +56,9 @@ import com.fakeframes.game.PlayerAvatar
 import com.fakeframes.game.PlayerSlot
 import com.fakeframes.game.SizeTokens
 import com.fakeframes.game.Spacing
+import com.fakeframes.game.gl.FakeFrame3DProps
+import com.fakeframes.game.gl.FakeFrame3DScene
+import com.fakeframes.game.gl.FakeFrame3DStage
 
 /**
  * Full-screen 50/50 split-tabletop layout built specifically for two facing players
@@ -221,11 +236,18 @@ fun DuelOrbIndicator(
     modifier: Modifier = Modifier
 ) {
     val p = LocalFakeFramePalette.current
-    val frac = androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (ballOnBottomPlayerA) 1f else -1f,
+    var tossTick by remember { mutableIntStateOf(0) }
+    var initialized by remember { mutableStateOf(false) }
+    LaunchedEffect(ballOnBottomPlayerA) {
+        if (initialized) tossTick++ else initialized = true
+    }
+
+    val frac by animateFloatAsState(
+        targetValue = if (ballOnBottomPlayerA) 1f else 0f,
         animationSpec = if (animationsOn) MotionTokens.bouncySpring() else tween(0),
         label = "duelOrb"
     )
+
     Surface(
         shape = FakeFrameShapes.pill,
         color = p.surfaceHigh,
@@ -235,16 +257,69 @@ fun DuelOrbIndicator(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = Spacing.lg, vertical = Spacing.sm),
+                .padding(horizontal = Spacing.md, vertical = Spacing.xs + 2.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
         ) {
-            Box(
+            FakeFrame3DStage(
+                props = FakeFrame3DProps(
+                    scene = FakeFrame3DScene.ORB,
+                    primaryBool = ballOnBottomPlayerA,
+                    actionTick = tossTick
+                ),
+                interactiveDrag = false,
+                showToggle = false,
                 modifier = Modifier
-                    .size(26.dp)
-                    .graphicsLayer { translationY = frac.value * 4.dp.toPx() }
-                    .clip(CircleShape)
-                    .background(if (ballOnBottomPlayerA) p.mint else p.coral)
+                    .width(86.dp)
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(14.dp)),
+                fallback2D = {
+                    val accent = if (ballOnBottomPlayerA) p.mint else p.coral
+                    val opp = if (ballOnBottomPlayerA) p.coral else p.mint
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val cy = size.height * 0.5f
+                        val pad = 11.dp.toPx()
+                        val trackW = (size.width - pad * 2f).coerceAtLeast(1f)
+                        val curX = pad + trackW * frac.coerceIn(0f, 1f)
+                        // Split-arena track rail with player endpoint halos
+                        drawLine(
+                            color = opp.copy(alpha = 0.35f),
+                            start = Offset(pad, cy),
+                            end = Offset(size.width - pad, cy),
+                            strokeWidth = 3.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f)
+                        )
+                        drawCircle(color = p.coral.copy(alpha = 0.35f), radius = 6.dp.toPx(), center = Offset(pad, cy))
+                        drawCircle(color = p.mint.copy(alpha = 0.35f), radius = 6.dp.toPx(), center = Offset(size.width - pad, cy))
+                        // Comet motion trail (3 staggered fading echoes)
+                        val dir = if (ballOnBottomPlayerA) -1f else 1f
+                        for (t in 1..3) {
+                            val tx = (curX + dir * t * 7.dp.toPx()).coerceIn(pad, size.width - pad)
+                            val tr = (9.5f - t * 2f).dp.toPx()
+                            drawCircle(
+                                color = accent.copy(alpha = (0.32f - t * 0.08f).coerceAtLeast(0.05f)),
+                                radius = tr,
+                                center = Offset(tx, cy)
+                            )
+                        }
+                        // Energy halo + crisp orb core + specular glint
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(accent.copy(alpha = 0.55f), Color.Transparent),
+                                center = Offset(curX, cy),
+                                radius = 16.dp.toPx()
+                            ),
+                            radius = 16.dp.toPx(),
+                            center = Offset(curX, cy)
+                        )
+                        drawCircle(color = accent, radius = 9.5.dp.toPx(), center = Offset(curX, cy))
+                        drawCircle(
+                            color = Color.White.copy(alpha = 0.78f),
+                            radius = 3.dp.toPx(),
+                            center = Offset(curX - 2.5.dp.toPx(), cy - 2.5.dp.toPx())
+                        )
+                    }
+                }
             )
             Text(
                 text = categoryText,
@@ -255,13 +330,6 @@ fun DuelOrbIndicator(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
-            )
-            Box(
-                modifier = Modifier
-                    .size(26.dp)
-                    .graphicsLayer { translationY = frac.value * 4.dp.toPx() }
-                    .clip(CircleShape)
-                    .background(if (ballOnBottomPlayerA) p.mint else p.coral)
             )
         }
     }

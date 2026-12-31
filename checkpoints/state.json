@@ -1,10 +1,10 @@
 {
   "project": "Fake Frame — Offline Malayalam Movie Database Upgrade",
-  "updated_at": "2026-12-27T16:53:10Z",
+  "updated_at": "2026-12-31T14:15:55Z",
   "paused": false,
   "git": {
     "branch": "main",
-    "commit": "2071884",
+    "commit": "ae6c1cd",
     "dirty": true
   },
   "checkpoints": {
@@ -1240,6 +1240,36 @@
       ],
       "errors": [],
       "next_action": "Publish frozen release/v2.2.1 & v2.2.1 to GitHub when ready (even if v2.3.0+ work starts on main), then continue sequentially v2.3.0 (6) -> v2.3.1 (7) -> v2.3.2 (8)+"
+    },
+    "CP55": {
+      "id": "CP55",
+      "title": "v2.3.0 Polish, Custom WAV Audio, GameHub Shortcuts, Native 3D/2D Animations & Visual Toggle",
+      "status": "completed",
+      "updated_at": "2026-12-31T14:15:55Z",
+      "completed_work": [
+        "Fixed reducedMotion haptics suppression, Pass & Play ON_PAUSE reveal hiding (excluding config changes), KeepScreenOnEffect across Bomb/Charades/Forehead/Forbidden/Stopwatch, BarGrowVoteRow GPU graphicsLayer scaling, 48dp touch targets, CancellationException rethrows, TwoTruths draft & round-reset polish, Princess Leia typo fix, and eliminated Kotlin/Compose lint warnings (38 -> 16 warnings, 0 errors)",
+        "Replaced ToneGenerator beeps with custom mono 22050Hz PCM .wav clips (sfx_bomb_blast.wav, sfx_buzzer.wav, sfx_urgent_tick.wav) plus SoundPool microPitchRate variation",
+        "Added GameHub Surprise Me button, Sync Squad pill, and Pinned Favorites filter + strip in HouseRules & GameHubScreen",
+        "Built native OpenGL ES 2.0 3D renderer (FakeFrame3DStage.kt) with theme-matched lighting, drag spring-back release, Battery Saver auto-2D fallback, 3D/2D VisualModeTogglePill in Settings & stages, upgraded 2D Rapid Duel Orb Toss trail, and integrated stages across Pass & Play, Party Wheel, Extra Games & LAN screens",
+        "Updated versionCode=6 / versionName='2.3.0', ReleaseFeatures What's New, README, updates/latest.json, unit/instrumentation tests, and staged ../FakeFrame_v2.3.0_upload/"
+      ],
+      "remaining_work": [],
+      "artifacts": [
+        "../FakeFrame_v2.3.0_upload/FakeFrame-release.apk",
+        "../FakeFrame_v2.3.0_upload/FakeFrame-debug.apk",
+        "../FakeFrame_v2.3.0_upload/latest.json",
+        "../FakeFrame_v2.3.0_upload/RELEASE_NOTES_v2.3.0.md",
+        "../FakeFrame_v2.3.0_upload/FakeFrame-v2.3.0-source.zip",
+        "updates/latest.json"
+      ],
+      "validation": [
+        "80/80 unit tests passed (0 failures, 0 skipped, 0 errors)",
+        "compileDebugAndroidTestKotlin compiled cleanly",
+        "lintDebug: 0 errors, 16 warnings; lintVitalRelease passed",
+        "apksigner verify passed on Release APK (11,496,355 B) and Debug APK (15,852,234 B)"
+      ],
+      "errors": [],
+      "next_action": "User to smoke-test on physical Android phone and push release/v2.2.1 then v2.3.0 to GitHub when ready"
     }
   },
   "metrics": {
@@ -1263,18 +1293,19 @@
     "updated_release_apk_bytes": 9721794,
     "five_games_debug_apk_bytes": 13397871,
     "five_games_release_apk_bytes": 9852866,
-    "unit_tests_passed": 78,
+    "unit_tests_passed": 80,
     "ui_tests_passed": 23,
     "party_pack_games": 13,
     "lint_errors": 0,
     "party_games_count": 49,
     "stage1_lan_unit_tests": 65,
     "stage1_debug_apk_bytes": 18401323,
-    "unit_tests_total": 71,
-    "debug_apk_bytes": 18401323,
-    "version_name": "2.2.1",
-    "version_code": 5,
-    "lint_warnings": 38
+    "unit_tests_total": 80,
+    "debug_apk_bytes": 15852234,
+    "version_name": "2.3.0",
+    "version_code": 6,
+    "lint_warnings": 16,
+    "release_apk_bytes": 11496355
   },
   "changelog": [
     {
@@ -1757,6 +1788,43 @@
         "app/src/androidTest/java/com/fakeframes/game/UpdateAndStarterUiTest.kt",
         "updates/latest.json",
         "tools/checkpoint_manager.py"
+      ]
+    },
+    {
+      "time": "2026-12-31T14:15:55Z",
+      "cp": "CP55",
+      "summary": "Completed v2.3.0 (build 6): OpenGL ES 3D/2D stages + toggle, WAV SFX + pitch variation, GameHub Surprise Me/Sync Squad/Favorites, and polish/privacy fixes.",
+      "files": [
+        "app/build.gradle.kts",
+        "app/src/main/java/com/fakeframes/game/gl/FakeFrame3DStage.kt",
+        "app/src/main/java/com/fakeframes/game/FeedbackServices.kt",
+        "app/src/main/java/com/fakeframes/game/DesignSystem.kt",
+        "app/src/main/java/com/fakeframes/game/Components.kt",
+        "app/src/main/java/com/fakeframes/game/MainActivity.kt",
+        "app/src/main/java/com/fakeframes/game/Screens.kt",
+        "app/src/main/java/com/fakeframes/game/GameState.kt",
+        "app/src/main/java/com/fakeframes/game/PartyMode.kt",
+        "app/src/main/java/com/fakeframes/game/PartyPackScreens.kt",
+        "app/src/main/java/com/fakeframes/game/ExtraGamesEngine.kt",
+        "app/src/main/java/com/fakeframes/game/ExtraGamesScreens.kt",
+        "app/src/main/java/com/fakeframes/game/ReleaseFeatures.kt",
+        "app/src/main/java/com/fakeframes/game/games/HouseRules.kt",
+        "app/src/main/java/com/fakeframes/game/games/GameHubScreen.kt",
+        "app/src/main/java/com/fakeframes/game/games/TabletopLayouts.kt",
+        "app/src/main/java/com/fakeframes/game/games/HiddenRoleAndTeamGames.kt",
+        "app/src/main/java/com/fakeframes/game/games/SpecialGames.kt",
+        "app/src/main/java/com/fakeframes/game/games/AnimationKit.kt",
+        "app/src/main/java/com/fakeframes/game/lan/LanScreens.kt",
+        "app/src/main/java/com/fakeframes/game/lan/LanSessionController.kt",
+        "app/src/main/java/com/fakeframes/game/lan/LanTransport.kt",
+        "app/src/main/java/com/fakeframes/game/Movies.kt",
+        "app/src/main/java/com/fakeframes/game/AppUpdater.kt",
+        "app/src/main/res/raw/sfx_bomb_blast.wav",
+        "app/src/main/res/raw/sfx_buzzer.wav",
+        "app/src/main/res/raw/sfx_urgent_tick.wav",
+        "app/src/main/res/values/colors.xml",
+        "README.md",
+        "updates/latest.json"
       ]
     }
   ],

@@ -247,3 +247,34 @@
   - `app/src/androidTest/java/com/fakeframes/game/UpdateAndStarterUiTest.kt`
   - `updates/latest.json`
   - `tools/checkpoint_manager.py`
+- **2026-12-31T14:15:55Z** [CP55]: Completed v2.3.0 (build 6): OpenGL ES 3D/2D stages + toggle, WAV SFX + pitch variation, GameHub Surprise Me/Sync Squad/Favorites, and polish/privacy fixes.
+  - `app/build.gradle.kts`
+  - `app/src/main/java/com/fakeframes/game/gl/FakeFrame3DStage.kt`
+  - `app/src/main/java/com/fakeframes/game/FeedbackServices.kt`
+  - `app/src/main/java/com/fakeframes/game/DesignSystem.kt`
+  - `app/src/main/java/com/fakeframes/game/Components.kt`
+  - `app/src/main/java/com/fakeframes/game/MainActivity.kt`
+  - `app/src/main/java/com/fakeframes/game/Screens.kt`
+  - `app/src/main/java/com/fakeframes/game/GameState.kt`
+  - `app/src/main/java/com/fakeframes/game/PartyMode.kt`
+  - `app/src/main/java/com/fakeframes/game/PartyPackScreens.kt`
+  - `app/src/main/java/com/fakeframes/game/ExtraGamesEngine.kt`
+  - `app/src/main/java/com/fakeframes/game/ExtraGamesScreens.kt`
+  - `app/src/main/java/com/fakeframes/game/ReleaseFeatures.kt`
+  - `app/src/main/java/com/fakeframes/game/games/HouseRules.kt`
+  - `app/src/main/java/com/fakeframes/game/games/GameHubScreen.kt`
+  - `app/src/main/java/com/fakeframes/game/games/TabletopLayouts.kt`
+  - `app/src/main/java/com/fakeframes/game/games/HiddenRoleAndTeamGames.kt`
+  - `app/src/main/java/com/fakeframes/game/games/SpecialGames.kt`
+  - `app/src/main/java/com/fakeframes/game/games/AnimationKit.kt`
+  - `app/src/main/java/com/fakeframes/game/lan/LanScreens.kt`
+  - `app/src/main/java/com/fakeframes/game/lan/LanSessionController.kt`
+  - `app/src/main/java/com/fakeframes/game/lan/LanTransport.kt`
+  - `app/src/main/java/com/fakeframes/game/Movies.kt`
+  - `app/src/main/java/com/fakeframes/game/AppUpdater.kt`
+  - `app/src/main/res/raw/sfx_bomb_blast.wav`
+  - `app/src/main/res/raw/sfx_buzzer.wav`
+  - `app/src/main/res/raw/sfx_urgent_tick.wav`
+  - `app/src/main/res/values/colors.xml`
+  - `README.md`
+  - `updates/latest.json`

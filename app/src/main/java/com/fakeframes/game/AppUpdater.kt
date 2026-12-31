@@ -12,6 +12,7 @@ import android.provider.Settings
 import androidx.compose.runtime.Immutable
 import androidx.core.content.FileProvider
 import androidx.core.content.edit
+import androidx.core.net.toUri
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -724,7 +725,7 @@ fun openUnknownSourcesSettings(context: Context): Boolean {
     if (Build.VERSION.SDK_INT < 26) return false
     val intent = Intent(
         Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-        Uri.parse("package:${context.packageName}")
+        "package:${context.packageName}".toUri()
     ).apply {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }

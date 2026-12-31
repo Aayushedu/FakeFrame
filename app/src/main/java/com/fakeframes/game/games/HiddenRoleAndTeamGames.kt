@@ -55,6 +55,9 @@ import com.fakeframes.game.ExpressiveSwitchRow
 import com.fakeframes.game.ExpressiveTextAction
 import com.fakeframes.game.FakeFrameShapes
 import com.fakeframes.game.GameState
+import com.fakeframes.game.gl.FakeFrame3DProps
+import com.fakeframes.game.gl.FakeFrame3DScene
+import com.fakeframes.game.gl.FakeFrame3DStage
 import com.fakeframes.game.HandoffPrivacyCard
 import com.fakeframes.game.HapticEvent
 import com.fakeframes.game.LifecycleTimerTicker
@@ -765,9 +768,26 @@ fun HiddenRoleGameScreen(
             HiddenRolePhase.DAY_DEBATE -> {
                 RoundTimerBar(timer = session.dayTimer, animationsOn = animationsOn, feedback = feedback)
                 ExpressiveHeroCard(cornerIndex = 2, containerColor = p.surfaceHighest, blobColor = p.lemon, animationsOn = animationsOn) {
-                    Column(Modifier.fillMaxWidth().padding(Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        SectionLabel("DAY ${session.nightNumber} · TOWN SQUARE", color = p.accentText)
-                        Text(session.morningAnnouncement, style = MaterialTheme.typography.headlineSmall, color = p.text)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(Spacing.xl),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+                    ) {
+                        FakeFrame3DStage(
+                            props = FakeFrame3DProps(
+                                scene = FakeFrame3DScene.COIN,
+                                primaryBool = true,
+                                actionTick = session.nightNumber
+                            ),
+                            interactiveDrag = false,
+                            showToggle = false,
+                            modifier = Modifier.size(64.dp),
+                            fallback2D = {}
+                        )
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                            SectionLabel("DAY ${session.nightNumber} · TOWN SQUARE", color = p.accentText)
+                            Text(session.morningAnnouncement, style = MaterialTheme.typography.headlineSmall, color = p.text)
+                        }
                     }
                 }
                 SectionLabel("ALIVE SQUAD")

@@ -2,6 +2,7 @@ package com.fakeframes.game.lan
 
 import com.fakeframes.game.Movie
 import com.fakeframes.game.PlayerProfile
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -243,6 +244,8 @@ class LanHostServer(
 
             val authMsg = try {
                 readLanFrame(input)
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: LanVersionMismatchException) {
                 writeLanFrame(
                     output,
@@ -792,6 +795,8 @@ class LanClientConnection(
                     pingJob.cancel()
                 }
                 if (!stoppedByUser && !authFatal) shouldRetry = true
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: LanVersionMismatchException) {
                 onRejectedOrClosed("version_mismatch", e.message ?: "Incompatible app version.")
                 return

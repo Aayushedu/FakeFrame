@@ -25,8 +25,8 @@ class ReleaseFeaturesTest {
     fun releasesRegistryHasSectionedChangelogEntries() {
         assertTrue(FAKE_FRAME_RELEASES.isNotEmpty())
         val latest = FAKE_FRAME_RELEASES.first()
-        assertEquals("2.2.1", latest.versionName)
-        assertEquals(5, latest.versionCode)
+        assertEquals("2.3.0", latest.versionName)
+        assertEquals(6, latest.versionCode)
         assertTrue(latest.sections.size >= 3)
         assertTrue(latest.sections.all { it.title.isNotBlank() && it.items.isNotEmpty() })
     }
@@ -38,8 +38,8 @@ class ReleaseFeaturesTest {
         assertTrue(validateFeedbackDraft("", "Timer lags when battery saver is toggled"))
 
         val diag = buildFeedbackDiagnostics(
-            versionName = "2.2.1",
-            versionCode = 5,
+            versionName = "2.3.0",
+            versionCode = 6,
             androidRelease = "15",
             sdkInt = 35,
             deviceName = "Google Pixel",
@@ -47,7 +47,7 @@ class ReleaseFeaturesTest {
             offlineCatalogSize = 720,
             lastScreen = "party_hub"
         )
-        assertTrue(diag.contains("FakeFrames Party v2.2.1 (build 5)"))
+        assertTrue(diag.contains("FakeFrames Party v2.3.0 (build 6)"))
         assertTrue(diag.contains("party_hub"))
 
         val json = JSONObject(
@@ -57,8 +57,8 @@ class ReleaseFeaturesTest {
                 details = "Add woodblock tick",
                 includeDiagnostics = true,
                 diagnosticsBlock = diag,
-                versionName = "2.2.1",
-                versionCode = 5
+                versionName = "2.3.0",
+                versionCode = 6
             )
         )
         assertEquals("feature", json.getString("type"))

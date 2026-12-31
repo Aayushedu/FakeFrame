@@ -1,8 +1,8 @@
 # Fake Frame — Offline Malayalam Database Progress
 
-- **Updated (UTC):** 2026-12-27T16:53:10Z
+- **Updated (UTC):** 2026-12-31T14:15:55Z
 - **Paused:** `False`
-- **Git:** branch=`main`, commit=`2071884`, dirty=`True`
+- **Git:** branch=`main`, commit=`ae6c1cd`, dirty=`True`
 
 ## Checkpoints
 
@@ -787,6 +787,28 @@
   - apksigner verified both Debug & Release v2.2.1 APKs
 - **Next action:** Publish frozen release/v2.2.1 & v2.2.1 to GitHub when ready (even if v2.3.0+ work starts on main), then continue sequentially v2.3.0 (6) -> v2.3.1 (7) -> v2.3.2 (8)+
 
+### CP55 — v2.3.0 Polish, Custom WAV Audio, GameHub Shortcuts, Native 3D/2D Animations & Visual Toggle `[DONE]` (completed)
+- **Last update:** 2026-12-31T14:15:55Z
+- **Completed:**
+  - Fixed reducedMotion haptics suppression, Pass & Play ON_PAUSE reveal hiding (excluding config changes), KeepScreenOnEffect across Bomb/Charades/Forehead/Forbidden/Stopwatch, BarGrowVoteRow GPU graphicsLayer scaling, 48dp touch targets, CancellationException rethrows, TwoTruths draft & round-reset polish, Princess Leia typo fix, and eliminated Kotlin/Compose lint warnings (38 -> 16 warnings, 0 errors)
+  - Replaced ToneGenerator beeps with custom mono 22050Hz PCM .wav clips (sfx_bomb_blast.wav, sfx_buzzer.wav, sfx_urgent_tick.wav) plus SoundPool microPitchRate variation
+  - Added GameHub Surprise Me button, Sync Squad pill, and Pinned Favorites filter + strip in HouseRules & GameHubScreen
+  - Built native OpenGL ES 2.0 3D renderer (FakeFrame3DStage.kt) with theme-matched lighting, drag spring-back release, Battery Saver auto-2D fallback, 3D/2D VisualModeTogglePill in Settings & stages, upgraded 2D Rapid Duel Orb Toss trail, and integrated stages across Pass & Play, Party Wheel, Extra Games & LAN screens
+  - Updated versionCode=6 / versionName='2.3.0', ReleaseFeatures What's New, README, updates/latest.json, unit/instrumentation tests, and staged ../FakeFrame_v2.3.0_upload/
+- **Artifacts:**
+  - `../FakeFrame_v2.3.0_upload/FakeFrame-release.apk`
+  - `../FakeFrame_v2.3.0_upload/FakeFrame-debug.apk`
+  - `../FakeFrame_v2.3.0_upload/latest.json`
+  - `../FakeFrame_v2.3.0_upload/RELEASE_NOTES_v2.3.0.md`
+  - `../FakeFrame_v2.3.0_upload/FakeFrame-v2.3.0-source.zip`
+  - `updates/latest.json`
+- **Validation:**
+  - 80/80 unit tests passed (0 failures, 0 skipped, 0 errors)
+  - compileDebugAndroidTestKotlin compiled cleanly
+  - lintDebug: 0 errors, 16 warnings; lintVitalRelease passed
+  - apksigner verify passed on Release APK (11,496,355 B) and Debug APK (15,852,234 B)
+- **Next action:** User to smoke-test on physical Android phone and push release/v2.2.1 then v2.3.0 to GitHub when ready
+
 ## Metrics
 
 - **raw_imdb_bytes:** `1961897058`
@@ -809,15 +831,16 @@
 - **updated_release_apk_bytes:** `9721794`
 - **five_games_debug_apk_bytes:** `13397871`
 - **five_games_release_apk_bytes:** `9852866`
-- **unit_tests_passed:** `78`
+- **unit_tests_passed:** `80`
 - **ui_tests_passed:** `23`
 - **party_pack_games:** `13`
 - **lint_errors:** `0`
 - **party_games_count:** `49`
 - **stage1_lan_unit_tests:** `65`
 - **stage1_debug_apk_bytes:** `18401323`
-- **unit_tests_total:** `71`
-- **debug_apk_bytes:** `18401323`
-- **version_name:** `2.2.1`
-- **version_code:** `5`
-- **lint_warnings:** `38`
+- **unit_tests_total:** `80`
+- **debug_apk_bytes:** `15852234`
+- **version_name:** `2.3.0`
+- **version_code:** `6`
+- **lint_warnings:** `16`
+- **release_apk_bytes:** `11496355`

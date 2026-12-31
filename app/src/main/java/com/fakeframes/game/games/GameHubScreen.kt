@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -112,10 +114,60 @@ private fun ChevronRightIcon(tint: Color, modifier: Modifier = Modifier) {
     }
 }
 
+@Composable
+private fun PinStarIcon(filled: Boolean, tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val m = size.minDimension
+        val cx = size.width * 0.5f
+        val cy = size.height * 0.5f
+        val outerR = m * 0.42f
+        val innerR = m * 0.19f
+        val star = Path().apply {
+            for (i in 0 until 10) {
+                val r = if (i % 2 == 0) outerR else innerR
+                val a = Math.toRadians(-90.0 + i * 36.0)
+                val x = cx + (r * kotlin.math.cos(a)).toFloat()
+                val y = cy + (r * kotlin.math.sin(a)).toFloat()
+                if (i == 0) moveTo(x, y) else lineTo(x, y)
+            }
+            close()
+        }
+        if (filled) {
+            drawPath(star, color = tint)
+        } else {
+            drawPath(star, color = tint, style = Stroke(width = m * 0.085f, join = StrokeJoin.Round))
+        }
+    }
+}
+
+@Composable
+private fun ShuffleSparkIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val m = size.minDimension
+        val cx = size.width * 0.5f
+        val cy = size.height * 0.5f
+        val outer = m * 0.42f
+        val inner = m * 0.14f
+        val spark = Path().apply {
+            moveTo(cx, cy - outer)
+            lineTo(cx + inner, cy - inner)
+            lineTo(cx + outer, cy)
+            lineTo(cx + inner, cy + inner)
+            lineTo(cx, cy + outer)
+            lineTo(cx - inner, cy + inner)
+            lineTo(cx - outer, cy)
+            lineTo(cx - inner, cy - inner)
+            close()
+        }
+        drawPath(spark, color = tint)
+    }
+}
+
 /**
  * Searchable, filterable 49-game Party Pack hub matching the All-games canvas,
  * while preserving Fake Frame's Home navigation and Settings architecture.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun GameHubScreen(
     s: GameState,
@@ -130,11 +182,13 @@ fun GameHubScreen(
 
     var searchQuery by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf<GameCategory?>(null) }
+    var favoritesOnly by remember { mutableStateOf(false) }
     var activeRuleSheetGame by remember { mutableStateOf<GameDefinition?>(null) }
     var pendingAdultsConfirm by remember { mutableStateOf(false) }
     var showPenaltyDialog by remember { mutableStateOf(false) }
 
-    val filteredGames = remember(searchQuery, selectedCategory, hubState.playersTonight, hubState.contentLevel) {
+    val squadClamped = s.playerSlots.size.coerceIn(2, 20)
+    val baseMatchingGames = remember(searchQuery, selectedCategory, hubState.playersTonight, hubState.contentLevel) {
         allPartyGames.filter {
             it.matchesFilters(
                 query = searchQuery,
@@ -144,6 +198,8 @@ fun GameHubScreen(
             )
         }
     }
+    val pinnedFilteredGames = baseMatchingGames.filter { hubState.isFavorite(it.id) }
+    val filteredGames = if (favoritesOnly) pinnedFilteredGames else baseMatchingGames
 
     val openOrStartGame: (GameDefinition) -> Unit = { game ->
         feedback?.trigger(HapticEvent.TAP)
@@ -153,6 +209,18 @@ fun GameHubScreen(
             onLaunchRoute(game.route)
         } else {
             activeRuleSheetGame = game
+        }
+    }
+
+    val triggerSurprisePick: () -> Unit = {
+        val pool = filteredGames.ifEmpty { baseMatchingGames }
+        if (pool.isNotEmpty()) {
+            feedback?.trigger(HapticEvent.SPIN)
+            val picked = pool[partySecureRng.nextInt(pool.size)]
+            openOrStartGame(picked)
+        } else {
+            feedback?.trigger(HapticEvent.ERROR)
+            showSnackbar?.invoke("No games match these filters yet.", null, null)
         }
     }
 
@@ -295,20 +363,12 @@ fun GameHubScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Spacing.md)
                 ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = "PLAYERS TONIGHT",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = p.textMuted
-                        )
-                        if (hubState.playersTonight != s.playerSlots.size) {
-                            Text(
-                                text = "Active squad: ${s.playerSlots.size} players",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = p.accentText
-                            )
-                        }
-                    }
+                    Text(
+                        text = "PLAYERS TONIGHT",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = p.textMuted,
+                        modifier = Modifier.weight(1f)
+                    )
                     Surface(
                         onClick = {
                             if (hubState.playersTonight > 2) {
@@ -362,6 +422,65 @@ fun GameHubScreen(
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.Bold
                             )
+                        }
+                    }
+                }
+
+                // Quick actions: Surprise Me + Sync Squad pill (when squad differs)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+                ) {
+                    Surface(
+                        onClick = triggerSurprisePick,
+                        shape = FakeFrameShapes.pill,
+                        color = p.coral,
+                        modifier = Modifier
+                            .heightIn(min = SizeTokens.minTouchTarget)
+                            .testTag("hub_surprise_me")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.xs + 2.dp)
+                        ) {
+                            ShuffleSparkIcon(tint = p.onCoral, modifier = Modifier.size(16.dp))
+                            Text(
+                                text = "Surprise Me",
+                                color = p.onCoral,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 1
+                            )
+                        }
+                    }
+
+                    if (hubState.playersTonight != squadClamped) {
+                        Surface(
+                            onClick = {
+                                feedback?.trigger(HapticEvent.CONFIRM)
+                                hubState.updatePlayersTonight(squadClamped)
+                                showSnackbar?.invoke("Synced hub filter to ${s.playerSlots.size} players in squad", null, null)
+                            },
+                            shape = FakeFrameShapes.pill,
+                            color = p.mint,
+                            modifier = Modifier
+                                .heightIn(min = SizeTokens.minTouchTarget)
+                                .testTag("hub_sync_squad")
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.xs),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "Sync Squad (${s.playerSlots.size})",
+                                    color = p.onMint,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }
@@ -422,20 +541,33 @@ fun GameHubScreen(
                 ) {
                     CategoryFilterPill(
                         label = "All",
-                        selected = selectedCategory == null,
+                        selected = !favoritesOnly && selectedCategory == null,
                         animationsOn = animationsOn,
                         onClick = {
                             feedback?.trigger(HapticEvent.SELECT)
+                            favoritesOnly = false
                             selectedCategory = null
                         }
                     )
-                    GameCategory.entries.forEach { cat ->
+                    if (hubState.favoriteCount() > 0) {
                         CategoryFilterPill(
-                            label = cat.label,
-                            selected = selectedCategory == cat,
+                            label = "Favorites (${pinnedFilteredGames.size})",
+                            selected = favoritesOnly,
                             animationsOn = animationsOn,
                             onClick = {
                                 feedback?.trigger(HapticEvent.SELECT)
+                                favoritesOnly = !favoritesOnly
+                            }
+                        )
+                    }
+                    GameCategory.entries.forEach { cat ->
+                        CategoryFilterPill(
+                            label = cat.label,
+                            selected = !favoritesOnly && selectedCategory == cat,
+                            animationsOn = animationsOn,
+                            onClick = {
+                                feedback?.trigger(HapticEvent.SELECT)
+                                favoritesOnly = false
                                 selectedCategory = cat
                             }
                         )
@@ -445,6 +577,56 @@ fun GameHubScreen(
         }
 
         val listItemsBlock: LazyListScope.() -> Unit = {
+            if (!favoritesOnly && pinnedFilteredGames.isNotEmpty()) {
+                item(key = "hub_pinned_favorites") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = Spacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+                    ) {
+                        Text(
+                            text = "PINNED FAVORITES",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = p.accentText
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                        ) {
+                            pinnedFilteredGames.forEach { favGame ->
+                                Surface(
+                                    onClick = { openOrStartGame(favGame) },
+                                    shape = FakeFrameShapes.pill,
+                                    color = p.surfaceHigh,
+                                    border = BorderStroke(1.dp, p.lemon.copy(alpha = 0.65f)),
+                                    modifier = Modifier
+                                        .heightIn(min = SizeTokens.minTouchTarget)
+                                        .testTag("hub_fav_${favGame.id}")
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+                                    ) {
+                                        PinStarIcon(filled = true, tint = p.lemon, modifier = Modifier.size(14.dp))
+                                        Text(
+                                            text = favGame.title,
+                                            color = p.text,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             item(key = "game_night_playlist_banner") {
                 val running = s.gameNightSession.phase == GameNightPhase.RUNNING
                 val curTitle = s.gameNightSession.currentItem?.title
@@ -526,6 +708,7 @@ fun GameHubScreen(
                                 onClick = {
                                     searchQuery = ""
                                     selectedCategory = null
+                                    favoritesOnly = false
                                 }
                             )
                         }
@@ -533,10 +716,16 @@ fun GameHubScreen(
                 }
             } else {
                 itemsIndexed(filteredGames, key = { _, g -> g.id }) { idx, game ->
+                    val pinned = hubState.isFavorite(game.id)
                     GameCatalogRow(
                         game = game,
                         index = idx,
+                        isFavorite = pinned,
                         animationsOn = animationsOn,
+                        onToggleFavorite = {
+                            val nowPinned = hubState.toggleFavorite(game.id)
+                            feedback?.trigger(if (nowPinned) HapticEvent.CONFIRM else HapticEvent.TAP)
+                        },
                         onClick = { openOrStartGame(game) }
                     )
                 }
@@ -732,7 +921,9 @@ private fun CategoryFilterPill(
 private fun GameCatalogRow(
     game: GameDefinition,
     index: Int,
+    isFavorite: Boolean,
     animationsOn: Boolean,
+    onToggleFavorite: () -> Unit,
     onClick: () -> Unit
 ) {
     val p = LocalFakeFramePalette.current
@@ -817,6 +1008,26 @@ private fun GameCatalogRow(
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.ExtraBold,
                             modifier = Modifier.padding(horizontal = Spacing.sm + 2.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+
+                Surface(
+                    onClick = onToggleFavorite,
+                    shape = CircleShape,
+                    color = if (isFavorite) p.lemon.copy(alpha = 0.16f) else Color.Transparent,
+                    modifier = Modifier
+                        .size(SizeTokens.minTouchTarget)
+                        .testTag("hub_pin_${game.id}")
+                        .semantics {
+                            contentDescription = if (isFavorite) "Unpin ${game.title} from favorites" else "Pin ${game.title} to favorites"
+                        }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        PinStarIcon(
+                            filled = isFavorite,
+                            tint = if (isFavorite) p.lemon else p.textMuted,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }

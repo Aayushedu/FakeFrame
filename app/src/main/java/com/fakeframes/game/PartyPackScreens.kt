@@ -6,6 +6,7 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.net.Uri
+import androidx.core.content.edit
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -794,6 +795,8 @@ fun MovieCharadesScreen(
         )
     }
 
+    KeepScreenOnEffect(session.phase == CharadesPhase.PLAYING && session.timer.isRunning)
+
     if (session.phase == CharadesPhase.PLAYING) {
         LifecycleTimerTicker(timer = session.timer, feedback = feedback) {
             session.finishRound(s.playerSlots.size) { playerIdx, pts ->
@@ -1150,6 +1153,8 @@ fun ForeheadGuessScreen(
         )
     }
 
+    KeepScreenOnEffect(session.phase == ForeheadPhase.PLAYING && session.timer.isRunning)
+
     if (session.phase == ForeheadPhase.PLAYING) {
         LifecycleTimerTicker(timer = session.timer, feedback = feedback) {
             session.finishRound(s.playerSlots.size) { playerIdx, pts ->
@@ -1497,6 +1502,8 @@ fun ForbiddenWordsScreen(
     val feedback = LocalFeedback.current
     val session = s.forbiddenSession
     val rng = remember { SecureRandom().asKotlinRandom() }
+
+    KeepScreenOnEffect(session.phase == ForbiddenPhase.PLAYING && session.timer.isRunning)
 
     if (session.phase == ForbiddenPhase.PLAYING) {
         LifecycleTimerTicker(timer = session.timer, feedback = feedback) {
@@ -1902,7 +1909,7 @@ fun MostLikelyToScreen(
         customPrompts = updated
         ioScope.launch(Dispatchers.IO) {
             val customPrefs = appContext.getSharedPreferences("most_likely_custom", Context.MODE_PRIVATE)
-            customPrefs.edit().putString("items", JSONArray(updated).toString()).apply()
+            customPrefs.edit { putString("items", JSONArray(updated).toString()) }
         }
     }
 

@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.util.AtomicFile
 import androidx.compose.runtime.Immutable
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -832,6 +833,8 @@ class MovieRepository(
         try {
             val a = JSONArray(raw)
             (0 until a.length()).map { Movie.parse(a.getJSONObject(it)) }
+        } catch (ce: CancellationException) {
+            throw ce
         } catch (e: Exception) {
             throw IOException("Movie cache could not be read. It has been kept for recovery.", e)
         }

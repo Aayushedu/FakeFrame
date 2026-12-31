@@ -340,4 +340,52 @@ class FortyNineGamesEngineTest {
         val codewords = allPartyGames.first { it.id == "codeword_teams" }.howToPlay.steps.joinToString(" ")
         assertTrue(codewords.contains("Key Shield"))
     }
+
+    @Test
+    fun v23QuickWins_favoritesReducedMotionHapticsAndTwoTruthsReset() {
+        val hub = PartyHubState(null, 4)
+        assertEquals(0, hub.favoriteCount())
+        assertTrue(hub.toggleFavorite("hot_bomb"))
+        assertTrue(hub.isFavorite("hot_bomb"))
+        assertEquals(1, hub.favoriteCount())
+        assertFalse(hub.toggleFavorite("hot_bomb"))
+        assertFalse(hub.isFavorite("hot_bomb"))
+
+        val reducedOnly = resolveEffectivePrefs(
+            AppearanceState(
+                animationsPref = false,
+                visual3dPref = true,
+                hapticsPref = true,
+                soundEffectsPref = true,
+                batterySaverPref = false
+            ),
+            systemAnimationsAllowed = true
+        )
+        assertFalse(reducedOnly.animationsOn)
+        assertFalse(reducedOnly.visual3dOn)
+        assertTrue("Reduced motion must not mute haptics", reducedOnly.hapticsOn)
+
+        val batterySaver = resolveEffectivePrefs(
+            AppearanceState(
+                animationsPref = true,
+                visual3dPref = true,
+                hapticsPref = true,
+                soundEffectsPref = true,
+                batterySaverPref = true
+            ),
+            systemAnimationsAllowed = true
+        )
+        assertFalse(batterySaver.animationsOn)
+        assertFalse("Battery saver must force 2D mode", batterySaver.visual3dOn)
+        assertFalse(batterySaver.hapticsOn)
+        assertFalse(batterySaver.soundEffectsOn)
+
+        val tt = TwoTruthsSession()
+        tt.startMatch(4)
+        tt.currentRound = 2
+        tt.draftStatements = listOf("A", "B", "C")
+        tt.resetToSetup()
+        assertEquals(1, tt.currentRound)
+        assertEquals(listOf("", "", ""), tt.draftStatements)
+    }
 }

@@ -105,6 +105,11 @@ import com.fakeframes.game.HapticEvent
 import com.fakeframes.game.LanguagePicker
 import com.fakeframes.game.LocalFakeFramePalette
 import com.fakeframes.game.LocalFeedback
+import com.fakeframes.game.LocalVisual3dEnabled
+import com.fakeframes.game.VisualModeTogglePill
+import com.fakeframes.game.gl.FakeFrame3DProps
+import com.fakeframes.game.gl.FakeFrame3DScene
+import com.fakeframes.game.gl.FakeFrame3DStage
 import com.fakeframes.game.LockRoomIcon
 import com.fakeframes.game.MotionTokens
 import com.fakeframes.game.PinnedScreenScaffold
@@ -1127,25 +1132,31 @@ fun LanLobbyScreen(
             isClose = true,
             onBack = onRequestLeave,
             trailing = {
-                Surface(
-                    shape = FakeFrameShapes.pill,
-                    color = if (snap.isLocked) p.coral.copy(alpha = 0.2f) else p.surface
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-                        modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 2.dp)
+                    VisualModeTogglePill()
+                    Surface(
+                        shape = FakeFrameShapes.pill,
+                        color = if (snap.isLocked) p.coral.copy(alpha = 0.2f) else p.surface
                     ) {
-                        LockRoomIcon(
-                            tint = if (snap.isLocked) p.dangerText else p.successText,
-                            locked = snap.isLocked,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Text(
-                            text = if (snap.isLocked) "Locked" else "Open",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (snap.isLocked) p.dangerText else p.successText
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                            modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 2.dp)
+                        ) {
+                            LockRoomIcon(
+                                tint = if (snap.isLocked) p.dangerText else p.successText,
+                                locked = snap.isLocked,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Text(
+                                text = if (snap.isLocked) "Locked" else "Open",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (snap.isLocked) p.dangerText else p.successText
+                            )
+                        }
                     }
                 }
             }
@@ -1209,6 +1220,23 @@ fun LanLobbyScreen(
                             color = p.coral
                         )
                     }
+                    FakeFrame3DStage(
+                        props = FakeFrame3DProps(
+                            scene = FakeFrame3DScene.LAN_RADAR,
+                            countA = snap.members.size,
+                            primaryBool = snap.isLocked
+                        ),
+                        interactiveDrag = false,
+                        showToggle = false,
+                        modifier = Modifier
+                            .size(70.dp)
+                            .clip(RoundedCornerShape(16.dp)),
+                        fallback2D = {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                WifiLanIcon(tint = p.mint, modifier = Modifier.size(34.dp))
+                            }
+                        }
+                    )
                 }
             }
         }
@@ -2410,13 +2438,19 @@ private fun LanVotingView(
             backDescription = "Leave round",
             onBack = onRequestLeave,
             trailing = {
-                Surface(shape = FakeFrameShapes.pill, color = p.surface) {
-                    Text(
-                        text = "${snap.votesSubmittedCount}/${snap.totalVotersCount} voted",
-                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-                        color = p.accentText,
-                        modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 2.dp)
-                    )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+                ) {
+                    VisualModeTogglePill()
+                    Surface(shape = FakeFrameShapes.pill, color = p.surface) {
+                        Text(
+                            text = "${snap.votesSubmittedCount}/${snap.totalVotersCount} voted",
+                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                            color = p.accentText,
+                            modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 2.dp)
+                        )
+                    }
                 }
             }
         )
@@ -2437,6 +2471,22 @@ private fun LanVotingView(
             val suspectName = snap.members
                 .firstOrNull { it.sessionPlayerId == lan.selectedVoteTargetSid }
                 ?.displayName ?: "Selected player"
+            if (LocalVisual3dEnabled.current) {
+                FakeFrame3DStage(
+                    props = FakeFrame3DProps(
+                        scene = FakeFrame3DScene.LAN_BALLOT,
+                        primaryBool = true,
+                        countA = snap.votesSubmittedCount,
+                        countB = snap.totalVotersCount.coerceAtLeast(1),
+                        actionTick = snap.votesSubmittedCount
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(144.dp)
+                        .clip(expressiveCardShape(2)),
+                    fallback2D = {}
+                )
+            }
             ExpressiveHeroCard(
                 cornerIndex = 2,
                 containerColor = p.surfaceHigh,
@@ -2708,16 +2758,31 @@ private fun LanResultsView(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(Spacing.md)
             ) {
-                if (res.isTie) {
-                    LanTieDuelHero(animationsOn = animationsOn)
-                } else {
-                    WinnerBlobHero(
-                        initial = if (res.crewWin) "C" else "I",
-                        accentColor = heroAccent,
-                        animationsOn = animationsOn,
-                        modifier = Modifier.expressiveOrbGlow(heroAccent, animationsOn)
-                    )
-                }
+                FakeFrame3DStage(
+                    props = FakeFrame3DProps(
+                        scene = if (res.isTie) FakeFrame3DScene.SCALE else FakeFrame3DScene.CROWN,
+                        primaryBool = true,
+                        actionTick = snap.roundId
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(186.dp)
+                        .clip(expressiveCardShape(1)),
+                    fallback2D = {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            if (res.isTie) {
+                                LanTieDuelHero(animationsOn = animationsOn)
+                            } else {
+                                WinnerBlobHero(
+                                    initial = if (res.crewWin) "C" else "I",
+                                    accentColor = heroAccent,
+                                    animationsOn = animationsOn,
+                                    modifier = Modifier.expressiveOrbGlow(heroAccent, animationsOn)
+                                )
+                            }
+                        }
+                    }
+                )
 
                 Text(
                     text = when {

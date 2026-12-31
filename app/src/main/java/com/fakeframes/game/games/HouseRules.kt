@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.core.content.edit
 import com.fakeframes.game.FakeFramePalette
 import java.security.SecureRandom
 import kotlin.random.Random
@@ -135,37 +136,52 @@ class PartyHubState(private val prefs: SharedPreferences? = null, initialPlayers
         prefs?.getStringSet("hub_skip_rules_ids", emptySet())?.forEach { put(it, true) }
     }
 
+    private val favoriteIds = mutableStateMapOf<String, Boolean>().apply {
+        prefs?.getStringSet("hub_favorite_ids", emptySet())?.forEach { put(it, true) }
+    }
+
     fun updatePlayersTonight(count: Int) {
         val clamped = count.coerceIn(2, 20)
         playersTonight = clamped
-        prefs?.edit()?.putInt("hub_players", clamped)?.apply()
+        prefs?.edit { putInt("hub_players", clamped) }
     }
 
     fun setLevel(level: ContentLevel, hostConfirmedAdults: Boolean = false) {
         if (level == ContentLevel.ADULTS) {
             if (!adultsConfirmed && !hostConfirmedAdults) return
             adultsConfirmed = true
-            prefs?.edit()?.putBoolean("hub_adults_confirmed", true)?.apply()
+            prefs?.edit { putBoolean("hub_adults_confirmed", true) }
         }
         contentLevel = level
-        prefs?.edit()?.putString("hub_level", level.id)?.apply()
+        prefs?.edit { putString("hub_level", level.id) }
     }
 
     fun updatePenalty(penalty: GroupPenalty) {
         selectedPenalty = penalty
-        prefs?.edit()?.putString("hub_penalty", penalty.id)?.apply()
+        prefs?.edit { putString("hub_penalty", penalty.id) }
     }
 
     fun shouldSkipRules(gameId: String): Boolean = skippedRuleIds[gameId] == true
 
     fun setSkipRules(gameId: String, skip: Boolean) {
         if (skip) skippedRuleIds[gameId] = true else skippedRuleIds.remove(gameId)
-        prefs?.edit()?.putStringSet("hub_skip_rules_ids", skippedRuleIds.keys.toSet())?.apply()
+        prefs?.edit { putStringSet("hub_skip_rules_ids", skippedRuleIds.keys.toSet()) }
     }
 
     fun resetSkipRules() {
         skippedRuleIds.clear()
-        prefs?.edit()?.putStringSet("hub_skip_rules_ids", emptySet())?.apply()
+        prefs?.edit { putStringSet("hub_skip_rules_ids", emptySet()) }
+    }
+
+    fun isFavorite(gameId: String): Boolean = favoriteIds[gameId] == true
+
+    fun favoriteCount(): Int = favoriteIds.size
+
+    fun toggleFavorite(gameId: String): Boolean {
+        val next = !(favoriteIds[gameId] == true)
+        if (next) favoriteIds[gameId] = true else favoriteIds.remove(gameId)
+        prefs?.edit { putStringSet("hub_favorite_ids", favoriteIds.keys.toSet()) }
+        return next
     }
 
     companion object {

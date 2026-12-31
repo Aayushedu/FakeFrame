@@ -264,4 +264,34 @@ class GameStateTest {
         }.toSet()
         assertEquals(setOf("en", "hi"), pickedLangs)
     }
+
+    @Test
+    fun backgroundHidingClearsSecretsWithoutDroppingTwoTruthsDraftOrStuckScalePhase() {
+        val state = GameState()
+        state.start()
+        state.reveal = true
+        assertTrue(state.hasSensitivePassAndPlayOverlayVisible())
+        state.hideSensitivePassAndPlayOverlaysOnBackground()
+        assertFalse(state.reveal)
+        assertFalse(state.hasSensitivePassAndPlayOverlayVisible())
+
+        state.navigateTo("two_truths")
+        state.twoTruthsSession.startMatch(4)
+        state.twoTruthsSession.inputRevealed = true
+        state.twoTruthsSession.draftStatements = listOf("Fact 1", "Fact 2", "Fib 3")
+        state.twoTruthsSession.draftLieIndex = 2
+        assertTrue(state.hasSensitivePassAndPlayOverlayVisible())
+        state.hideSensitivePassAndPlayOverlaysOnBackground()
+        assertFalse(state.twoTruthsSession.inputRevealed)
+        assertEquals(listOf("Fact 1", "Fact 2", "Fib 3"), state.twoTruthsSession.draftStatements)
+        assertEquals(2, state.twoTruthsSession.draftLieIndex)
+
+        state.navigateTo("secret_scale")
+        state.secretScaleSession.startMatch(NonRepeatingDeck(secretScaleStarterDeck) { it.id }, 3)
+        state.secretScaleSession.revealToClueGiver()
+        assertTrue(state.hasSensitivePassAndPlayOverlayVisible())
+        state.hideSensitivePassAndPlayOverlaysOnBackground()
+        assertFalse(state.secretScaleSession.targetVisibleToGiver)
+        assertEquals(SecretScalePhase.CLUE_HANDOFF, state.secretScaleSession.phase)
+    }
 }

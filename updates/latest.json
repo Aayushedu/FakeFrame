@@ -1,8 +1,8 @@
 {
-  "versionCode": 5,
-  "versionName": "2.2.1",
-  "apkUrl": "https://github.com/Aayushedu/FakeFrame/releases/download/v2.2.1/FakeFrame-release.apk",
-  "notes": "Goal-first How to Play sheets across all 49 games (Goal card placed above numbered steps 1-4), double-checked engine alignment (Forbidden Clues +1/0/0, $20 Budget Draft, Three-Round Charades 3 Words Only, Wink Murder 2s cue, Random Picker modes, and Bluff/Biggest round counts), and compact 48dp bottom rule actions.",
+  "versionCode": 6,
+  "versionName": "2.3.0",
+  "apkUrl": "https://github.com/Aayushedu/FakeFrame/releases/download/v2.3.0/FakeFrame-release.apk",
+  "notes": "Theme-matched OpenGL ES 2.0 3D stages across signature modes, Hot Bomb, Party Wheel, Secret Scale, Stopwatch Impostor & LAN rooms with spring-back drag and 3D/2D toggle (Battery Saver auto-2D); upgraded 2D Rapid Duel Orb Toss trail; custom .wav audio clips with pitch variation; GameHub Surprise Me, Sync Squad & Pinned Favorites; and reduced-motion haptic, background reveal, screen-on & Two Truths fixes.",
   "mandatory": false,
-  "sha256": "0eaaa93b65a10d78e2bef97335eea1afdf5286367589228748e62d4db0118a5e"
+  "sha256": "86ab254cb4ff58fa069aadd802a9865146444e4405dd0d42d45443a1f64be57f"
 }

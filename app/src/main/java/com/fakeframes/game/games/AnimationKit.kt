@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -47,6 +48,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -114,9 +116,9 @@ fun StaggerIn(
 @Composable
 fun DealCard(
     cardKey: Any?,
-    index: Int = 0,
     animationsOn: Boolean,
     modifier: Modifier = Modifier,
+    index: Int = 0,
     content: @Composable () -> Unit
 ) {
     if (!animationsOn) {
@@ -369,8 +371,11 @@ fun BarGrowVoteRow(
             ) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(progress.value)
-                        .fillMaxHeight()
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = progress.value
+                            transformOrigin = TransformOrigin(0f, 0.5f)
+                        }
                         .clip(FakeFrameShapes.pill)
                         .background(if (isWinner) p.coral else p.sky)
                 )

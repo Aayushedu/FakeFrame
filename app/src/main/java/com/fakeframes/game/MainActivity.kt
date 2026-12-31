@@ -87,6 +87,7 @@ import kotlinx.coroutines.withContext
 data class AppearanceState(
     val themeMode: String = "system",
     val animationsPref: Boolean = true,
+    val visual3dPref: Boolean = true,
     val soundEffectsPref: Boolean = true,
     val hapticsPref: Boolean = true,
     val batterySaverPref: Boolean = false,
@@ -100,6 +101,7 @@ data class AppearanceState(
 @Immutable
 data class EffectiveFeedbackPrefs(
     val animationsOn: Boolean,
+    val visual3dOn: Boolean,
     val soundEffectsOn: Boolean,
     val hapticsOn: Boolean,
     val targetFps: Int
@@ -111,13 +113,16 @@ fun resolveEffectivePrefs(
 ): EffectiveFeedbackPrefs = if (appearance.batterySaverPref) {
     EffectiveFeedbackPrefs(
         animationsOn = false,
+        visual3dOn = false,
         soundEffectsOn = false,
         hapticsOn = false,
         targetFps = 60
     )
 } else {
+    val animOn = appearance.animationsPref && systemAnimationsAllowed
     EffectiveFeedbackPrefs(
-        animationsOn = systemAnimationsAllowed,
+        animationsOn = animOn,
+        visual3dOn = appearance.visual3dPref && animOn,
         soundEffectsOn = appearance.soundEffectsPref,
         hapticsOn = appearance.hapticsPref,
         targetFps = appearance.preferredFps
@@ -168,6 +173,7 @@ class AppearanceViewModel(
                 AppearanceState(
                     themeMode = prefs.getString("theme", "system") ?: "system",
                     animationsPref = prefs.getBoolean("animations", true),
+                    visual3dPref = prefs.getBoolean("visual_3d_mode", true),
                     soundEffectsPref = prefs.getBoolean("sound_effects", true),
                     hapticsPref = prefs.getBoolean("haptics", true),
                     batterySaverPref = prefs.getBoolean("battery_saver", false),
@@ -197,6 +203,14 @@ class AppearanceViewModel(
         _state.value = _state.value.copy(animationsPref = enabled)
         viewModelScope.launch(Dispatchers.IO) {
             prefs.edit { putBoolean("animations", enabled) }
+        }
+    }
+
+    fun setVisual3d(enabled: Boolean) {
+        dirtyByUser = true
+        _state.value = _state.value.copy(visual3dPref = enabled)
+        viewModelScope.launch(Dispatchers.IO) {
+            prefs.edit { putBoolean("visual_3d_mode", enabled) }
         }
     }
 
@@ -354,12 +368,15 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         Lifecycle.Event.ON_PAUSE -> {
+                            val hasSensitive = state.lanSession.hasSensitiveOverlayVisible() ||
+                                state.hasSensitivePassAndPlayOverlayVisible()
                             if (Build.VERSION.SDK_INT >= 33) {
-                                this@MainActivity.setRecentsScreenshotEnabled(
-                                    !state.lanSession.hasSensitiveOverlayVisible()
-                                )
+                                this@MainActivity.setRecentsScreenshotEnabled(!hasSensitive)
                             }
-                            state.lanSession.hideSensitiveOverlaysOnBackground()
+                            if (!this@MainActivity.isChangingConfigurations) {
+                                state.lanSession.hideSensitiveOverlaysOnBackground()
+                                state.hideSensitivePassAndPlayOverlaysOnBackground()
+                            }
                         }
                         else -> Unit
                     }
@@ -380,6 +397,10 @@ class MainActivity : ComponentActivity() {
                     animationsOn = effective.animationsOn,
                     animationsPreference = appearance.animationsPref,
                     onAnimationsChange = appearanceVm::setAnimations,
+                    visual3dPreference = appearance.visual3dPref,
+                    onVisual3dChange = appearanceVm::setVisual3d,
+                    visual3dOn = effective.visual3dOn,
+                    effectiveFps = effective.targetFps,
                     soundEffectsPreference = appearance.soundEffectsPref,
                     onSoundEffectsChange = appearanceVm::setSoundEffects,
                     hapticsPreference = appearance.hapticsPref,
@@ -419,6 +440,10 @@ fun Game(
     animationsOn: Boolean = true,
     animationsPreference: Boolean = true,
     onAnimationsChange: (Boolean) -> Unit = {},
+    visual3dPreference: Boolean = true,
+    onVisual3dChange: (Boolean) -> Unit = {},
+    visual3dOn: Boolean = true,
+    effectiveFps: Int = 0,
     soundEffectsPreference: Boolean = true,
     onSoundEffectsChange: (Boolean) -> Unit = {},
     hapticsPreference: Boolean = true,
@@ -508,7 +533,15 @@ fun Game(
 
     CompositionLocalProvider(
         LocalFeedback provides feedback,
-        LocalShowSnackbar provides showSnackbar
+        LocalShowSnackbar provides showSnackbar,
+        LocalVisual3dEnabled provides visual3dOn,
+        LocalBatterySaverActive provides batterySaverPreference,
+        LocalTargetFps provides effectiveFps,
+        LocalOnToggleVisual3d provides {
+            if (!batterySaverPreference) {
+                onVisual3dChange(!visual3dPreference)
+            }
+        }
     ) {
         Surface(
             color = p.bg,
@@ -757,6 +790,8 @@ fun Game(
                                         onHapticsChange = onHapticsChange,
                                         batterySaverPreference = batterySaverPreference,
                                         onBatterySaverChange = onBatterySaverChange,
+                                        visual3dPreference = visual3dPreference,
+                                        onVisual3dChange = onVisual3dChange,
                                         preferredFps = preferredFps,
                                         onPreferredFpsChange = onPreferredFpsChange,
                                         onOpenFeedback = { kind -> s.openFeedback(kind) },

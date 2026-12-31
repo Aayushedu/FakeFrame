@@ -29,8 +29,10 @@ import com.fakeframes.game.games.TeamAndCodewordSession
 import com.fakeframes.game.games.TeamEnginePhase
 import com.fakeframes.game.games.VotingGamePhase
 import com.fakeframes.game.games.VotingGamesSession
+import androidx.core.content.edit
 import com.fakeframes.game.lan.LanPhase
 import com.fakeframes.game.lan.LanSessionController
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -481,11 +483,15 @@ class GameState(
                 if (repo != null) {
                     try {
                         bundledDbReady = repo.isBundledDatabaseAvailable()
+                    } catch (ce: CancellationException) {
+                        throw ce
                     } catch (_: Exception) {
                         bundledDbReady = false
                     }
                     try {
                         cached = repo.load()
+                    } catch (ce: CancellationException) {
+                        throw ce
                     } catch (_: Exception) {
                         cacheError = true
                         message = "Movie cache could not be read. It has been kept for recovery."
@@ -606,7 +612,7 @@ class GameState(
                         .put("avatar", it.avatarIndex)
                 )
             }
-            prefs.edit().putString("players", a.toString()).apply()
+            prefs.edit { putString("players", a.toString()) }
         }
     }
 
@@ -619,13 +625,13 @@ class GameState(
         val snapPopularity = popularityTier
         filterPrefs?.let { prefs ->
             viewModelScope.launch(Dispatchers.IO) {
-                prefs.edit()
-                    .putInt("decade", snapDecade)
-                    .putString("language", snapLang)
-                    .putBoolean("allow_characters", snapChars)
-                    .putInt("clue_count", snapClues)
-                    .putString("popularity_tier", snapPopularity)
-                    .apply()
+                prefs.edit {
+                    putInt("decade", snapDecade)
+                    putString("language", snapLang)
+                    putBoolean("allow_characters", snapChars)
+                    putInt("clue_count", snapClues)
+                    putString("popularity_tier", snapPopularity)
+                }
             }
         }
         recomputeInMemoryStats()
@@ -686,9 +692,7 @@ class GameState(
     fun savePartyPref(editBlock: SharedPreferences.Editor.() -> Unit) {
         val prefs = partyPrefs ?: return
         viewModelScope.launch(Dispatchers.IO) {
-            val ed = prefs.edit()
-            ed.editBlock()
-            ed.apply()
+            prefs.edit { editBlock() }
         }
     }
 
@@ -956,6 +960,50 @@ class GameState(
         screen = "reveal"
     }
 
+    fun hasSensitivePassAndPlayOverlayVisible(): Boolean = when {
+        (screen == "reveal" || screen == "vote") && reveal -> true
+        screen == "likely" && mostLikelySession.revealChoices -> true
+        screen == "prompt_impostor" && (promptImpostorSession.cardRevealed || promptImpostorSession.voteRevealed) -> true
+        screen == "fact_fiction" && (factFictionSession.cardRevealed || factFictionSession.voteRevealed) -> true
+        screen == "stopwatch" && (stopwatchSession.cardRevealed || stopwatchSession.voteRevealed) -> true
+        screen == "two_truths" && (twoTruthsSession.inputRevealed || twoTruthsSession.voterRevealed) -> true
+        screen == "secret_scale" && (secretScaleSession.phase == SecretScalePhase.CLUE_REVEAL || secretScaleSession.targetVisibleToGiver) -> true
+        screen == "wink_murder" && winkMurderSession.phase == WinkMurderPhase.DEAL && winkMurderSession.cardRevealed -> true
+        screen.startsWith("game_card/") && cardDeckSession.subjectAnswerRevealed -> true
+        screen.startsWith("game_vote/") && votingGamesSession.cardRevealed -> true
+        screen.startsWith("game_quick/") && quickFireSession.cardRevealed -> true
+        screen.startsWith("game_intruder/") && intruderGamesSession.revealed -> true
+        screen.startsWith("game_bluff/") && bluffPickSession.revealed -> true
+        screen.startsWith("game_dial/") && dialGridSession.revealed -> true
+        screen.startsWith("game_role/") && hiddenRoleSession.nightCardOpen -> true
+        else -> false
+    }
+
+    fun hideSensitivePassAndPlayOverlaysOnBackground() {
+        reveal = false
+        mostLikelySession.revealChoices = false
+        promptImpostorSession.cardRevealed = false
+        promptImpostorSession.voteRevealed = false
+        factFictionSession.cardRevealed = false
+        factFictionSession.voteRevealed = false
+        stopwatchSession.cardRevealed = false
+        stopwatchSession.voteRevealed = false
+        twoTruthsSession.inputRevealed = false
+        twoTruthsSession.voterRevealed = false
+        secretScaleSession.targetVisibleToGiver = false
+        if (secretScaleSession.phase == SecretScalePhase.CLUE_REVEAL) {
+            secretScaleSession.phase = SecretScalePhase.CLUE_HANDOFF
+        }
+        winkMurderSession.cardRevealed = false
+        cardDeckSession.subjectAnswerRevealed = false
+        votingGamesSession.cardRevealed = false
+        quickFireSession.cardRevealed = false
+        intruderGamesSession.revealed = false
+        bluffPickSession.revealed = false
+        dialGridSession.revealed = false
+        hiddenRoleSession.nightCardOpen = false
+    }
+
     fun isActiveRound(): Boolean = screen in setOf("reveal", "discussion", "vote") ||
         (screen == "charades" && charadesSession.phase in setOf(CharadesPhase.HANDOFF, CharadesPhase.PLAYING)) ||
         (screen == "forehead" && foreheadSession.phase in setOf(ForeheadPhase.HOLD_READY, ForeheadPhase.PLAYING)) ||
@@ -1011,6 +1059,8 @@ class GameState(
             try {
                 val loaded = repository.loadDeckPrompts(deckType, languageFilter, decadeFilter, allInMemory)
                 applyLoadedArcadeDeck(loaded, forCharades)
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: Exception) {
                 arcadeDeckLoading = false
                 arcadeDeckItems = emptyList()
@@ -1170,6 +1220,8 @@ class GameState(
                 }
                 val totalPoolSize = languageCounts[snapshotLang] ?: totalEligible
                 launchReadyRound(selected, maxOf(totalEligible, totalPoolSize))
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: Exception) {
                 isStartingRound = false
                 message = e.message?.takeIf { it.isNotBlank() } ?: "Could not load offline movie pool."
@@ -1256,6 +1308,8 @@ class GameState(
                     "Checked page $libraryPage (${updated.size} cached offline)."
                 }
                 libraryPage = (libraryPage + 1).coerceAtMost(500)
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: Exception) {
                 message = e.message?.takeIf { it.isNotBlank() } ?: "Wikidata download failed."
             } finally {
@@ -1279,6 +1333,8 @@ class GameState(
                 } else {
                     "All ${updated.size} cached movie(s) are up to date."
                 }
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: Exception) {
                 message = e.message?.takeIf { it.isNotBlank() } ?: "Refresh failed. Existing cache preserved."
             } finally {

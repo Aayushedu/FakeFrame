@@ -1,11 +1,7 @@
 package com.fakeframes.game
 
-import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
 import android.os.SystemClock
-import android.view.Window
-import android.view.WindowManager
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -88,16 +84,14 @@ import kotlinx.coroutines.delay
 import java.security.SecureRandom
 import java.util.Locale
 import kotlin.math.abs
+import com.fakeframes.game.gl.FakeFrame3DProps
+import com.fakeframes.game.gl.FakeFrame3DScene
+import com.fakeframes.game.gl.FakeFrame3DStage
+import com.fakeframes.game.LocalVisual3dEnabled
 import kotlin.random.asKotlinRandom
 
 private fun formatSecondsTenth(ms: Long): String =
     String.format(Locale.US, "%.2f s", ms.coerceAtLeast(0L) / 1000.0)
-
-private tailrec fun Context.findActivityWindow(): Window? = when (this) {
-    is Activity -> window
-    is ContextWrapper -> baseContext.findActivityWindow()
-    else -> null
-}
 
 @Composable
 private fun StopwatchAccuracyTimeline(
@@ -376,15 +370,7 @@ fun StopwatchImpostorScreen(
         onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
     }
 
-    val context = LocalContext.current
-    val keepScreenOn = session.phase == StopwatchPhase.PLAY && session.stopwatchRunning
-    DisposableEffect(context, keepScreenOn) {
-        val win = context.findActivityWindow()
-        if (keepScreenOn) win?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        onDispose {
-            if (keepScreenOn) win?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        }
-    }
+    KeepScreenOnEffect(session.phase == StopwatchPhase.PLAY && session.stopwatchRunning)
 
     LaunchedEffect(session.stopwatchRunning) {
         var lastRealMs = SystemClock.elapsedRealtime()
@@ -566,6 +552,21 @@ fun StopwatchImpostorScreen(
                         }
                     }
 
+                    if (LocalVisual3dEnabled.current) {
+                        FakeFrame3DStage(
+                            props = FakeFrame3DProps(
+                                scene = FakeFrame3DScene.GYRO,
+                                primaryBool = session.stopwatchRunning,
+                                actionTick = session.turnIndex
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(148.dp)
+                                .clip(expressiveCardShape(2)),
+                            fallback2D = {}
+                        )
+                    }
+
                     if (!session.stopwatchRunning) {
                         ExpressivePrimaryButton(
                             label = if (session.attemptInvalidated) "Retry blind clock" else "Start blind clock",
@@ -720,6 +721,8 @@ fun HotBombScreen(
     val rng = remember { SecureRandom().asKotlinRandom() }
     val validPlayers = s.hasValidPlayers(2)
 
+    KeepScreenOnEffect(session.phase == HotBombPhase.ACTIVE && session.isRunning)
+
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner, session) {
         val obs = LifecycleEventObserver { _, ev ->
@@ -836,14 +839,28 @@ fun HotBombScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(Spacing.md)
                             ) {
-                                BombFuseVisual(
-                                    fractionRemaining = session.fractionRemaining,
-                                    exploded = false,
-                                    bodyColor = p.coral,
-                                    sparkColor = p.lemon,
-                                    inkColor = p.text,
-                                    animationsOn = animationsOn,
-                                    modifier = Modifier.size(64.dp).graphicsLayer { translationX = passShake.value * 4f }
+                                FakeFrame3DStage(
+                                    props = FakeFrame3DProps(
+                                        scene = FakeFrame3DScene.BOMB,
+                                        primaryFloat = session.fractionRemaining,
+                                        primaryBool = false,
+                                        secondaryBool = session.fractionRemaining < 0.25f,
+                                        actionTick = session.passCount
+                                    ),
+                                    interactiveDrag = false,
+                                    showToggle = false,
+                                    modifier = Modifier.size(64.dp).graphicsLayer { translationX = passShake.value * 4f },
+                                    fallback2D = {
+                                        BombFuseVisual(
+                                            fractionRemaining = session.fractionRemaining,
+                                            exploded = false,
+                                            bodyColor = p.coral,
+                                            sparkColor = p.lemon,
+                                            inkColor = p.text,
+                                            animationsOn = animationsOn,
+                                            modifier = Modifier.size(64.dp)
+                                        )
+                                    }
                                 )
                                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     SectionLabel(prompt.group, color = p.accentText)
@@ -1039,14 +1056,31 @@ fun HotBombScreen(
                     )
                     Box(Modifier.fillMaxWidth().padding(vertical = Spacing.sm), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                            BombFuseVisual(
-                                fractionRemaining = session.fractionRemaining,
-                                exploded = false,
-                                bodyColor = p.coral,
-                                sparkColor = p.lemon,
-                                inkColor = p.text,
-                                animationsOn = animationsOn,
-                                modifier = Modifier.graphicsLayer { translationX = passShake.value * 4f }
+                            FakeFrame3DStage(
+                                props = FakeFrame3DProps(
+                                    scene = FakeFrame3DScene.BOMB,
+                                    primaryFloat = session.fractionRemaining,
+                                    primaryBool = false,
+                                    secondaryBool = session.fractionRemaining < 0.25f,
+                                    actionTick = session.passCount
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(172.dp)
+                                    .clip(expressiveCardShape(0))
+                                    .graphicsLayer { translationX = passShake.value * 4f },
+                                fallback2D = {
+                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        BombFuseVisual(
+                                            fractionRemaining = session.fractionRemaining,
+                                            exploded = false,
+                                            bodyColor = p.coral,
+                                            sparkColor = p.lemon,
+                                            inkColor = p.text,
+                                            animationsOn = animationsOn
+                                        )
+                                    }
+                                }
                             )
                             Surface(shape = FakeFrameShapes.card, color = p.surfaceHigh) {
                                 Column(Modifier.padding(Spacing.lg), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1070,14 +1104,31 @@ fun HotBombScreen(
                 } else {
                     val holder = s.playerSlots.getOrElse(session.holderIndex % s.playerSlots.size.coerceAtLeast(1)) { pA }
                     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
-                        BombFuseVisual(
-                            fractionRemaining = session.fractionRemaining,
-                            exploded = false,
-                            bodyColor = p.coral,
-                            sparkColor = p.lemon,
-                            inkColor = p.text,
-                            animationsOn = animationsOn,
-                            modifier = Modifier.graphicsLayer { translationX = passShake.value * 4f }
+                        FakeFrame3DStage(
+                            props = FakeFrame3DProps(
+                                scene = FakeFrame3DScene.BOMB,
+                                primaryFloat = session.fractionRemaining,
+                                primaryBool = false,
+                                secondaryBool = session.fractionRemaining < 0.25f,
+                                actionTick = session.passCount
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(190.dp)
+                                .clip(expressiveCardShape(0))
+                                .graphicsLayer { translationX = passShake.value * 4f },
+                            fallback2D = {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    BombFuseVisual(
+                                        fractionRemaining = session.fractionRemaining,
+                                        exploded = false,
+                                        bodyColor = p.coral,
+                                        sparkColor = p.lemon,
+                                        inkColor = p.text,
+                                        animationsOn = animationsOn
+                                    )
+                                }
+                            }
                         )
                         ExpressiveHeroCard(cornerIndex = 0, containerColor = p.surfaceHigh, blobColor = p.coral, animationsOn = animationsOn) {
                             Column(Modifier.fillMaxWidth().padding(Spacing.xl), verticalArrangement = Arrangement.spacedBy(Spacing.sm), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1143,7 +1194,23 @@ fun HotBombScreen(
                 val caught = s.playerSlots.getOrElse(session.holderIndex % s.playerSlots.size.coerceAtLeast(1)) { PlayerSlot(1, "Player 1") }
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Spacing.lg)) {
                     if (session.roundWinnerIndex >= 0) ConfettiOverlay(animationsOn = animationsOn)
-                    BombFuseVisual(fractionRemaining = 0f, exploded = true, bodyColor = p.coral, sparkColor = p.lemon, inkColor = p.text, animationsOn = animationsOn)
+                    FakeFrame3DStage(
+                        props = FakeFrame3DProps(
+                            scene = FakeFrame3DScene.BOMB,
+                            primaryFloat = 0f,
+                            primaryBool = true,
+                            actionTick = session.passCount + 1
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(196.dp)
+                            .clip(expressiveCardShape(1)),
+                        fallback2D = {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                BombFuseVisual(fractionRemaining = 0f, exploded = true, bodyColor = p.coral, sparkColor = p.lemon, inkColor = p.text, animationsOn = animationsOn)
+                            }
+                        }
+                    )
                     Text("BOOM!", style = MaterialTheme.typography.displayLarge, color = p.dangerText)
                     val winner = s.playerSlots.getOrNull(session.roundWinnerIndex)
                     Text(
@@ -2879,10 +2946,10 @@ fun TwoTruthsScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
                 } else {
-                    var s1 by remember(session.currentRound, session.storytellerIndex) { mutableStateOf("") }
-                    var s2 by remember(session.currentRound, session.storytellerIndex) { mutableStateOf("") }
-                    var s3 by remember(session.currentRound, session.storytellerIndex) { mutableStateOf("") }
-                    var lieIdx by remember(session.currentRound, session.storytellerIndex) { mutableIntStateOf(2) }
+                    val s1 = session.draftStatements.getOrElse(0) { "" }
+                    val s2 = session.draftStatements.getOrElse(1) { "" }
+                    val s3 = session.draftStatements.getOrElse(2) { "" }
+                    val lieIdx = session.draftLieIndex
                     var reviewConfirm by remember(session.currentRound, session.storytellerIndex) { mutableStateOf(false) }
 
                     if (session.showIdeaPrompts) {
@@ -2892,10 +2959,11 @@ fun TwoTruthsScreen(
                             color = p.textMuted
                         )
                     }
-                    listOf(0 to Triple(s1, { v: String -> if (v.length <= 120) s1 = v }, "Statement #1"),
-                        1 to Triple(s2, { v: String -> if (v.length <= 120) s2 = v }, "Statement #2"),
-                        2 to Triple(s3, { v: String -> if (v.length <= 120) s3 = v }, "Statement #3")
-                    ).forEach { (idx, item) ->
+                    listOf(
+                        0 to Triple(s1, { v: String -> if (v.length <= 120) session.draftStatements = listOf(v, s2, s3) }, "Statement #1"),
+                        1 to Triple(s2, { v: String -> if (v.length <= 120) session.draftStatements = listOf(s1, v, s3) }, "Statement #2"),
+                        2 to Triple(s3, { v: String -> if (v.length <= 120) session.draftStatements = listOf(s1, s2, v) }, "Statement #3")
+                    ).forEach { (_, item) ->
                         val (value, onChange, hint) = item
                         TextField(
                             value = value,
@@ -2913,25 +2981,25 @@ fun TwoTruthsScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
-                    SectionLabel("WHICH ONE IS THE LIE? (PRIVATE)")
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-                        listOf(0 to "#1 is Lie", 1 to "#2 is Lie", 2 to "#3 is Lie").forEach { (idx, lbl) ->
-                            ExpressiveChip(
-                                label = lbl,
-                                selected = lieIdx == idx,
-                                selectedColor = p.pink,
-                                selectedContentColor = p.onPink,
-                                animationsOn = animationsOn,
-                                onClick = {
-                                    lieIdx = idx
-                                    reviewConfirm = false
-                                },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
                     val allFilled = s1.isNotBlank() && s2.isNotBlank() && s3.isNotBlank()
                     if (!reviewConfirm) {
+                        SectionLabel("WHICH ONE IS THE LIE? (PRIVATE)")
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                            listOf(0 to "#1 is Lie", 1 to "#2 is Lie", 2 to "#3 is Lie").forEach { (idx, lbl) ->
+                                ExpressiveChip(
+                                    label = lbl,
+                                    selected = lieIdx == idx,
+                                    selectedColor = p.pink,
+                                    selectedContentColor = p.onPink,
+                                    animationsOn = animationsOn,
+                                    onClick = {
+                                        session.draftLieIndex = idx
+                                        reviewConfirm = false
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                        }
                         ExpressivePrimaryButton(
                             label = "Lock & hide lie before reveal",
                             containerColor = p.coral,
@@ -2999,8 +3067,18 @@ fun TwoTruthsScreen(
             }
 
             TwoTruthsPhase.VOTE -> {
-                val voterIdx = session.activeVoterIndex ?: return@PinnedScreenScaffold
-                val voter = s.playerSlots.getOrElse(voterIdx) { return@PinnedScreenScaffold }
+                val voterIdx = session.activeVoterIndex
+                val voter = voterIdx?.let { s.playerSlots.getOrNull(it) }
+                if (voter == null) {
+                    ExpressivePrimaryButton(
+                        label = "Reveal Lie & Results",
+                        containerColor = p.coral,
+                        contentColor = p.onCoral,
+                        animationsOn = animationsOn,
+                        onClick = { session.phase = TwoTruthsPhase.RESULT }
+                    )
+                    return@PinnedScreenScaffold
+                }
                 if (!session.voterRevealed) {
                     HandoffPrivacyCard(
                         badgeLabel = "LIE VOTE ${session.voteCursor + 1}/${session.voteOrder.size}",
@@ -3350,14 +3428,28 @@ fun SecretScaleScreen(
                     RoundTimerBar(timer = session.discussionTimer, animationsOn = animationsOn, feedback = feedback)
                 }
                 SectionLabel("${giver.name.uppercase()} GAVE A CLUE · DIAL YOUR GUESS", color = p.infoText)
-                SpectrumDialCanvas(
-                    guessValue = session.guessValue,
-                    targetValue = null,
-                    revealTarget = false,
-                    leftLabel = pair.leftLabel,
-                    rightLabel = pair.rightLabel,
-                    animationsOn = animationsOn,
-                    modifier = Modifier.weight(1f, fill = false)
+                FakeFrame3DStage(
+                    props = FakeFrame3DProps(
+                        scene = FakeFrame3DScene.GAUGE,
+                        primaryFloat = session.guessValue / 100f,
+                        secondaryFloat = 0f,
+                        primaryBool = false
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(196.dp)
+                        .clip(expressiveCardShape(1)),
+                    fallback2D = {
+                        SpectrumDialCanvas(
+                            guessValue = session.guessValue,
+                            targetValue = null,
+                            revealTarget = false,
+                            leftLabel = pair.leftLabel,
+                            rightLabel = pair.rightLabel,
+                            animationsOn = animationsOn,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 )
                 SecretScaleSpectrumBar(
                     leftLabel = pair.leftLabel,
@@ -3406,13 +3498,28 @@ fun SecretScaleScreen(
             SecretScalePhase.REVEAL -> {
                 val pair = session.currentScale ?: return@PinnedScreenScaffold
                 if (session.lastPoints >= 3) ConfettiOverlay(animationsOn = animationsOn)
-                SpectrumDialCanvas(
-                    guessValue = session.guessValue,
-                    targetValue = session.secretTarget,
-                    revealTarget = true,
-                    leftLabel = pair.leftLabel,
-                    rightLabel = pair.rightLabel,
-                    animationsOn = animationsOn
+                FakeFrame3DStage(
+                    props = FakeFrame3DProps(
+                        scene = FakeFrame3DScene.GAUGE,
+                        primaryFloat = session.guessValue / 100f,
+                        secondaryFloat = session.secretTarget / 100f,
+                        primaryBool = true,
+                        actionTick = session.currentRound
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(196.dp)
+                        .clip(expressiveCardShape(1)),
+                    fallback2D = {
+                        SpectrumDialCanvas(
+                            guessValue = session.guessValue,
+                            targetValue = session.secretTarget,
+                            revealTarget = true,
+                            leftLabel = pair.leftLabel,
+                            rightLabel = pair.rightLabel,
+                            animationsOn = animationsOn
+                        )
+                    }
                 )
                 ResultPop(popKey = "${session.currentRound}_${session.lastPoints}", animationsOn = animationsOn) {
                     ExpressiveHeroCard(cornerIndex = 3, containerColor = p.surfaceHigh, blobColor = if (session.lastPoints > 0) p.mint else p.pink, animationsOn = animationsOn) {

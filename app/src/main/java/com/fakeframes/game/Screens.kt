@@ -98,6 +98,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import java.util.Locale
+import com.fakeframes.game.gl.FakeFrame3DProps
+import com.fakeframes.game.gl.FakeFrame3DScene
+import com.fakeframes.game.gl.FakeFrame3DStage
+import com.fakeframes.game.LocalVisual3dEnabled
 import kotlin.math.atan2
 
 // ---------------------------- Shared Headers ----------------------------
@@ -204,7 +208,7 @@ fun HomeScreen(
                 shape = FakeFrameShapes.pill,
                 color = p.surface,
                 modifier = Modifier
-                    .size(44.dp)
+                    .size(SizeTokens.minTouchTarget)
                     .clip(FakeFrameShapes.pill)
                     .clickable {
                         feedback?.trigger(HapticEvent.TAP)
@@ -1116,24 +1120,42 @@ fun SetupScreen(
             backDescription = "Back to Home",
             onBack = { s.navigateTo("home") },
             trailing = {
-                Surface(
-                    shape = FakeFrameShapes.pill,
-                    color = p.surface,
-                    modifier = Modifier
-                        .size(SizeTokens.iconControl)
-                        .clip(FakeFrameShapes.pill)
-                        .clickable {
-                            feedback?.trigger(HapticEvent.TAP)
-                            onShowHelp(s.gameMode)
-                        }
-                        .semantics { contentDescription = "How to play" }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        HelpQuestionIcon(tint = p.text, modifier = Modifier.size(22.dp))
+                    VisualModeTogglePill()
+                    Surface(
+                        shape = FakeFrameShapes.pill,
+                        color = p.surface,
+                        modifier = Modifier
+                            .size(SizeTokens.iconControl)
+                            .clip(FakeFrameShapes.pill)
+                            .clickable {
+                                feedback?.trigger(HapticEvent.TAP)
+                                onShowHelp(s.gameMode)
+                            }
+                            .semantics { contentDescription = "How to play" }
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            HelpQuestionIcon(tint = p.text, modifier = Modifier.size(22.dp))
+                        }
                     }
                 }
             }
         )
+
+        if (s.gameMode == "movie" && LocalVisual3dEnabled.current) {
+            FakeFrame3DStage(
+                props = FakeFrame3DProps(scene = FakeFrame3DScene.CLAPPER),
+                showToggle = false,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(126.dp)
+                    .clip(expressiveCardShape(2)),
+                fallback2D = {}
+            )
+        }
 
         SquadEditorSection(
             s = s,
@@ -1663,7 +1685,8 @@ fun RevealScreen(
                 title = "Player ${s.index + 1} of ${s.playerSlots.size}",
                 backDescription = "Leave round",
                 isClose = true,
-                onBack = onRequestLeave
+                onBack = onRequestLeave,
+                trailing = { VisualModeTogglePill() }
             )
 
             LinearProgressIndicator(
@@ -1693,6 +1716,27 @@ fun RevealScreen(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+            }
+
+            if (LocalVisual3dEnabled.current) {
+                FakeFrame3DStage(
+                    props = FakeFrame3DProps(
+                        scene = FakeFrame3DScene.CARD,
+                        primaryBool = showBackFace,
+                        secondaryBool = showBackFace && isImpostor,
+                        labelA = activePlayer.name,
+                        labelB = if (showBackFace) {
+                            if (isImpostor) "IMPOSTOR" else formatMovieTitleYear(currentMovie).take(22)
+                        } else "",
+                        actionTick = s.index
+                    ),
+                    showToggle = false,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(176.dp)
+                        .clip(expressiveCardShape(1)),
+                    fallback2D = {}
+                )
             }
 
             Box(
@@ -2458,11 +2502,26 @@ fun ResultScreen(s: GameState, animationsOn: Boolean) {
                     )
                 }
 
-                WinnerBlobHero(
-                    initial = heroInitial,
-                    accentColor = heroAccent,
-                    animationsOn = animationsOn,
-                    modifier = Modifier.expressiveOrbGlow(heroAccent, animationsOn)
+                FakeFrame3DStage(
+                    props = FakeFrame3DProps(
+                        scene = if (tie) FakeFrame3DScene.SCALE else FakeFrame3DScene.CROWN,
+                        primaryBool = true,
+                        actionTick = s.roundsPlayed
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(186.dp)
+                        .clip(expressiveCardShape(2)),
+                    fallback2D = {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            WinnerBlobHero(
+                                initial = heroInitial,
+                                accentColor = heroAccent,
+                                animationsOn = animationsOn,
+                                modifier = Modifier.expressiveOrbGlow(heroAccent, animationsOn)
+                            )
+                        }
+                    }
                 )
 
                 Text(
@@ -2605,6 +2664,8 @@ fun ThemesAndSettingsScreen(
     onHapticsChange: (Boolean) -> Unit,
     batterySaverPreference: Boolean = false,
     onBatterySaverChange: (Boolean) -> Unit = {},
+    visual3dPreference: Boolean = true,
+    onVisual3dChange: (Boolean) -> Unit = {},
     preferredFps: Int = 0,
     onPreferredFpsChange: (Int) -> Unit = {},
     onOpenFeedback: (FeedbackKind) -> Unit = { s.openFeedback(it) },
@@ -2940,6 +3001,26 @@ fun ThemesAndSettingsScreen(
                     animationsOn = animationsOn,
                     containerColor = Color.Transparent,
                     onCheckedChange = onBatterySaverChange
+                )
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = Spacing.lg)
+                        .height(1.dp)
+                        .background(p.outline.copy(alpha = 0.16f))
+                )
+                ExpressiveSwitchRow(
+                    title = "3D visual effects",
+                    subtitle = if (batterySaverPreference) {
+                        "Paused while Battery Saver is active (2D mode)"
+                    } else {
+                        "Render real-time OpenGL 3D cards, bombs, wheels & trophies"
+                    },
+                    checked = visual3dPreference && !batterySaverPreference,
+                    animationsOn = animationsOn,
+                    enabled = !batterySaverPreference,
+                    containerColor = Color.Transparent,
+                    onCheckedChange = onVisual3dChange
                 )
                 Box(
                     Modifier

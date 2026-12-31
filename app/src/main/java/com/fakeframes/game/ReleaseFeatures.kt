@@ -97,6 +97,39 @@ data class WhatsNewRelease(
 
 internal val FAKE_FRAME_RELEASES: List<WhatsNewRelease> = listOf(
     WhatsNewRelease(
+        versionCode = 6,
+        versionName = "2.3.0",
+        headline = "What's New in v2.3.0",
+        subtitle = "3D & 2D game stages, custom WAV audio, GameHub shortcuts & polish fixes.",
+        sections = listOf(
+            WhatsNewSection(
+                title = "3D & 2D Animations",
+                badge = "VISUALS",
+                items = listOf(
+                    "Added real-time theme-matched OpenGL ES 2.0 3D stages across Movie Impostor cards, Hot Bomb fuses & shrapnel blasts, Party Wheel, Clapperboard, Crown/Tie Scale trophies, Orbital Duel Toss, Blind Stopwatch Gyro, Secret Scale Dial, Village Moon/Sun Coin, LAN Radar, and Ballot Box.",
+                    "Drag any 3D stage to inspect angles with smooth spring-back release, plus a full-span 2D Orbital Duel Toss trail in Rapid Duel.",
+                    "Added a 3D / 2D visual toggle in Settings and on-stage corners—automatically stepping back to 2D while Battery Saver is active."
+                )
+            ),
+            WhatsNewSection(
+                title = "Audio & Party Hub Quick Wins",
+                badge = "EXPERIENCE",
+                items = listOf(
+                    "Replaced synthetic tone beeps with custom .wav sound clips (Bomb blast, Buzzer, Urgent tick) and subtle pitch micro-variation.",
+                    "Added Surprise Me randomizer, Sync Squad pill, and Pinned Favorites filter & strip inside the 49-game Party Pack hub."
+                )
+            ),
+            WhatsNewSection(
+                title = "Polish & Privacy Fixes",
+                badge = "STABILITY",
+                items = listOf(
+                    "Fixed haptics staying enabled when Animations/Reduced Motion is off (Battery Saver still mutes animations, sound, and haptics together).",
+                    "Auto-hid Pass & Play reveal overlays on app backgrounding, kept the screen awake during Bomb/Charades/Forehead/Forbidden/Stopwatch rounds, hardened coroutine cancellation handling, bumped header targets to 48dp, and refined Two Truths draft handling."
+                )
+            )
+        )
+    ),
+    WhatsNewRelease(
         versionCode = 5,
         versionName = "2.2.1",
         headline = "What's New in v2.2.1",
@@ -487,7 +520,7 @@ fun HomeWhatsNewTogglePill(
             color = if (showingWhatsNew) p.lemon else p.outline.copy(alpha = 0.28f)
         ),
         modifier = modifier
-            .heightIn(min = 44.dp)
+            .heightIn(min = SizeTokens.minTouchTarget)
             .pressScale(interactionSource, animationsOn)
             .clip(FakeFrameShapes.pill)
             .clickable(
@@ -1308,7 +1341,7 @@ fun FeedbackScreen(
                                             shape = FakeFrameShapes.pill,
                                             color = p.surface,
                                             modifier = Modifier
-                                                .size(32.dp)
+                                                .size(SizeTokens.minTouchTarget)
                                                 .semantics { contentDescription = "Remove screenshot ${item.displayName}" }
                                         ) {
                                             Box(contentAlignment = Alignment.Center) {

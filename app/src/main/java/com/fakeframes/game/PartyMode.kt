@@ -38,6 +38,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.input.pointer.pointerInput
+import com.fakeframes.game.gl.FakeFrame3DProps
+import com.fakeframes.game.gl.FakeFrame3DScene
+import com.fakeframes.game.gl.FakeFrame3DStage
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -947,6 +950,20 @@ fun PartyMode(
                         )
                     }
                     else -> {
+                        FakeFrame3DStage(
+                            props = FakeFrame3DProps(
+                                scene = FakeFrame3DScene.WHEEL,
+                                primaryFloat = wheelAngle.value,
+                                countA = wheelPlayers.size.coerceIn(2, 8),
+                                wheelSliceColors = wheelPlayers.map { slot ->
+                                    wheelPalette[slot.colorIndex.mod(wheelPalette.size)].fill
+                                }
+                            ),
+                            interactiveDrag = !spinning,
+                            modifier = Modifier
+                                .size(258.dp)
+                                .clip(expressiveCardShape(1))
+                        ) {
                         Box(contentAlignment = Alignment.Center) {
                     Box(
                         Modifier
@@ -1085,7 +1102,8 @@ fun PartyMode(
                                 }
                             }
                     )
-                }
+                        }
+                        }
 
                 ExpressivePrimaryButton(
                     label = if (spinning) "Spinning…" else "Spin for a player",

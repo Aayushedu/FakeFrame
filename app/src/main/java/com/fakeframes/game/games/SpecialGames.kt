@@ -49,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CancellationException
 import com.fakeframes.game.ConfettiOverlay
 import com.fakeframes.game.CountdownRing
 import com.fakeframes.game.EqualScoreboardGrid
@@ -118,7 +119,7 @@ object SpecialGamesBanks {
         listOf("Hermione Granger", "Black Widow", "Wonder Woman"),
         listOf("Aragorn", "Legolas", "Geralt of Rivia"),
         listOf("Loki", "Jack Sparrow", "Deadpool"),
-        listOf("Princes Leia", "Katniss Everdeen", "Rey"),
+        listOf("Princess Leia", "Katniss Everdeen", "Rey"),
         listOf("Darth Vader", "Thanos", "Sauron"),
         listOf("James Bond", "Ethan Hunt", "John Wick"),
         listOf("Yoda", "Groot", "Rocket Raccoon"),
@@ -283,6 +284,8 @@ fun SpecialGameScreen(
                     delay(ms)
                     track.stop()
                     track.release()
+                } catch (ce: CancellationException) {
+                    throw ce
                 } catch (_: Exception) {
                     withContext(Dispatchers.Main) {
                         session.micStatusError = "Audio playback unavailable on this device."
@@ -321,6 +324,8 @@ fun SpecialGameScreen(
                         val read = rec.read(tmp, 0, tmp.size)
                         for (i in 0 until read.coerceAtLeast(0)) collected.add(tmp[i])
                     }
+                } catch (ce: CancellationException) {
+                    throw ce
                 } catch (_: Exception) {
                     withContext(Dispatchers.Main) {
                         session.micStatusError = "Microphone capture failed—check audio permission."

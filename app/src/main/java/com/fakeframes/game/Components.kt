@@ -1,7 +1,12 @@
 package com.fakeframes.game
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.graphics.RuntimeShader
 import android.os.Build
+import android.view.Window
+import android.view.WindowManager
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -79,6 +84,7 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.Lifecycle
@@ -1123,11 +1129,11 @@ fun ExpressivePrimaryButton(
     label: String,
     containerColor: Color,
     contentColor: Color,
+    modifier: Modifier = Modifier,
     enabled: Boolean = true,
     animationsOn: Boolean = true,
     leadingIcon: (@Composable () -> Unit)? = null,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    onClick: () -> Unit
 ) {
     val feedback = LocalFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -1166,13 +1172,13 @@ fun ExpressivePrimaryButton(
 @Composable
 fun ExpressiveSecondaryButton(
     label: String,
+    modifier: Modifier = Modifier,
     containerColor: Color = LocalFakeFramePalette.current.surfaceHigh,
     contentColor: Color = LocalFakeFramePalette.current.text,
     enabled: Boolean = true,
     animationsOn: Boolean = true,
     borderColor: Color? = null,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    onClick: () -> Unit
 ) {
     val feedback = LocalFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -1207,10 +1213,10 @@ fun ExpressiveSecondaryButton(
 @Composable
 fun ExpressiveTextAction(
     label: String,
+    modifier: Modifier = Modifier,
     color: Color = LocalFakeFramePalette.current.accentText,
     enabled: Boolean = true,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    onClick: () -> Unit
 ) {
     val feedback = LocalFeedback.current
     TextButton(
@@ -1287,9 +1293,9 @@ fun ExpressiveHeroCard(
     cornerIndex: Int,
     containerColor: Color,
     blobColor: Color,
+    modifier: Modifier = Modifier,
     animationsOn: Boolean = true,
     onClick: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit
 ) {
     val shape = expressiveCardShape(cornerIndex)
@@ -1342,11 +1348,11 @@ fun ExpressiveHeroCard(
 fun PlayerAvatar(
     player: PlayerSlot,
     index: Int,
+    modifier: Modifier = Modifier,
     size: Dp = SizeTokens.avatarDefault,
     animationsOn: Boolean = true,
     onClick: (() -> Unit)? = null,
-    contentDescription: String? = null,
-    modifier: Modifier = Modifier
+    contentDescription: String? = null
 ) {
     val p = LocalFakeFramePalette.current
     val palette = playerColorPalette(p)
@@ -1464,8 +1470,8 @@ fun EqualScoreboardGrid(
     scores: Map<Int, Int>,
     highlightedIndices: Set<Int>,
     animationsOn: Boolean,
-    columns: Int = 4,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    columns: Int = 4
 ) {
     val rows = playerSlots.mapIndexed { idx, slot -> idx to slot }.chunked(columns)
     Column(
@@ -1500,13 +1506,13 @@ fun EqualScoreboardGrid(
 @Composable
 fun ExpressiveSwitchRow(
     title: String,
+    modifier: Modifier = Modifier,
     subtitle: String? = null,
     checked: Boolean,
     animationsOn: Boolean,
     enabled: Boolean = true,
     containerColor: Color = LocalFakeFramePalette.current.surface,
-    onCheckedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    onCheckedChange: (Boolean) -> Unit
 ) {
     val p = LocalFakeFramePalette.current
     val feedback = LocalFeedback.current
@@ -2175,7 +2181,7 @@ fun QrCodeIcon(tint: Color, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun LockRoomIcon(tint: Color, locked: Boolean = true, modifier: Modifier = Modifier) {
+fun LockRoomIcon(tint: Color, modifier: Modifier = Modifier, locked: Boolean = true) {
     Canvas(modifier) {
         val w = size.width
         val h = size.height
@@ -2210,7 +2216,7 @@ fun LockRoomIcon(tint: Color, locked: Boolean = true, modifier: Modifier = Modif
 }
 
 @Composable
-fun EyePeekIcon(tint: Color, hidden: Boolean = false, modifier: Modifier = Modifier) {
+fun EyePeekIcon(tint: Color, modifier: Modifier = Modifier, hidden: Boolean = false) {
     Canvas(modifier) {
         val w = size.width
         val h = size.height
@@ -2383,5 +2389,71 @@ fun FeedbackBubbleIcon(tint: Color, modifier: Modifier = Modifier) {
             strokeWidth = sw,
             cap = StrokeCap.Round
         )
+    }
+}
+
+private tailrec fun Context.findActivityWindow(): Window? = when (this) {
+    is Activity -> window
+    is ContextWrapper -> baseContext.findActivityWindow()
+    else -> null
+}
+
+/** Keeps the screen awake while [enabled] is true and clears the flag cleanly on pause/dispose. */
+@Composable
+fun VisualModeTogglePill(
+    modifier: Modifier = Modifier
+) {
+    val visual3dOn = LocalVisual3dEnabled.current
+    val batterySaver = LocalBatterySaverActive.current
+    val onToggle = LocalOnToggleVisual3d.current ?: return
+    val p = LocalFakeFramePalette.current
+    val pillColor = if (visual3dOn && !batterySaver) p.mint.copy(alpha = 0.22f) else p.surfaceHigh
+    val contentColor = if (visual3dOn && !batterySaver) p.mint else p.textMuted
+    val borderColor = if (visual3dOn && !batterySaver) p.mint.copy(alpha = 0.6f) else p.outline.copy(alpha = 0.4f)
+
+    Surface(
+        onClick = { if (!batterySaver) onToggle() },
+        enabled = !batterySaver,
+        shape = FakeFrameShapes.pill,
+        color = pillColor,
+        border = BorderStroke(1.dp, borderColor),
+        modifier = modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 40.dp)
+            .semantics {
+                contentDescription = when {
+                    batterySaver -> "2D visuals active due to Battery Saver"
+                    visual3dOn -> "3D visuals on. Tap to switch to 2D"
+                    else -> "2D visuals on. Tap to switch to 3D"
+                }
+            }
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.padding(horizontal = Spacing.md, vertical = 6.dp)
+        ) {
+            Text(
+                text = when {
+                    batterySaver -> "2D ⚡"
+                    visual3dOn -> "3D"
+                    else -> "2D"
+                },
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.ExtraBold,
+                color = contentColor,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+fun KeepScreenOnEffect(enabled: Boolean) {
+    val context = LocalContext.current
+    DisposableEffect(context, enabled) {
+        val win = context.findActivityWindow()
+        if (enabled) win?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        onDispose {
+            if (enabled) win?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
     }
 }

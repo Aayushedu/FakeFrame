@@ -1071,6 +1071,8 @@ class TwoTruthsSession {
     var inputRevealed by mutableStateOf(false)
     var statements by mutableStateOf<List<String>>(listOf("", "", ""))
     var lieIndex by mutableIntStateOf(2) // 0..2 private during discussion/vote
+    var draftStatements by mutableStateOf<List<String>>(listOf("", "", ""))
+    var draftLieIndex by mutableIntStateOf(2)
 
     var voteOrder by mutableStateOf<List<Int>>(emptyList())
     var voteCursor by mutableIntStateOf(0)
@@ -1093,6 +1095,8 @@ class TwoTruthsSession {
         inputRevealed = false
         statements = listOf("", "", "")
         lieIndex = 2
+        draftStatements = listOf("", "", "")
+        draftLieIndex = 2
         voteOrder = (0 until playerCount).filter { it != storytellerIndex }
         voteCursor = 0
         voterRevealed = false
@@ -1109,6 +1113,8 @@ class TwoTruthsSession {
         if (cleaned.any { it.isBlank() } || lieIdx !in 0..2) return false
         statements = cleaned
         lieIndex = lieIdx
+        draftStatements = listOf("", "", "")
+        draftLieIndex = 2
         inputRevealed = false
         if (discussionSeconds > 0) discussionTimer.start(discussionSeconds) else discussionTimer.stop()
         phase = TwoTruthsPhase.DISCUSSION
@@ -1170,7 +1176,10 @@ class TwoTruthsSession {
 
     fun resetToSetup() {
         discussionTimer.stop()
+        currentRound = 1
         statements = listOf("", "", "")
+        draftStatements = listOf("", "", "")
+        draftLieIndex = 2
         inputRevealed = false
         voterRevealed = false
         phase = TwoTruthsPhase.SETUP

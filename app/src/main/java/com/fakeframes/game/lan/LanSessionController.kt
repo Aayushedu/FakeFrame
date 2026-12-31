@@ -18,6 +18,7 @@ import com.fakeframes.game.safeGenreForClue
 import com.fakeframes.game.safeMainActorForClue
 import com.fakeframes.game.supportedLanguages
 import com.fakeframes.game.wordDeck
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -339,6 +340,8 @@ class LanSessionController(
                     refreshHostPoolEstimate(seededSettings)
                     onReady()
                 }
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: Exception) {
                 withContext(Dispatchers.Main.immediate) {
                     busyAction = false
@@ -480,6 +483,8 @@ class LanSessionController(
                         statusBanner = out.message
                     }
                 }
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: Exception) {
                 withContext(Dispatchers.Main.immediate) {
                     busyAction = false
