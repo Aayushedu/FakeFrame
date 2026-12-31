@@ -84,6 +84,8 @@ import kotlinx.coroutines.delay
 import java.security.SecureRandom
 import java.util.Locale
 import kotlin.math.abs
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.widthIn
 import com.fakeframes.game.gl.FakeFrame3DProps
 import com.fakeframes.game.gl.FakeFrame3DScene
 import com.fakeframes.game.gl.FakeFrame3DStage
@@ -560,8 +562,10 @@ fun StopwatchImpostorScreen(
                                 actionTick = session.turnIndex
                             ),
                             modifier = Modifier
+                                .widthIn(max = 380.dp)
                                 .fillMaxWidth()
-                                .height(148.dp)
+                                .aspectRatio(1.32f)
+                                .heightIn(min = 156.dp, max = 250.dp)
                                 .clip(expressiveCardShape(2)),
                             fallback2D = {}
                         )
@@ -849,7 +853,7 @@ fun HotBombScreen(
                                     ),
                                     interactiveDrag = false,
                                     showToggle = false,
-                                    modifier = Modifier.size(64.dp).graphicsLayer { translationX = passShake.value * 4f },
+                                    modifier = Modifier.size(72.dp).graphicsLayer { translationX = passShake.value * 4f },
                                     fallback2D = {
                                         BombFuseVisual(
                                             fractionRemaining = session.fractionRemaining,
@@ -1065,8 +1069,10 @@ fun HotBombScreen(
                                     actionTick = session.passCount
                                 ),
                                 modifier = Modifier
+                                    .widthIn(max = 380.dp)
                                     .fillMaxWidth()
-                                    .height(172.dp)
+                                    .aspectRatio(1.22f)
+                                    .heightIn(min = 156.dp, max = 260.dp)
                                     .clip(expressiveCardShape(0))
                                     .graphicsLayer { translationX = passShake.value * 4f },
                                 fallback2D = {
@@ -1113,8 +1119,10 @@ fun HotBombScreen(
                                 actionTick = session.passCount
                             ),
                             modifier = Modifier
+                                .widthIn(max = 420.dp)
                                 .fillMaxWidth()
-                                .height(190.dp)
+                                .aspectRatio(1.20f)
+                                .heightIn(min = 180.dp, max = 310.dp)
                                 .clip(expressiveCardShape(0))
                                 .graphicsLayer { translationX = passShake.value * 4f },
                             fallback2D = {
@@ -1202,8 +1210,10 @@ fun HotBombScreen(
                             actionTick = session.passCount + 1
                         ),
                         modifier = Modifier
+                            .widthIn(max = 420.dp)
                             .fillMaxWidth()
-                            .height(196.dp)
+                            .aspectRatio(1.20f)
+                            .heightIn(min = 180.dp, max = 310.dp)
                             .clip(expressiveCardShape(1)),
                         fallback2D = {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -3436,8 +3446,10 @@ fun SecretScaleScreen(
                         primaryBool = false
                     ),
                     modifier = Modifier
+                        .widthIn(max = 460.dp)
                         .fillMaxWidth()
-                        .height(196.dp)
+                        .aspectRatio(1.48f)
+                        .heightIn(min = 175.dp, max = 285.dp)
                         .clip(expressiveCardShape(1)),
                     fallback2D = {
                         SpectrumDialCanvas(
@@ -3507,8 +3519,10 @@ fun SecretScaleScreen(
                         actionTick = session.currentRound
                     ),
                     modifier = Modifier
+                        .widthIn(max = 460.dp)
                         .fillMaxWidth()
-                        .height(196.dp)
+                        .aspectRatio(1.48f)
+                        .heightIn(min = 175.dp, max = 285.dp)
                         .clip(expressiveCardShape(1)),
                     fallback2D = {
                         SpectrumDialCanvas(

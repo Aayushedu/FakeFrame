@@ -98,6 +98,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import java.util.Locale
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import com.fakeframes.game.gl.FakeFrame3DProps
 import com.fakeframes.game.gl.FakeFrame3DScene
 import com.fakeframes.game.gl.FakeFrame3DStage
@@ -1759,25 +1763,38 @@ fun RevealScreen(
                         if (genres.isNotEmpty()) append("Genres: ${genres.joinToString(", ")}.")
                     }
                 }
-                FakeFrame3DStage(
-                    props = cardProps,
-                    showToggle = false,
-                    onClick = {
-                        if (!s.reveal) {
-                            feedback?.trigger(HapticEvent.CARD_FLIP)
-                            s.reveal = true
-                        }
-                    },
-                    accessibilityLabel = a11ySummary,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(440.dp),
-                    fallback2D = {}
-                )
+                ResponsiveCardStage(
+                    modifier = Modifier.fillMaxWidth(),
+                    aspectRatio = 0.713f,
+                    maxWidthDp = 460.dp,
+                    maxHeightDp = 640.dp,
+                    minHeightDp = 380.dp
+                ) { _, _ ->
+                    FakeFrame3DStage(
+                        props = cardProps,
+                        showToggle = false,
+                        onClick = {
+                            if (!s.reveal) {
+                                feedback?.trigger(HapticEvent.CARD_FLIP)
+                                s.reveal = true
+                            }
+                        },
+                        accessibilityLabel = a11ySummary,
+                        modifier = Modifier.fillMaxSize(),
+                        fallback2D = {}
+                    )
+                }
             } else {
+                ResponsiveCardStage(
+                    modifier = Modifier.fillMaxWidth(),
+                    aspectRatio = 0.713f,
+                    maxWidthDp = 460.dp,
+                    maxHeightDp = 640.dp,
+                    minHeightDp = 360.dp
+                ) { _, _ ->
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .fillMaxSize()
                         .elasticSwipeGesture(
                             enabled = true,
                             animationsOn = animationsOn,
@@ -1822,6 +1839,7 @@ fun RevealScreen(
                         containerColor = p.surfaceHigh,
                         blobColor = p.surfaceHighest,
                         animationsOn = animationsOn,
+                        modifier = Modifier.fillMaxSize(),
                         onClick = if (!s.reveal) {
                             { s.reveal = true }
                         } else {
@@ -1830,51 +1848,73 @@ fun RevealScreen(
                     ) {
                         Column(
                             modifier = Modifier
-                                .fillMaxWidth()
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
                                 .padding(Spacing.xl),
-                            verticalArrangement = Arrangement.spacedBy(Spacing.md)
+                            verticalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Surface(
-                                shape = FakeFrameShapes.pill,
-                                color = p.lemon,
-                                modifier = Modifier.graphicsLayer {
-                                    val bp = badgePulseState?.value ?: 1f
-                                    scaleX = bp
-                                    scaleY = bp
+                            Column(verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                                Surface(
+                                    shape = FakeFrameShapes.pill,
+                                    color = p.lemon,
+                                    modifier = Modifier.graphicsLayer {
+                                        val bp = badgePulseState?.value ?: 1f
+                                        scaleX = bp
+                                        scaleY = bp
+                                    }
+                                ) {
+                                    Text(
+                                        text = "Pass phone cleanly",
+                                        color = p.onLemon,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 3.dp)
+                                    )
                                 }
-                            ) {
                                 Text(
-                                    text = "Pass phone cleanly",
-                                    color = p.onLemon,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 2.dp)
+                                    text = "Make sure only ${activePlayer.name} can see this screen.",
+                                    style = MaterialTheme.typography.displaySmall,
+                                    color = p.text
+                                )
+                                Text(
+                                    text = "Tap the card or Reveal below to flip it over. Do not let others peek.",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = p.textMuted
                                 )
                             }
-                            Text(
-                                text = "Make sure only ${activePlayer.name} can see this screen.",
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = p.text
-                            )
-                            Text(
-                                text = "Tap the card or Reveal below to flip it over. Do not let others peek.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = p.textMuted
-                            )
+                            Surface(
+                                shape = FakeFrameShapes.pill,
+                                color = p.coral,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(vertical = Spacing.md)
+                                ) {
+                                    Text(
+                                        text = "TAP TO REVEAL",
+                                        color = p.onCoral,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                }
+                            }
                         }
                     }
                 } else {
                     ExpressiveHeroCard(
                         cornerIndex = if (isImpostor) 3 else 0,
                         containerColor = if (isImpostor) p.surfaceHighest else p.surfaceHigh,
-                        blobColor = if (isImpostor) p.pink else p.mint
+                        blobColor = if (isImpostor) p.pink else p.mint,
+                        modifier = Modifier.fillMaxSize()
                     ) {
                         Column(
                             modifier = Modifier
-                                .fillMaxWidth()
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
                                 .padding(Spacing.xl),
-                            verticalArrangement = Arrangement.spacedBy(Spacing.md)
+                            verticalArrangement = Arrangement.spacedBy(Spacing.lg)
                         ) {
                             if (isImpostor) {
                                 val devilBounce = remember(s.index) { Animatable(if (animationsOn) 0f else 1f) }
@@ -2039,6 +2079,7 @@ fun RevealScreen(
             }
         }
     }
+}
 }
 }
 
@@ -2546,8 +2587,10 @@ fun ResultScreen(s: GameState, animationsOn: Boolean) {
                         actionTick = s.roundsPlayed
                     ),
                     modifier = Modifier
+                        .widthIn(max = 440.dp)
                         .fillMaxWidth()
-                        .height(220.dp)
+                        .aspectRatio(1.38f)
+                        .heightIn(min = 190.dp, max = 300.dp)
                         .clip(expressiveCardShape(2)),
                     fallback2D = {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

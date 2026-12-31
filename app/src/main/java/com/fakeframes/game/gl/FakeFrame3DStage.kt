@@ -89,6 +89,48 @@ enum class FakeFrame3DScene {
     LAN_BALLOT
 }
 
+/**
+ * Bounding extents (width, height, swingZ, paddingFactor) for every 3D scene so each
+ * object fits cleanly inside any container aspect ratio (narrow phone, tall phone,
+ * square badge, wide banner, or tablet landscape) throughout its full animation.
+ */
+internal data class SceneBounds(
+    val width: Float,
+    val height: Float,
+    val swingZ: Float = 0.25f,
+    val paddingFactor: Float = 1.12f
+)
+
+internal fun sceneBoundsFor(scene: FakeFrame3DScene): SceneBounds = when (scene) {
+    FakeFrame3DScene.CARD -> SceneBounds(width = 2.60f, height = 3.62f, swingZ = 0.42f, paddingFactor = 1.04f)
+    FakeFrame3DScene.DECK -> SceneBounds(width = 3.25f, height = 3.65f, swingZ = 0.35f, paddingFactor = 1.10f)
+    FakeFrame3DScene.BOMB -> SceneBounds(width = 2.85f, height = 3.35f, swingZ = 0.48f, paddingFactor = 1.10f)
+    FakeFrame3DScene.WHEEL -> SceneBounds(width = 4.25f, height = 4.55f, swingZ = 0.25f, paddingFactor = 1.06f)
+    FakeFrame3DScene.CROWN -> SceneBounds(width = 2.95f, height = 2.55f, swingZ = 0.35f, paddingFactor = 1.10f)
+    FakeFrame3DScene.CLAPPER -> SceneBounds(width = 3.50f, height = 3.15f, swingZ = 0.30f, paddingFactor = 1.10f)
+    FakeFrame3DScene.ORB -> SceneBounds(width = 3.25f, height = 2.80f, swingZ = 0.40f, paddingFactor = 1.08f)
+    FakeFrame3DScene.GYRO -> SceneBounds(width = 3.80f, height = 3.80f, swingZ = 0.35f, paddingFactor = 1.06f)
+    FakeFrame3DScene.GAUGE -> SceneBounds(width = 4.30f, height = 2.65f, swingZ = 0.25f, paddingFactor = 1.06f)
+    FakeFrame3DScene.COIN -> SceneBounds(width = 3.00f, height = 3.00f, swingZ = 0.72f, paddingFactor = 1.06f)
+    FakeFrame3DScene.SCALE -> SceneBounds(width = 4.10f, height = 2.85f, swingZ = 0.30f, paddingFactor = 1.08f)
+    FakeFrame3DScene.VORTEX -> SceneBounds(width = 3.35f, height = 2.80f, swingZ = 0.30f, paddingFactor = 1.08f)
+    FakeFrame3DScene.LAN_RADAR -> SceneBounds(width = 3.25f, height = 3.25f, swingZ = 0.25f, paddingFactor = 1.06f)
+    FakeFrame3DScene.LAN_BALLOT -> SceneBounds(width = 2.25f, height = 2.75f, swingZ = 0.35f, paddingFactor = 1.10f)
+}
+
+internal fun computeSceneCameraZ(
+    scene: FakeFrame3DScene,
+    aspect: Float,
+    fovDeg: Float = 42f
+): Float {
+    val b = sceneBoundsFor(scene)
+    val safeAspect = aspect.coerceIn(0.25f, 4.5f)
+    val tanHalfV = tan(Math.toRadians(fovDeg * 0.5)).toFloat()
+    val zForH = (b.height * 0.5f) / tanHalfV
+    val zForW = (b.width * 0.5f) / (tanHalfV * safeAspect)
+    return max(zForH, zForW) * b.paddingFactor + b.swingZ
+}
+
 @Immutable
 data class FakeFrame3DProps(
     val scene: FakeFrame3DScene,
@@ -904,23 +946,7 @@ private class Stage3DRenderThread(
         val aspect = vpWidth.toFloat() / vpHeight.toFloat().coerceAtLeast(1f)
         Matrix.perspectiveM(projM, 0, 42f, aspect, 0.1f, 40f)
 
-        val baseZ = when (props.scene) {
-            FakeFrame3DScene.CARD -> 4.95f
-            FakeFrame3DScene.DECK -> 5.60f
-            FakeFrame3DScene.BOMB -> 5.75f
-            FakeFrame3DScene.WHEEL -> 6.00f
-            FakeFrame3DScene.CROWN -> 5.65f
-            FakeFrame3DScene.CLAPPER -> 5.95f
-            FakeFrame3DScene.ORB -> 5.80f
-            FakeFrame3DScene.GYRO -> 5.70f
-            FakeFrame3DScene.GAUGE -> 5.60f
-            FakeFrame3DScene.COIN -> 5.60f
-            FakeFrame3DScene.SCALE -> 5.70f
-            FakeFrame3DScene.VORTEX -> 5.90f
-            FakeFrame3DScene.LAN_RADAR -> 5.80f
-            FakeFrame3DScene.LAN_BALLOT -> 5.75f
-        }
-        val camZ = baseZ / min(1f, aspect / 0.72f)
+        val camZ = computeSceneCameraZ(props.scene, aspect, fovDeg = 42f)
         var sx = 0f
         var sy = 0f
         if (bombShake > 0.01f) {
@@ -1466,30 +1492,32 @@ private class Stage3DRenderThread(
         val frontBadge = props.cardFrontBadge.ifBlank { "Pass phone cleanly" }.take(26)
         val frontBody = props.cardFrontBody.ifBlank { "Tap the card or Reveal below to flip it over. Do not let others peek." }
 
-        // Front (hidden) card: matches 2D ExpressiveHeroCard styling in every theme
+        // Front (hidden) card: matches 2D ExpressiveHeroCard styling in every theme with bold readable type
         textures["cardFront"] = uploadPotTexture(768, 1076, 768, 1024) { c, w, h ->
             drawExpressiveCardBg(c, w, h, pal.surfaceHigh.toArgb(), pal.surfaceHighest.toArgb(), pal.lemon.toArgb())
-            var y = 64f
-            y = drawPill(c, frontBadge, 48f, y, pal.lemon.toArgb(), pal.onLemon.toArgb(), 30f, 30f, 18f)
-            y += 42f
+            val pad = 52f
+            val maxW = w - pad * 2f
+            var y = 84f
+            y = drawPill(c, frontBadge, pad, y, pal.lemon.toArgb(), pal.onLemon.toArgb(), 34f, 34f, 20f)
+            y += 66f
             val headline = "Make sure only $cardOwnerName can see this screen."
-            y = drawWrappedText(c, headline, 48f, y, w - 96f, pal.text.toArgb(), 54f, bold = true, maxLines = 4)
-            y += 32f
-            drawWrappedText(c, frontBody, 48f, y, w - 96f, pal.textMuted.toArgb(), 32f, bold = false, maxLines = 4)
+            y = drawWrappedText(c, headline, pad, y, maxW, pal.text.toArgb(), 66f, bold = true, maxLines = 4)
+            y += 46f
+            drawWrappedText(c, frontBody, pad, y, maxW, pal.textMuted.toArgb(), 40f, bold = false, maxLines = 4)
             // Bottom action pill hint
             val ctaLabel = "TAP TO REVEAL"
             val ctaP = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = pal.coral.toArgb() }
-            c.drawRoundRect(48f, h - 134f, w - 48f, h - 56f, 39f, 39f, ctaP)
+            c.drawRoundRect(pad, h - 166f, w - pad, h - 68f, 49f, 49f, ctaP)
             val txtP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = pal.onCoral.toArgb()
-                textSize = 32f
+                textSize = 40f
                 typeface = Typeface.DEFAULT_BOLD
                 textAlign = Paint.Align.CENTER
             }
-            c.drawText(ctaLabel, w / 2f, h - 84f, txtP)
+            c.drawText(ctaLabel, w / 2f, h - 103f, txtP)
         }
 
-        // Back (revealed) card: FULL 1:1 details matching the 2D ExpressiveHeroCard
+        // Back (revealed) card: FULL 1:1 details scaled to fill the card cleanly without empty bottom space
         textures["cardBack"] = uploadPotTexture(768, 1076, 768, 1024) { c, w, h ->
             val isImp = props.secondaryBool
             val baseCol = if (isImp) pal.surfaceHighest.toArgb() else pal.surfaceHigh.toArgb()
@@ -1499,69 +1527,89 @@ private class Stage3DRenderThread(
             val badgeFg = if (isImp) pal.onPink.toArgb() else pal.onMint.toArgb()
             drawExpressiveCardBg(c, w, h, baseCol, blobCol, rimCol)
 
-            val pad = 48f
+            val pad = 50f
             val maxW = w - pad * 2f
-            var y = 58f
+            var y = 68f
             val badgeText = props.cardBadge.ifBlank { if (isImp) "IMPOSTOR" else "SECRET MOVIE" }
-            y = drawPill(c, badgeText, pad, y, badgeBg, badgeFg, 28f, 28f, 15f)
-            y += 30f
+            y = drawPill(c, badgeText, pad, y, badgeBg, badgeFg, 33f, 32f, 18f)
+            y += 42f
 
             val headline = props.cardTitle.ifBlank {
                 if (isImp) "You're the impostor!" else props.labelB.ifBlank { "Secret" }
             }
             val titleSize = when {
-                headline.length > 26 -> 46f
-                headline.length > 18 -> 54f
-                else -> 62f
+                !isImp && props.cardActors.isEmpty() && props.cardDirectors.isEmpty() -> when {
+                    headline.length > 22 -> 64f
+                    else -> 82f
+                }
+                headline.length > 34 -> 48f
+                headline.length > 24 -> 58f
+                headline.length > 15 -> 68f
+                else -> 78f
             }
             y = drawWrappedText(c, headline, pad, y, maxW, pal.text.toArgb(), titleSize, bold = true, maxLines = 3)
-            y += 22f
+            y += 34f
 
             if (isImp) {
                 if (props.cardClues.isNotEmpty()) {
-                    y = drawSectionHeading(c, "YOUR CLUES", pad, y, pal.textMuted.toArgb())
-                    y = drawPillFlow(c, props.cardClues, pad, y, maxW, pal.surface.toArgb(), pal.text.toArgb(), 30f, null)
-                    y += 24f
+                    y = drawSectionHeading(c, "YOUR CLUES", pad, y, pal.textMuted.toArgb(), size = 28f)
+                    y = drawPillFlow(c, props.cardClues, pad, y, maxW, pal.surface.toArgb(), pal.text.toArgb(), 37f, null, padH = 28f, padV = 18f, gap = 18f)
+                    y += 40f
                 } else if (props.cardSubtitle.isNotBlank()) {
-                    y = drawWrappedText(c, props.cardSubtitle, pad, y, maxW, pal.accentText.toArgb(), 34f, bold = true, maxLines = 3)
-                    y += 20f
+                    y = drawWrappedText(c, props.cardSubtitle, pad, y, maxW, pal.accentText.toArgb(), 42f, bold = true, maxLines = 3)
+                    y += 36f
                 }
                 val foot = props.cardFooter.ifBlank { "Blend in without giving away that you don't know the secret." }
-                drawWrappedText(c, foot, pad, y, maxW, pal.textMuted.toArgb(), 28f, bold = false, maxLines = 3)
+                drawWrappedText(c, foot, pad, h - 220f, maxW, pal.textMuted.toArgb(), 34f, bold = false, maxLines = 3)
             } else {
+                val hasMetadata = props.cardActors.isNotEmpty() || props.cardDirectors.isNotEmpty() ||
+                    props.cardYear.isNotBlank() || props.cardGenres.isNotEmpty()
                 if (props.cardSubtitle.isNotBlank()) {
-                    y = drawPill(c, props.cardSubtitle, pad, y, pal.surface.toArgb(), pal.accentText.toArgb(), 28f, 26f, 13f)
-                    y += 24f
+                    y = drawPill(c, props.cardSubtitle, pad, y, pal.surface.toArgb(), pal.accentText.toArgb(), 36f, 30f, 18f)
+                    y += 32f
                 }
-                if (props.cardActors.isNotEmpty()) {
-                    y = drawSectionHeading(c, "STARRING", pad, y, pal.textMuted.toArgb())
-                    y = drawPillFlow(c, props.cardActors.take(3), pad, y, maxW, pal.surface.toArgb(), pal.text.toArgb(), 27f, null)
-                    y += 20f
-                }
-                if (props.cardDirectors.isNotEmpty()) {
-                    y = drawSectionHeading(c, "DIRECTOR", pad, y, pal.textMuted.toArgb())
-                    y = drawPillFlow(c, props.cardDirectors.take(2), pad, y, maxW, pal.surface.toArgb(), pal.text.toArgb(), 27f, null)
-                    y += 20f
-                }
-                val bottomPills = mutableListOf<Pair<String, Int>>()
-                if (props.cardYear.isNotBlank()) {
-                    bottomPills.add("Released in ${props.cardYear}" to pal.lemon.toArgb())
-                }
-                props.cardGenres.take(3).forEach { g ->
-                    bottomPills.add(g to pal.outline.toArgb())
-                }
-                if (bottomPills.isNotEmpty()) {
-                    drawPillFlow(
-                        c = c,
-                        items = bottomPills.map { it.first },
-                        startX = pad,
-                        startY = y,
-                        maxW = maxW,
-                        fillColor = pal.surface.toArgb(),
-                        textColor = pal.text.toArgb(),
-                        textSize = 24f,
-                        borderColors = bottomPills.map { it.second }
-                    )
+                if (hasMetadata) {
+                    // Use generous breathing room when metadata fits easily; compact slightly for very long films
+                    val dense = (headline.length > 26 || props.cardActors.sumOf { it.length } > 46 || props.cardDirectors.size > 1)
+                    val secSize = if (dense) 25f else 28f
+                    val pillText = if (dense) 30f else 35f
+                    val pillPadH = if (dense) 24f else 28f
+                    val pillPadV = if (dense) 14f else 17f
+                    val sectionGap = if (dense) 22f else 34f
+
+                    if (props.cardActors.isNotEmpty()) {
+                        y = drawSectionHeading(c, "STARRING", pad, y, pal.textMuted.toArgb(), size = secSize)
+                        y = drawPillFlow(c, props.cardActors.take(3), pad, y, maxW, pal.surface.toArgb(), pal.text.toArgb(), pillText, null, padH = pillPadH, padV = pillPadV, gap = 16f)
+                        y += sectionGap
+                    }
+                    if (props.cardDirectors.isNotEmpty()) {
+                        y = drawSectionHeading(c, "DIRECTOR", pad, y, pal.textMuted.toArgb(), size = secSize)
+                        y = drawPillFlow(c, props.cardDirectors.take(2), pad, y, maxW, pal.surface.toArgb(), pal.text.toArgb(), pillText, null, padH = pillPadH, padV = pillPadV, gap = 16f)
+                        y += sectionGap
+                    }
+                    val bottomPills = mutableListOf<Pair<String, Int>>()
+                    if (props.cardYear.isNotBlank()) {
+                        bottomPills.add("Released in ${props.cardYear}" to pal.lemon.toArgb())
+                    }
+                    props.cardGenres.take(3).forEach { g ->
+                        bottomPills.add(g to pal.outline.toArgb())
+                    }
+                    if (bottomPills.isNotEmpty()) {
+                        drawPillFlow(
+                            c = c,
+                            items = bottomPills.map { it.first },
+                            startX = pad,
+                            startY = y.coerceAtLeast(h - 270f),
+                            maxW = maxW,
+                            fillColor = pal.surface.toArgb(),
+                            textColor = pal.text.toArgb(),
+                            textSize = if (dense) 28f else 31f,
+                            borderColors = bottomPills.map { it.second },
+                            padH = 24f,
+                            padV = 15f,
+                            gap = 15f
+                        )
+                    }
                 }
             }
         }
@@ -1656,15 +1704,22 @@ private class Stage3DRenderThread(
         c.drawRoundRect(14f, 14f, w - 14f, h - 14f, 46f, 46f, strokeP)
     }
 
-    private fun drawSectionHeading(c: Canvas, text: String, x: Float, y: Float, color: Int): Float {
+    private fun drawSectionHeading(
+        c: Canvas,
+        text: String,
+        x: Float,
+        y: Float,
+        color: Int,
+        size: Float = 26f
+    ): Float {
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             this.color = color
-            textSize = 23f
+            textSize = size
             typeface = Typeface.DEFAULT_BOLD
             letterSpacing = 0.08f
         }
-        c.drawText(text, x, y + 23f, p)
-        return y + 38f
+        c.drawText(text, x, y + size, p)
+        return y + size + 16f
     }
 
     private fun drawPill(
@@ -1712,7 +1767,10 @@ private class Stage3DRenderThread(
         fillColor: Int,
         textColor: Int,
         textSize: Float,
-        borderColors: List<Int>?
+        borderColors: List<Int>?,
+        padH: Float = 22f,
+        padV: Float = 13f,
+        gap: Float = 14f
     ): Float {
         val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             this.textSize = textSize
@@ -1720,12 +1778,9 @@ private class Stage3DRenderThread(
         }
         var x = startX
         var y = startY
-        val padH = 22f
-        val padV = 13f
-        val gap = 14f
         val pillH = textSize + padV * 2f
         items.forEachIndexed { idx, raw ->
-            val label = raw.take(26)
+            val label = raw.take(28)
             val w = (tp.measureText(label) + padH * 2f).coerceAtMost(maxW)
             if (x > startX && x + w > startX + maxW) {
                 x = startX

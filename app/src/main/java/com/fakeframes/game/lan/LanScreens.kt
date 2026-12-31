@@ -106,7 +106,10 @@ import com.fakeframes.game.LanguagePicker
 import com.fakeframes.game.LocalFakeFramePalette
 import com.fakeframes.game.LocalFeedback
 import com.fakeframes.game.LocalVisual3dEnabled
+import com.fakeframes.game.ResponsiveCardStage
 import com.fakeframes.game.VisualModeTogglePill
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.widthIn
 import com.fakeframes.game.gl.FakeFrame3DProps
 import com.fakeframes.game.gl.FakeFrame3DScene
 import com.fakeframes.game.gl.FakeFrame3DStage
@@ -1254,7 +1257,7 @@ fun LanLobbyScreen(
                         interactiveDrag = false,
                         showToggle = false,
                         modifier = Modifier
-                            .size(70.dp)
+                            .size(76.dp)
                             .clip(RoundedCornerShape(16.dp)),
                         fallback2D = {
                             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -2041,21 +2044,34 @@ private fun LanRoleRevealView(
                     cardFrontBody = "Waiting for host to deal your private role."
                 )
             }
-            FakeFrame3DStage(
-                props = cardProps,
-                showToggle = false,
-                onClick = if (card != null && !amReady) {
-                    { lan.privateCardRevealed = !lan.privateCardRevealed }
-                } else null,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(440.dp),
-                fallback2D = {}
-            )
+            ResponsiveCardStage(
+                modifier = Modifier.fillMaxWidth(),
+                aspectRatio = 0.713f,
+                maxWidthDp = 460.dp,
+                maxHeightDp = 640.dp,
+                minHeightDp = 380.dp
+            ) { _, _ ->
+                FakeFrame3DStage(
+                    props = cardProps,
+                    showToggle = false,
+                    onClick = if (card != null && !amReady) {
+                        { lan.privateCardRevealed = !lan.privateCardRevealed }
+                    } else null,
+                    modifier = Modifier.fillMaxSize(),
+                    fallback2D = {}
+                )
+            }
         } else {
+        ResponsiveCardStage(
+            modifier = Modifier.fillMaxWidth(),
+            aspectRatio = 0.713f,
+            maxWidthDp = 460.dp,
+            maxHeightDp = 640.dp,
+            minHeightDp = 360.dp
+        ) { _, _ ->
         Box(
             modifier = Modifier
-                .fillMaxWidth()
+                .fillMaxSize()
                 .elasticSwipeGesture(
                     enabled = card != null && !amReady,
                     animationsOn = animationsOn,
@@ -2142,6 +2158,7 @@ private fun LanRoleRevealView(
                     }
                 }
             }
+        }
         }
         }
     }
@@ -2613,8 +2630,10 @@ private fun LanVotingView(
                     showToggle = false,
                     accessibilityLabel = "Vote submitted for $suspectName. ${snap.votesSubmittedCount} of ${snap.totalVotersCount} votes submitted.",
                     modifier = Modifier
+                        .widthIn(max = 400.dp)
                         .fillMaxWidth()
-                        .height(220.dp),
+                        .aspectRatio(1.28f)
+                        .heightIn(min = 180.dp, max = 280.dp),
                     fallback2D = {}
                 )
             } else {
@@ -2897,8 +2916,10 @@ private fun LanResultsView(
                         actionTick = snap.roundId
                     ),
                     modifier = Modifier
+                        .widthIn(max = 440.dp)
                         .fillMaxWidth()
-                        .height(220.dp)
+                        .aspectRatio(1.38f)
+                        .heightIn(min = 190.dp, max = 300.dp)
                         .clip(expressiveCardShape(1)),
                     fallback2D = {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {

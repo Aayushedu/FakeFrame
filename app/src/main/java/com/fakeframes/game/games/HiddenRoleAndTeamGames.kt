@@ -781,7 +781,7 @@ fun HiddenRoleGameScreen(
                             ),
                             interactiveDrag = false,
                             showToggle = false,
-                            modifier = Modifier.size(64.dp),
+                            modifier = Modifier.size(72.dp),
                             fallback2D = {}
                         )
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {

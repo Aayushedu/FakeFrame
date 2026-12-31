@@ -180,8 +180,8 @@ class UpdateAndStarterUiTest {
 
         // Switch Home from Games to What's New
         composeRule.onNodeWithText("What's New").performClick()
-        composeRule.onNodeWithText("What's New in v2.3.1").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("LAN Multiplayer & Discovery Fixes").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("What's New in v3.0").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Bigger Cards & Responsive Layouts").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Made by Aayush").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithContentDescription("Made by Aayush. Double-tap to open GitHub.")
             .performScrollTo()

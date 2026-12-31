@@ -98,4 +98,34 @@ class FairImpostorAndQrTest {
         assertTrue("Expected stateRevision bump when dropping back to LOBBY", engine.stateRevision > revBefore)
         assertNotNull(engine.memberById(j1.member.sessionPlayerId))
     }
+
+    @Test
+    fun all3DScenes_computeFrustumFitCameraAcrossAllAspectRatios() {
+        val aspects = listOf(
+            0.46f, // Tall narrow phone
+            0.56f, // Compact 9:16 phone
+            0.713f, // Ideal card aspect
+            1.0f, // Square wheel / radar / coin
+            1.33f, // Tablet portrait / hero box
+            1.60f, // Tablet landscape
+            2.10f // Wide banner
+        )
+        com.fakeframes.game.gl.FakeFrame3DScene.entries.forEach { scene ->
+            val bounds = com.fakeframes.game.gl.sceneBoundsFor(scene)
+            val tanHalfV = kotlin.math.tan(Math.toRadians(21.0)).toFloat()
+            aspects.forEach { aspect ->
+                val z = com.fakeframes.game.gl.computeSceneCameraZ(scene, aspect)
+                val visibleH = 2f * (z - bounds.swingZ) * tanHalfV
+                val visibleW = visibleH * aspect
+                assertTrue(
+                    "$scene height clipped at aspect=$aspect: visibleH=$visibleH < ${bounds.height}",
+                    visibleH >= bounds.height
+                )
+                assertTrue(
+                    "$scene width clipped at aspect=$aspect: visibleW=$visibleW < ${bounds.width}",
+                    visibleW >= bounds.width
+                )
+            }
+        }
+    }
 }

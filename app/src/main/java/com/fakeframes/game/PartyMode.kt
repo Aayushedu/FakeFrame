@@ -38,6 +38,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.widthIn
 import com.fakeframes.game.gl.FakeFrame3DProps
 import com.fakeframes.game.gl.FakeFrame3DScene
 import com.fakeframes.game.gl.FakeFrame3DStage
@@ -961,7 +963,9 @@ fun PartyMode(
                             ),
                             interactiveDrag = !spinning,
                             modifier = Modifier
-                                .size(258.dp)
+                                .widthIn(max = 360.dp)
+                                .fillMaxWidth(0.88f)
+                                .aspectRatio(1f)
                                 .clip(expressiveCardShape(1))
                         ) {
                         Box(contentAlignment = Alignment.Center) {

@@ -270,8 +270,8 @@ fun DuelOrbIndicator(
                 interactiveDrag = false,
                 showToggle = false,
                 modifier = Modifier
-                    .width(86.dp)
-                    .height(48.dp)
+                    .width(96.dp)
+                    .height(54.dp)
                     .clip(RoundedCornerShape(14.dp)),
                 fallback2D = {
                     val accent = if (ballOnBottomPlayerA) p.mint else p.coral

@@ -25,8 +25,8 @@ class ReleaseFeaturesTest {
     fun releasesRegistryHasSectionedChangelogEntries() {
         assertTrue(FAKE_FRAME_RELEASES.isNotEmpty())
         val latest = FAKE_FRAME_RELEASES.first()
-        assertEquals("2.3.1", latest.versionName)
-        assertEquals(7, latest.versionCode)
+        assertEquals("3.0", latest.versionName)
+        assertEquals(8, latest.versionCode)
         assertTrue(latest.sections.size >= 3)
         assertTrue(latest.sections.all { it.title.isNotBlank() && it.items.isNotEmpty() })
     }

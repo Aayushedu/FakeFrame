@@ -2447,6 +2447,47 @@ fun VisualModeTogglePill(
 }
 
 @Composable
+fun ResponsiveCardStage(
+    modifier: Modifier = Modifier,
+    aspectRatio: Float = 0.713f,
+    maxWidthDp: androidx.compose.ui.unit.Dp = 480.dp,
+    maxHeightDp: androidx.compose.ui.unit.Dp = 680.dp,
+    minHeightDp: androidx.compose.ui.unit.Dp = 300.dp,
+    content: @Composable androidx.compose.foundation.layout.BoxScope.(
+        cardWidth: androidx.compose.ui.unit.Dp,
+        cardHeight: androidx.compose.ui.unit.Dp
+    ) -> Unit
+) {
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = minHeightDp),
+        contentAlignment = Alignment.Center
+    ) {
+        val availW = maxWidth.coerceAtMost(maxWidthDp)
+        val availH = if (maxHeight != androidx.compose.ui.unit.Dp.Infinity && maxHeight > 0.dp) {
+            maxHeight.coerceAtMost(maxHeightDp)
+        } else {
+            (availW / aspectRatio).coerceAtMost(maxHeightDp)
+        }
+        val fitHByW = availW / aspectRatio
+        val (cardW, cardH) = if (fitHByW <= availH) {
+            availW to fitHByW
+        } else {
+            (availH * aspectRatio) to availH
+        }
+        Box(
+            modifier = Modifier
+                .width(cardW.coerceAtLeast(200.dp))
+                .height(cardH.coerceAtLeast(minHeightDp)),
+            contentAlignment = Alignment.Center
+        ) {
+            content(cardW.coerceAtLeast(200.dp), cardH.coerceAtLeast(minHeightDp))
+        }
+    }
+}
+
+@Composable
 fun KeepScreenOnEffect(enabled: Boolean) {
     val context = LocalContext.current
     DisposableEffect(context, enabled) {
