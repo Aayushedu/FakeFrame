@@ -956,9 +956,15 @@ fun PartyMode(
                             props = FakeFrame3DProps(
                                 scene = FakeFrame3DScene.WHEEL,
                                 primaryFloat = wheelAngle.value,
-                                countA = wheelPlayers.size.coerceIn(2, 8),
+                                countA = wheelPlayers.size.coerceAtLeast(1),
                                 wheelSliceColors = wheelPlayers.map { slot ->
                                     wheelPalette[slot.colorIndex.mod(wheelPalette.size)].fill
+                                },
+                                wheelSliceLabels = wheelPlayers.map { slot ->
+                                    slot.name.take(8)
+                                },
+                                wheelSliceTextColors = wheelPlayers.map { slot ->
+                                    wheelPalette[slot.colorIndex.mod(wheelPalette.size)].onFill
                                 }
                             ),
                             interactiveDrag = !spinning,

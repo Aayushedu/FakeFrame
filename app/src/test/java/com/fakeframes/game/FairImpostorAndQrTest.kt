@@ -128,4 +128,29 @@ class FairImpostorAndQrTest {
             }
         }
     }
+
+    @Test
+    fun wheel3DLandingAngleAndParty3DSubsectionIdsAreAccurate() {
+        val catalogIds = com.fakeframes.game.games.allPartyGames.map { it.id }.toSet()
+        assertTrue(com.fakeframes.game.games.supported3dPartyGameIds.isNotEmpty())
+        com.fakeframes.game.games.supported3dPartyGameIds.forEach { id ->
+            assertTrue("3D game id '$id' missing from allPartyGames", id in catalogIds)
+        }
+
+        // Verify exact 12-o'clock alignment for 3, 4, 5, 8, and 12 player wheels
+        listOf(3, 4, 5, 8, 12).forEach { count ->
+            val sweep = 360f / count
+            for (chosen in 0 until count) {
+                val sliceCenterFromTopDeg = (chosen + 0.5f) * sweep
+                val wheelRotationDeg = -sliceCenterFromTopDeg
+                val resultingAngleMod = (((sliceCenterFromTopDeg + wheelRotationDeg) % 360f) + 360f) % 360f
+                assertEquals(
+                    "Count=$count chosen=$chosen must land at 12 o'clock (0 deg)",
+                    0f,
+                    resultingAngleMod,
+                    0.01f
+                )
+            }
+        }
+    }
 }

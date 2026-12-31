@@ -168,6 +168,18 @@ private fun ShuffleSparkIcon(tint: Color, modifier: Modifier = Modifier) {
  * while preserving Fake Frame's Home navigation and Settings architecture.
  */
 @OptIn(ExperimentalLayoutApi::class)
+/**
+ * Party Pack games that currently integrate optional beta 3D visual stages.
+ * Shown in a dedicated subsection inside the Party Pack hub.
+ */
+internal val supported3dPartyGameIds: List<String> = listOf(
+    "hot_bomb",
+    "stopwatch",
+    "secret_scale",
+    "rapid_duel",
+    "village_mystery"
+)
+
 @Composable
 fun GameHubScreen(
     s: GameState,
@@ -619,6 +631,88 @@ fun GameHubScreen(
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 1
                                         )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (!favoritesOnly && selectedCategory == null && searchQuery.isBlank()) {
+                val games3d = supported3dPartyGameIds.mapNotNull { id ->
+                    allPartyGames.firstOrNull { it.id == id }
+                }
+                if (games3d.isNotEmpty()) {
+                    item(key = "hub_3d_games_beta_section") {
+                        Surface(
+                            shape = RoundedCornerShape(26.dp, 26.dp, 26.dp, 12.dp),
+                            color = p.surface,
+                            border = BorderStroke(1.dp, p.mint.copy(alpha = 0.45f)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = Spacing.xs)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(Spacing.md),
+                                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                                ) {
+                                    Text(
+                                        text = "3D GAMES",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = p.text,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                    Surface(shape = FakeFrameShapes.pill, color = p.mint.copy(alpha = 0.22f)) {
+                                        Text(
+                                            text = "BETA",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = p.mint,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            modifier = Modifier.padding(horizontal = Spacing.sm, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = "Games with optional beta 3D animations (enable in Settings).",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = p.textMuted
+                                )
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                                ) {
+                                    games3d.forEach { g3d ->
+                                        Surface(
+                                            onClick = { openOrStartGame(g3d) },
+                                            shape = FakeFrameShapes.pill,
+                                            color = p.surfaceHigh,
+                                            border = BorderStroke(1.dp, p.mint.copy(alpha = 0.5f)),
+                                            modifier = Modifier
+                                                .heightIn(min = SizeTokens.minTouchTarget)
+                                                .testTag("hub_3d_${g3d.id}")
+                                        ) {
+                                            Box(
+                                                contentAlignment = Alignment.Center,
+                                                modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs)
+                                            ) {
+                                                Text(
+                                                    text = g3d.title,
+                                                    color = p.text,
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }

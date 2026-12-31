@@ -97,36 +97,38 @@ data class WhatsNewRelease(
 
 internal val FAKE_FRAME_RELEASES: List<WhatsNewRelease> = listOf(
     WhatsNewRelease(
-        versionCode = 8,
+        versionCode = 9,
         versionName = "3.0",
         headline = "What's New in v3.0",
-        subtitle = "Bigger, clearer game cards, better phone & tablet layouts, major LAN fixes, fair impostor picks & lock survival.",
+        subtitle = "Everything new and fixed since v2.2.0.",
         sections = listOf(
             WhatsNewSection(
-                title = "Bigger Cards & Responsive Layouts",
-                badge = "LAYOUT",
-                items = listOf(
-                    "Enlarged private reveal cards to use the screen space comfortably with bigger, easier-to-read titles, starring cast, director, release year, and genre pills.",
-                    "Improved layout scaling across compact phones, tall phones, and tablets (portrait and landscape), with centered proportions, clean margins, safe notch/bar spacing, and internal scrolling if large system fonts need it."
-                )
-            ),
-            WhatsNewSection(
-                title = "LAN Multiplayer & Discovery Fixes",
+                title = "LAN Multiplayer Fixes",
                 badge = "MULTIPLAYER",
                 items = listOf(
-                    "Fixed a main-thread network crash on the host when starting rounds, flipping cards, and sending votes.",
-                    "Fixed the lobby Start Game error ('Finish or end the current round before starting.') and added Resume Round / End Round controls whenever a round is already active.",
-                    "Improved Nearby Games discovery across Wi-Fi and hotspot networks with Android 14+ support, IPv4 preference, and clearer Wi-Fi isolation errors.",
-                    "Made QR scanning much faster with a smaller, high-contrast black-and-white QR code, center-cropped scanning, and continuous autofocus."
+                    "Fixed the host crash when starting rounds, flipping cards, and voting.",
+                    "Fixed the Start Game lobby error and added Resume Round / End Round buttons.",
+                    "Fixed Nearby Games discovery (Wi-Fi & hotspot, Android 14+) and made QR scanning much faster.",
+                    "Keeps LAN sessions connected for 5+ minutes while locked and auto-reconnects on unlock."
                 )
             ),
             WhatsNewSection(
-                title = "Fair Impostors & Phone-Lock Survival",
+                title = "Gameplay, Audio & Hub",
                 badge = "GAMEPLAY",
                 items = listOf(
-                    "Added fair impostor selection across single-device and LAN modes: prevents the same player from being impostor two games in a row, favors players chosen less often, and remembers history per group across app restarts.",
-                    "Kept active rounds alive through phone lock, brief app switching, and screen rotation—restoring your exact screen and turn while keeping secret cards hidden until tapped.",
-                    "Kept LAN sessions alive while locked for over 5 minutes with automatic reconnect on unlock, and kept the screen awake during active games."
+                    "Added 3D animations for limited games (Beta).",
+                    "Fair impostor picks across local & LAN modes (no back-to-back repeats, balanced over time, saved per group).",
+                    "Rounds survive phone lock and rotation without auto-revealing secret cards.",
+                    "Custom .wav sound effects (Bomb blast, Buzzer, Urgent tick) and a smoother Rapid Duel orb trail.",
+                    "Added Surprise Me, Sync Squad, and Pinned Favorites in the Party Pack hub."
+                )
+            ),
+            WhatsNewSection(
+                title = "Rules & Polish",
+                badge = "POLISH",
+                items = listOf(
+                    "Goal-first How to Play sheets with all 49 game rules double-checked and compact 48dp footer actions.",
+                    "Kept haptics on with Reduced Motion, hid secrets on backgrounding, kept the screen awake in active rounds, and fixed minor bugs and typos."
                 )
             )
         )

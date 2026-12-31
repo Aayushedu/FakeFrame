@@ -144,6 +144,8 @@ data class FakeFrame3DProps(
     val labelB: String = "",
     val actionTick: Int = 0,
     val wheelSliceColors: List<Color> = emptyList(),
+    val wheelSliceLabels: List<String> = emptyList(),
+    val wheelSliceTextColors: List<Color> = emptyList(),
     // Full card details so 3D cards match 2D ExpressiveHeroCard 1:1 with theme styling
     val cardBadge: String = "",
     val cardTitle: String = "",
@@ -428,6 +430,7 @@ private class Stage3DRenderThread(
     private lateinit var mWheelHub: Mesh3D
     private lateinit var mWheelRim: Mesh3D
     private lateinit var mWheelPin: Mesh3D
+    private lateinit var mWheelFaceDisc: Mesh3D
     private lateinit var mFlapperArm: Mesh3D
     private lateinit var mFlapperMount: Mesh3D
     private lateinit var mWedges: List<Mesh3D>
@@ -1073,27 +1076,27 @@ private class Stage3DRenderThread(
             FakeFrame3DScene.WHEEL -> {
                 setPointLight(-1.4f, 2.0f, 2.0f, lemon, 0.75f)
                 Matrix.setIdentityM(workM, 0)
-                Matrix.translateM(workM, 0, 0f, -0.08f, 0f)
-                Matrix.rotateM(workM, 0, ((0.78f + dragPitch * 0.4f) * 180f / PI).toFloat(), 1f, 0f, 0f)
+                Matrix.translateM(workM, 0, 0f, -0.06f, 0f)
+                Matrix.rotateM(workM, 0, ((0.88f + dragPitch * 0.4f) * 180f / PI).toFloat(), 1f, 0f, 0f)
                 Matrix.rotateM(workM, 0, ((dragYaw * 0.4f) * 180f / PI).toFloat(), 0f, 0f, 1f)
                 Matrix.scaleM(workM, 0, 0.64f, 0.64f, 0.64f)
 
                 copyMat(workM, modelM)
+                // Clockwise rotation around +Y matches Compose Canvas rotationZ = wheelAngle.value 1:1
                 Matrix.rotateM(modelM, 0, -props.primaryFloat, 0f, 1f, 0f)
                 val sm = modelM.copyOf()
-                val sliceCols = if (props.wheelSliceColors.isNotEmpty()) {
-                    List(8) { i -> props.wheelSliceColors[i % props.wheelSliceColors.size].toLin3() }
-                } else {
-                    listOf(coral, lemon, mint, sky, pink, coral, lemon, mint)
-                }
-                mWedges.forEachIndexed { i, w ->
-                    copyMat(sm, modelM)
-                    draw(w, sliceCols[i], rough = 0.72f, metal = 0.02f, rim = 0.06f, fresnel = sliceCols[i])
-                }
+                val sliceCount = maxOf(1, props.wheelSliceLabels.size.takeIf { it > 0 } ?: props.wheelSliceColors.size.takeIf { it > 0 } ?: props.countA.coerceAtLeast(1))
+                // Solid cylinder base beneath textured top disc so wheel has real 3D thickness
+                copyMat(sm, modelM)
+                draw(mWheelHub, high, rough = 0.55f, metal = 0.15f, rim = 0.08f)
+                copyMat(sm, modelM)
+                draw(mWheelFaceDisc, WHITE3, texId = textures["wheelFace"], rough = 0.65f, metal = 0.04f, rim = 0.06f)
                 copyMat(sm, modelM); draw(mWheelRim, high, rough = 0.45f, metal = 0.35f, rim = 0.10f)
-                copyMat(sm, modelM); draw(mWheelHub, lemon, rough = 0.35f, metal = 0.65f, rim = 0.12f)
-                for (i in 0 until 8) {
-                    val a = i * (PI.toFloat() / 4f)
+                copyMat(sm, modelM); Matrix.translateM(modelM, 0, 0f, 0.06f, 0f); draw(mWheelHub, lemon, rough = 0.35f, metal = 0.65f, rim = 0.12f)
+                val sweepRad = (PI.toFloat() * 2f) / sliceCount.toFloat()
+                for (i in 0 until sliceCount) {
+                    // Peg 0 sits at 12 o'clock (-90° = -Z), advancing clockwise to match 2D wheel
+                    val a = (-PI.toFloat() * 0.5f) + i * sweepRad
                     copyMat(sm, modelM)
                     Matrix.translateM(modelM, 0, cos(a) * 1.94f, 0.22f, sin(a) * 1.94f)
                     draw(mWheelPin, floatArrayOf(0.95f, 0.85f, 0.4f), rough = 0.25f, metal = 0.85f, rim = 0.12f)
@@ -1481,7 +1484,10 @@ private class Stage3DRenderThread(
             append(props.cardDirectors.joinToString(",")).append('_')
             append(props.cardGenres.joinToString(",")).append('_')
             append(props.cardClues.joinToString(",")).append('_')
-            append(props.cardFrontBadge).append('_').append(props.cardFrontBody)
+            append(props.cardFrontBadge).append('_').append(props.cardFrontBody).append('_')
+            append(props.wheelSliceLabels.joinToString("|")).append('_')
+            append(props.wheelSliceColors.joinToString("|") { it.toArgb().toString() }).append('_')
+            append(props.countA)
         }
         if (sig == lastTexSignature) return
         lastTexSignature = sig
@@ -1679,6 +1685,66 @@ private class Stage3DRenderThread(
             val txt = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF2B1B04.toInt(); textSize = 38f; typeface = Typeface.DEFAULT_BOLD; textAlign = Paint.Align.CENTER }
             c.drawText("DAY BREAK!", w / 2f, h - 64f, txt)
         }
+
+        // Dynamic 3D spin wheel top face matching 2D wheel slice count, colors, borders & radial labels 1:1
+        textures["wheelFace"] = uploadPotTexture(1024, 1024, 1024, 1024) { c, w, h ->
+            c.drawColor(pal.bg.toArgb())
+            val count = maxOf(1, props.wheelSliceLabels.size.takeIf { it > 0 } ?: props.wheelSliceColors.size.takeIf { it > 0 } ?: props.countA.coerceAtLeast(1))
+            val sweep = 360f / count
+            val cx = w * 0.5f
+            val cy = h * 0.5f
+            val radius = w * 0.485f
+            val rect = RectF(cx - radius, cy - radius, cx + radius, cy + radius)
+            val fallbackCols = listOf(pal.coral, pal.lemon, pal.mint, pal.sky, pal.pink)
+            val borderP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 9f
+                color = pal.bg.toArgb()
+            }
+            val labelSize = when {
+                count >= 14 -> 28f
+                count >= 10 -> 34f
+                count >= 7 -> 40f
+                else -> 48f
+            }
+            val textP = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                textSize = labelSize
+                typeface = Typeface.DEFAULT_BOLD
+                textAlign = Paint.Align.CENTER
+            }
+            val fillP = Paint(Paint.ANTI_ALIAS_FLAG)
+            for (i in 0 until count) {
+                val startDeg = -90f + i * sweep
+                val sliceCol = props.wheelSliceColors.getOrElse(i) { fallbackCols[i % fallbackCols.size] }
+                val inkCol = props.wheelSliceTextColors.getOrElse(i) { android.graphics.Color.BLACK.let { Color(it) } }
+                fillP.color = sliceCol.toArgb()
+                c.drawArc(rect, startDeg, sweep, true, fillP)
+                c.drawArc(rect, startDeg, sweep, true, borderP)
+
+                val label = props.wheelSliceLabels.getOrNull(i).orEmpty().ifBlank { "P${i + 1}" }.take(9)
+                val midDeg = startDeg + sweep * 0.5f
+                c.save()
+                c.translate(cx, cy)
+                c.rotate(midDeg)
+                // Place label upright along the wedge radius reading cleanly outward-to-inward / flipped on left half
+                val rText = radius * 0.61f
+                if (midDeg > 90f && midDeg < 270f) {
+                    c.rotate(180f)
+                    textP.color = if (props.wheelSliceTextColors.isNotEmpty()) inkCol.toArgb() else android.graphics.Color.WHITE
+                    c.drawText(label, -rText, labelSize * 0.34f, textP)
+                } else {
+                    textP.color = if (props.wheelSliceTextColors.isNotEmpty()) inkCol.toArgb() else android.graphics.Color.WHITE
+                    c.drawText(label, rText, labelSize * 0.34f, textP)
+                }
+                c.restore()
+            }
+            // Inner center hub cap ring for crisp contrast
+            fillP.color = pal.surfaceHighest.toArgb()
+            c.drawCircle(cx, cy, radius * 0.23f, fillP)
+            borderP.color = pal.bg.toArgb()
+            borderP.strokeWidth = 8f
+            c.drawCircle(cx, cy, radius * 0.23f, borderP)
+        }
     }
 
     private fun drawExpressiveCardBg(
@@ -1862,6 +1928,7 @@ private class Stage3DRenderThread(
         mShard = buildShard(0.26f)
         mFuse = buildTube(20, 0.065f, 8) { t -> floatArrayOf(sin(t * 2.6f) * 0.42f, 1.12f + t * 0.85f - t * t * 0.32f, cos(t * 2.2f) * 0.16f - 0.16f) }
         mWheelHub = buildCylinder(0.42f, 0.46f, 0.40f, 20)
+        mWheelFaceDisc = buildHorizontalDisc(1.98f, 0.16f, 48)
         mWheelRim = buildTorus(2.04f, 0.09f, 40, 10)
         mWheelPin = buildCylinder(0.055f, 0.055f, 0.24f, 8)
         mFlapperArm = buildBox(0.14f, 0.56f, 0.18f)
@@ -1948,6 +2015,30 @@ private class Stage3DRenderThread(
             p += 0f; p += py; p += 0f; n += 0f; n += ny; n += 0f; u += 0.5f; u += 0.5f
             for (i in 0..s) { val th = (i.toFloat() / s) * PI.toFloat() * 2f; p += cos(th) * r; p += py; p += sin(th) * r; n += 0f; n += ny; n += 0f; u += 0.5f + 0.5f * cos(th); u += 0.5f + 0.5f * sin(th) }
             for (i in 0 until s) { if (top) { ix += bs; ix += (bs + 1 + i + 1).toShort(); ix += (bs + 1 + i).toShort() } else { ix += bs; ix += (bs + 1 + i).toShort(); ix += (bs + 1 + i + 1).toShort() } }
+        }
+        return uploadMesh(p, n, u, ix)
+    }
+
+    private fun buildHorizontalDisc(r: Float, y: Float, s: Int): Mesh3D {
+        val p = mutableListOf(0f, y, 0f)
+        val n = mutableListOf(0f, 1f, 0f)
+        val u = mutableListOf(0.5f, 0.5f)
+        val ix = mutableListOf<Short>()
+        for (i in 0..s) {
+            val th = (i.toFloat() / s) * PI.toFloat() * 2f
+            val x = cos(th) * r
+            val z = sin(th) * r
+            p += x; p += y; p += z
+            n += 0f; n += 1f; n += 0f
+            // Matches uploadPotTexture Y-flip so -Z (12 o'clock) maps to Canvas top (y=0)
+            u += 0.5f + (x / (2f * r))
+            u += 0.5f - (z / (2f * r))
+        }
+        // Winding order CCW viewed from +Y so back-face culling keeps top visible
+        for (i in 0 until s) {
+            ix += 0
+            ix += (1 + i + 1).toShort()
+            ix += (1 + i).toShort()
         }
         return uploadMesh(p, n, u, ix)
     }
