@@ -57,7 +57,11 @@ class UpdateAndStarterUiTest {
 
         composeRule.onNodeWithText("New version available").assertIsDisplayed()
         composeRule.onNodeWithText("v2.5.0").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Faster wheel animation & unified Settings.").assertCountEquals(0)
+        composeRule.onNodeWithText("What's New").assertIsDisplayed().performClick()
+        composeRule.onNodeWithText("What's New in v2.5.0").assertIsDisplayed()
         composeRule.onNodeWithText("Faster wheel animation & unified Settings.").assertIsDisplayed()
+        composeRule.onNodeWithText("Close").assertIsDisplayed().performClick()
         composeRule.onNodeWithText("Update now").assertIsDisplayed().performClick()
         assertTrue(updateClicked)
         composeRule.onNodeWithText("Later").assertIsDisplayed()

@@ -24,7 +24,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,6 +56,7 @@ fun AppUpdateDialog(
     val p = LocalFakeFramePalette.current
     val feedback = LocalFeedback.current
     val canDismiss = !manifest.mandatory && updateState.phase != UpdateDialogPhase.DOWNLOADING
+    var showWhatsNew by remember(manifest.versionCode) { mutableStateOf(false) }
 
     val enterAnim = remember(manifest.versionCode) { Animatable(if (animationsOn) 0f else 1f) }
     LaunchedEffect(manifest.versionCode, animationsOn) {
@@ -155,21 +158,12 @@ fun AppUpdateDialog(
                         }
                     }
 
-                    val notesText = manifest.notes.ifBlank {
-                        "Includes bug fixes, smoother gameplay, and updated release polish."
-                    }
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = 160.dp)
-                            .verticalScroll(rememberScrollState())
-                    ) {
-                        Text(
-                            text = notesText,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = p.textMuted
-                        )
-                    }
+                    ExpressiveSecondaryButton(
+                        label = "What's New",
+                        animationsOn = animationsOn,
+                        onClick = { showWhatsNew = true },
+                        modifier = Modifier.fillMaxWidth()
+                    )
 
                     when (updateState.phase) {
                         UpdateDialogPhase.AVAILABLE -> {
@@ -411,6 +405,67 @@ fun AppUpdateDialog(
                         }
 
                         UpdateDialogPhase.HIDDEN -> Unit
+                    }
+                }
+            }
+        }
+    }
+
+    if (showWhatsNew) {
+        val notesText = manifest.notes.ifBlank {
+            "Includes bug fixes, smoother gameplay, and updated release polish."
+        }
+        Dialog(
+            onDismissRequest = {
+                feedback?.trigger(HapticEvent.TAP)
+                showWhatsNew = false
+            },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Spacing.gutter)
+            ) {
+                Surface(
+                    shape = expressiveCardShape(0),
+                    color = p.surface,
+                    border = BorderStroke(1.5.dp, p.outline.copy(alpha = 0.35f)),
+                    modifier = Modifier
+                        .widthIn(max = SizeTokens.maxTabletWidth)
+                        .fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(Spacing.xl),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.md)
+                    ) {
+                        Text(
+                            text = "What's New in v${manifest.versionName}",
+                            style = MaterialTheme.typography.titleLarge,
+                            color = p.text
+                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 280.dp)
+                                .verticalScroll(rememberScrollState())
+                        ) {
+                            Text(
+                                text = notesText,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = p.textMuted
+                            )
+                        }
+                        ExpressivePrimaryButton(
+                            label = "Close",
+                            containerColor = p.coral,
+                            contentColor = p.onCoral,
+                            animationsOn = animationsOn,
+                            onClick = { showWhatsNew = false }
+                        )
                     }
                 }
             }
