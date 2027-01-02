@@ -137,7 +137,7 @@ fun AppUpdateDialog(
                         horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Surface(shape = FakeFrameShapes.pill, color = p.lemon) {
+                        Surface(shape = FakeFrameShapes.badge, color = p.lemon) {
                             Text(
                                 text = "v${manifest.versionName}",
                                 color = p.onLemon,
@@ -147,7 +147,7 @@ fun AppUpdateDialog(
                             )
                         }
                         if (manifest.mandatory) {
-                            Surface(shape = FakeFrameShapes.pill, color = p.pink) {
+                            Surface(shape = FakeFrameShapes.badge, color = p.pink) {
                                 Text(
                                     text = "Required update",
                                     color = p.onPink,
@@ -326,8 +326,20 @@ fun AppUpdateDialog(
 
                         UpdateDialogPhase.READY_OR_INSTALLING -> {
                             val checkScale = remember { Animatable(if (animationsOn) 0.5f else 1f) }
+                            val checkDraw = remember { Animatable(if (animationsOn) 0f else 1f) }
                             LaunchedEffect(Unit) {
-                                if (animationsOn) checkScale.animateTo(1f, MotionTokens.bouncySpring())
+                                if (animationsOn) {
+                                    checkScale.animateTo(1f, MotionTokens.bouncySpring())
+                                } else {
+                                    checkScale.snapTo(1f)
+                                }
+                            }
+                            LaunchedEffect(Unit) {
+                                if (animationsOn) {
+                                    checkDraw.animateTo(1f, tween(360, easing = MotionTokens.easeStandard))
+                                } else {
+                                    checkDraw.snapTo(1f)
+                                }
                             }
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -344,7 +356,11 @@ fun AppUpdateDialog(
                                         }
                                 ) {
                                     Surface(shape = FakeFrameShapes.pill, color = p.mint, modifier = Modifier.matchParentSize()) {}
-                                    CheckmarkIcon(tint = p.onMint, modifier = Modifier.size(18.dp))
+                                    CheckmarkIcon(
+                                        tint = p.onMint,
+                                        progress = checkDraw.value,
+                                        modifier = Modifier.size(18.dp)
+                                    )
                                 }
                                 Text(
                                     text = "Update downloaded and verified. Confirm install on the Android prompt.",

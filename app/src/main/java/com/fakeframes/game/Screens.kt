@@ -191,11 +191,12 @@ fun HomeScreen(
                 style = MaterialTheme.typography.titleMedium.copy(
                     fontFamily = BricolageFontFamily,
                     fontWeight = FontWeight.ExtraBold,
-                    fontSize = 18.sp,
+                    fontSize = 17.sp,
                     lineHeight = 20.sp
                 ),
                 color = p.text,
-                maxLines = 2,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
             HomeWhatsNewTogglePill(
@@ -279,7 +280,7 @@ fun HomeScreen(
                                 feedback?.trigger(HapticEvent.TAP)
                                 s.navigateTo("players")
                             },
-                            shape = FakeFrameShapes.pill,
+                            shape = FakeFrameShapes.badge,
                             color = p.surface,
                             modifier = Modifier.semantics {
                                 contentDescription = "${s.playerSlots.size} players in squad. Tap to manage."
@@ -294,64 +295,78 @@ fun HomeScreen(
                         }
                     }
 
-        // Play mode toggle: Pass & Play vs LAN Multi-Phone
+        // Play mode toggle: Pass & Play vs LAN Multi-Phone (sliding pill indicator)
+        val playModeIdx = if (s.homePlayMode == "lan") 1 else 0
+        val playModeThumb by animateFloatAsState(
+            targetValue = playModeIdx.toFloat(),
+            animationSpec = if (animationsOn) MotionTokens.bouncySpring() else tween(0),
+            label = "homePlayModeSlide"
+        )
         Surface(
             shape = FakeFrameShapes.pill,
             color = p.surface,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Row(
+            androidx.compose.foundation.layout.BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(Spacing.xs),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+                    .padding(Spacing.xs)
             ) {
-                listOf("local" to "Pass & Play", "lan" to "LAN Multi-Phone").forEach { (id, label) ->
-                    val selected = s.homePlayMode == id
-                    val interaction = remember { MutableInteractionSource() }
-                    val pillBg by animateColorAsState(
-                        targetValue = if (selected) p.lemon else Color.Transparent,
-                        animationSpec = if (animationsOn) tween(MotionTokens.DURATION_FAST) else tween(0),
-                        label = "homePlayModeBg"
-                    )
-                    val pillFg by animateColorAsState(
-                        targetValue = if (selected) p.onLemon else p.textMuted,
-                        animationSpec = if (animationsOn) tween(MotionTokens.DURATION_FAST) else tween(0),
-                        label = "homePlayModeFg"
-                    )
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = SizeTokens.minTouchTarget)
-                            .pressScale(interaction, animationsOn)
-                            .clip(FakeFrameShapes.pill)
-                            .background(pillBg)
-                            .clickable(
-                                interactionSource = interaction,
-                                indication = androidx.compose.foundation.LocalIndication.current,
-                                role = Role.Tab
-                            ) {
-                                feedback?.trigger(HapticEvent.TAP)
-                                s.homePlayMode = id
-                            }
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                            modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs)
+                val slotW = (maxWidth - Spacing.xs) / 2f
+                Box(
+                    modifier = Modifier
+                        .size(width = slotW, height = SizeTokens.minTouchTarget)
+                        .graphicsLayer {
+                            translationX = ((slotW + Spacing.xs) * playModeThumb).toPx()
+                        }
+                        .clip(FakeFrameShapes.pill)
+                        .background(p.lemon)
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.xs)
+                ) {
+                    listOf("local" to "Pass & Play", "lan" to "LAN Multi-Phone").forEach { (id, label) ->
+                        val selected = s.homePlayMode == id
+                        val interaction = remember { MutableInteractionSource() }
+                        val pillFg by animateColorAsState(
+                            targetValue = if (selected) p.onLemon else p.textMuted,
+                            animationSpec = if (animationsOn) tween(MotionTokens.DURATION_FAST) else tween(0),
+                            label = "homePlayModeFg"
+                        )
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = SizeTokens.minTouchTarget)
+                                .pressScale(interaction, animationsOn)
+                                .clip(FakeFrameShapes.pill)
+                                .clickable(
+                                    interactionSource = interaction,
+                                    indication = androidx.compose.foundation.LocalIndication.current,
+                                    role = Role.Tab
+                                ) {
+                                    feedback?.trigger(HapticEvent.TAP)
+                                    s.homePlayMode = id
+                                }
                         ) {
-                            if (id == "lan") {
-                                WifiLanIcon(tint = pillFg, modifier = Modifier.size(16.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                                modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs)
+                            ) {
+                                if (id == "lan") {
+                                    WifiLanIcon(tint = pillFg, modifier = Modifier.size(16.dp))
+                                }
+                                Text(
+                                    text = label,
+                                    color = pillFg,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
-                            Text(
-                                text = label,
-                                color = pillFg,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
                         }
                     }
                 }
@@ -376,54 +391,65 @@ fun HomeScreen(
                     val savedTicket = s.lanSession.pendingReconnectTicket
                     if (s.lanSession.roleMode == com.fakeframes.game.lan.LanRoleMode.NONE && savedTicket != null) {
                         Surface(
-                            shape = FakeFrameShapes.card,
+                            shape = FakeFrameShapes.banner,
                             color = p.surfaceHigh,
                             border = BorderStroke(1.5.dp, p.lemon.copy(alpha = 0.7f)),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Row(
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(Spacing.lg),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(Spacing.md)
+                                    .padding(Spacing.md),
+                                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
                             ) {
-                                WifiLanIcon(tint = p.lemon, modifier = Modifier.size(22.dp))
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        text = "Rejoin ${savedTicket.roomName}",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = p.text,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = "${savedTicket.hostIp}:${savedTicket.port}",
-                                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
-                                        color = p.textMuted
-                                    )
-                                }
-                                ExpressiveTextAction(
-                                    label = "Dismiss",
-                                    color = p.textMuted,
-                                    onClick = { s.lanSession.clearSavedReconnectTicket() }
-                                )
-                                Surface(
-                                    shape = FakeFrameShapes.pill,
-                                    color = p.lemon,
-                                    onClick = {
-                                        s.lanSession.rejoinSavedTicket(savedTicket) {
-                                            s.navigateTo("lan_lobby")
-                                        }
-                                    }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(Spacing.md)
                                 ) {
-                                    Text(
-                                        text = "Rejoin",
-                                        color = p.onLemon,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm)
+                                    WifiLanIcon(tint = p.accentText, modifier = Modifier.size(22.dp))
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            text = "Rejoin ${savedTicket.roomName}",
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = p.text,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = "${savedTicket.hostIp}:${savedTicket.port}",
+                                            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                                            color = p.textMuted
+                                        )
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    ExpressiveTextAction(
+                                        label = "Dismiss",
+                                        color = p.textMuted,
+                                        onClick = { s.lanSession.clearSavedReconnectTicket() }
                                     )
+                                    Surface(
+                                        shape = FakeFrameShapes.pill,
+                                        color = p.lemon,
+                                        onClick = {
+                                            s.lanSession.rejoinSavedTicket(savedTicket) {
+                                                s.navigateTo("lan_lobby")
+                                            }
+                                        }
+                                    ) {
+                                        Text(
+                                            text = "Rejoin",
+                                            color = p.onLemon,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.sm)
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -459,12 +485,12 @@ fun HomeScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Surface(
-                                        shape = FakeFrameShapes.pill,
-                                        color = Color(0xFF1D0C0B).copy(alpha = 0.85f)
+                                        shape = FakeFrameShapes.badge,
+                                        color = p.onCoral.copy(alpha = 0.85f)
                                     ) {
                                         Text(
                                             text = "1 host + friends",
-                                            color = Color.White,
+                                            color = p.coral,
                                             style = MaterialTheme.typography.labelMedium,
                                             modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 2.dp)
                                         )
@@ -474,7 +500,7 @@ fun HomeScreen(
                                         modifier = Modifier
                                             .size(SizeTokens.avatarLarge)
                                             .clip(FakeFrameShapes.pill)
-                                            .background(Color(0xFF1D0C0B).copy(alpha = 0.90f))
+                                            .background(p.onCoral.copy(alpha = 0.88f))
                                     ) {
                                         WifiLanIcon(tint = p.coral, modifier = Modifier.size(28.dp))
                                     }
@@ -521,7 +547,7 @@ fun HomeScreen(
                                     modifier = Modifier
                                         .size(SizeTokens.avatarDefault)
                                         .clip(FakeFrameShapes.pill)
-                                        .background(Color(0xFF06271C).copy(alpha = 0.90f))
+                                        .background(p.onMint.copy(alpha = 0.88f))
                                 ) {
                                     QrCodeIcon(tint = p.mint, modifier = Modifier.size(Spacing.xl))
                                 }
@@ -611,12 +637,12 @@ fun HomeScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Surface(
-                                shape = FakeFrameShapes.pill,
-                                color = Color(0xFF1D0C0B).copy(alpha = 0.85f)
+                                shape = FakeFrameShapes.badge,
+                                color = p.onCoral.copy(alpha = 0.85f)
                             ) {
                                 Text(
                                     text = "3 to 20 players",
-                                    color = Color.White,
+                                    color = p.coral,
                                     style = MaterialTheme.typography.labelMedium,
                                     modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 2.dp)
                                 )
@@ -643,9 +669,9 @@ fun HomeScreen(
                             modifier = Modifier
                                 .size(SizeTokens.avatarLarge)
                                 .clip(FakeFrameShapes.pill)
-                                .background(Color(0xFF1D0C0B).copy(alpha = 0.88f))
+                                .background(p.onCoral.copy(alpha = 0.88f))
                         ) {
-                            SolidPlayTriangleIcon(tint = p.lemon, modifier = Modifier.size(Spacing.xl))
+                            SolidPlayTriangleIcon(tint = p.coral, modifier = Modifier.size(Spacing.xl))
                         }
                     }
 
@@ -689,7 +715,7 @@ fun HomeScreen(
                         modifier = Modifier
                             .size(SizeTokens.avatarDefault)
                             .clip(FakeFrameShapes.pill)
-                            .background(Color(0xFF06251A).copy(alpha = 0.90f))
+                            .background(p.onMint.copy(alpha = 0.88f))
                     ) {
                         WordSparkleIcon(tint = p.mint, modifier = Modifier.size(Spacing.xl))
                     }
@@ -745,7 +771,7 @@ fun HomeScreen(
                         modifier = Modifier
                             .size(SizeTokens.avatarDefault)
                             .clip(FakeFrameShapes.pill)
-                            .background(Color(0xFF2B2100).copy(alpha = 0.90f))
+                            .background(p.onLemon.copy(alpha = 0.88f))
                     ) {
                         FlameIcon(tint = p.lemon, modifier = Modifier.size(Spacing.xl))
                     }
@@ -798,7 +824,7 @@ fun HomeScreen(
                         modifier = Modifier
                             .size(SizeTokens.avatarDefault)
                             .clip(FakeFrameShapes.pill)
-                            .background(Color(0xFF06203F).copy(alpha = 0.90f))
+                            .background(p.onSky.copy(alpha = 0.88f))
                     ) {
                         ArcadeGridIcon(tint = p.sky, modifier = Modifier.size(Spacing.xl))
                     }
@@ -810,10 +836,10 @@ fun HomeScreen(
                             color = p.onSky.copy(alpha = 0.88f)
                         )
                     }
-                    Surface(shape = FakeFrameShapes.pill, color = Color(0xFF06203F).copy(alpha = 0.88f)) {
+                    Surface(shape = FakeFrameShapes.badge, color = p.onSky.copy(alpha = 0.86f)) {
                         Text(
                             text = "49 GAMES",
-                            color = Color.White,
+                            color = p.sky,
                             style = MaterialTheme.typography.labelSmall,
                             modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 2.dp)
                         )

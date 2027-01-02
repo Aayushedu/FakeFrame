@@ -1,8 +1,8 @@
 {
-  "versionCode": 9,
-  "versionName": "3.0",
-  "apkUrl": "https://github.com/Aayushedu/FakeFrame/releases/download/v3.0/FakeFrame-release.apk",
-  "notes": "Everything new and fixed since v2.2.0: LAN host crash fix, Lobby Resume/End Round controls, improved Nearby discovery & faster QR scanning, 5+ min phone-lock survival & auto-reconnect, fair persisted impostor picks, custom .wav SFX, Rapid Duel orb trail, Party Hub Surprise Me / Sync Squad / Pinned Favorites, goal-first 49-game rules, 3D Games (Beta) subsection, and Added 3D animations for limited games (Beta).",
+  "versionCode": 10,
+  "versionName": "3.1",
+  "apkUrl": "https://github.com/Aayushedu/FakeFrame/releases/download/v3.1/FakeFrame-release.apk",
+  "notes": "Decluttered All games hub (Filter dialog, ★ Favorites pinned at top, compact Playlist / 3D Beta shortcuts), balanced soft-rounded badge/metadata/banner shapes, light-theme contrast fixes on BETA/3D tags and dialogs, 48dp 2D/3D toggle, ExpressiveConfirmDialog, theme-derived hero card badges, 6 zero-dependency Compose micro-animations (sliding pill thumbs, star pop & ring burst, rolling player count, breathing unread dot, validation shake, animated update checkmark draw & staggered How to Play steps), tighter Home top bar, stacked LAN Rejoin banner, and simplified Update dialog What's New pop-up.",
   "mandatory": false,
-  "sha256": "0509018cd805a1e998ee4393a082f8609a675b8b62c0e2bde5d92358a3e81f2d"
+  "sha256": "27de757101fbfaef760a2345f041f72097c6099dddff643d25d4f57a6c3a7b79"
 }

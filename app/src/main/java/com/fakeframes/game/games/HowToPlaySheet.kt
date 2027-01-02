@@ -55,11 +55,11 @@ fun HowToPlayBottomSheet(
     val feedback = LocalFeedback.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val badgeStyles = listOf(
-        Triple(p.coral, p.onCoral, CircleShape),
-        Triple(p.lemon, p.onLemon, RoundedCornerShape(12.dp)),
-        Triple(p.mint, p.onMint, CircleShape),
-        Triple(p.sky, p.onSky, RoundedCornerShape(12.dp)),
-        Triple(p.pink, p.onPink, CircleShape)
+        Triple(p.coral, p.onCoral, FakeFrameShapes.chipMeta),
+        Triple(p.lemon, p.onLemon, FakeFrameShapes.chipMeta),
+        Triple(p.mint, p.onMint, FakeFrameShapes.chipMeta),
+        Triple(p.sky, p.onSky, FakeFrameShapes.chipMeta),
+        Triple(p.pink, p.onPink, FakeFrameShapes.chipMeta)
     )
 
     ModalBottomSheet(
@@ -110,7 +110,7 @@ fun HowToPlayBottomSheet(
                         } else {
                             "${game.minPlayers} to ${game.maxPlayers} players"
                         }
-                        Surface(shape = FakeFrameShapes.pill, color = p.surfaceHigh) {
+                        Surface(shape = FakeFrameShapes.chipMeta, color = p.surfaceHigh) {
                             Text(
                                 text = playerText,
                                 color = p.text,
@@ -118,7 +118,7 @@ fun HowToPlayBottomSheet(
                                 modifier = Modifier.padding(horizontal = Spacing.md, vertical = 6.dp)
                             )
                         }
-                        Surface(shape = FakeFrameShapes.pill, color = p.surfaceHigh) {
+                        Surface(shape = FakeFrameShapes.chipMeta, color = p.surfaceHigh) {
                             Text(
                                 text = "${game.durationMinutes} min",
                                 color = p.text,
@@ -127,7 +127,7 @@ fun HowToPlayBottomSheet(
                             )
                         }
                         if (game.isNew) {
-                            Surface(shape = FakeFrameShapes.pill, color = p.mint) {
+                            Surface(shape = FakeFrameShapes.badge, color = p.mint) {
                                 Text(
                                     text = "NEW",
                                     color = p.onMint,
@@ -138,7 +138,7 @@ fun HowToPlayBottomSheet(
                             }
                         }
                         if (game.maxContentLevel != ContentLevel.CHILL) {
-                            Surface(shape = FakeFrameShapes.pill, color = p.pink) {
+                            Surface(shape = FakeFrameShapes.badge, color = p.pink) {
                                 Text(
                                     text = game.maxContentLevel.label,
                                     color = p.onPink,
@@ -184,7 +184,7 @@ fun HowToPlayBottomSheet(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(Spacing.md)
                     ) {
-                        Surface(shape = FakeFrameShapes.pill, color = p.lemon) {
+                        Surface(shape = FakeFrameShapes.badge, color = p.lemon) {
                             Text(
                                 text = "GOAL",
                                 color = p.onLemon,
@@ -197,7 +197,7 @@ fun HowToPlayBottomSheet(
                             text = goalText,
                             color = p.text,
                             style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Bold,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -209,73 +209,86 @@ fun HowToPlayBottomSheet(
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm + 2.dp)) {
                 game.howToPlay.steps.forEachIndexed { idx, stepText ->
                     val (bg, fg, shape) = badgeStyles[idx % badgeStyles.size]
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.md + 2.dp)
-                    ) {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(shape)
-                                .background(bg)
+                    StaggerIn(index = idx, animationsOn = animationsOn) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.md + 2.dp)
                         ) {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(shape)
+                                    .background(bg)
+                            ) {
+                                Text(
+                                    text = "${idx + 1}",
+                                    color = fg,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
                             Text(
-                                text = "${idx + 1}",
-                                color = fg,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.ExtraBold
+                                text = stepText,
+                                color = p.text,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f)
                             )
                         }
-                        Text(
-                            text = stepText,
-                            color = p.text,
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.weight(1f)
-                        )
                     }
                 }
             }
 
             SectionLabel("SCORING")
-            androidx.compose.foundation.layout.FlowRow(
+            val cols = if (game.howToPlay.scoringPills.size == 4) 2 else 3
+            val scoringRows = game.howToPlay.scoringPills.withIndex().chunked(cols)
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
-                maxItemsInEachRow = if (game.howToPlay.scoringPills.size == 4) 2 else 3
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm)
             ) {
-                game.howToPlay.scoringPills.forEachIndexed { idx, (value, label) ->
-                    val valColor = when (idx % 3) {
-                        0 -> p.successText
-                        1 -> p.accentText
-                        else -> p.dangerText
-                    }
-                    Surface(
-                        shape = FakeFrameShapes.card,
-                        color = p.surfaceHigh,
-                        modifier = Modifier.weight(1f)
+                scoringRows.forEach { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                     ) {
-                        Column(
-                            modifier = Modifier.padding(vertical = Spacing.md, horizontal = Spacing.sm),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(Spacing.xs)
-                        ) {
-                            Text(
-                                text = value,
-                                color = valColor,
-                                style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
-                                fontWeight = FontWeight.ExtraBold,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                maxLines = 2
-                            )
-                            Text(
-                                text = label,
-                                color = p.textMuted,
-                                style = MaterialTheme.typography.bodySmall,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                maxLines = 3
-                            )
+                        rowItems.forEach { (idx, entry) ->
+                            val (value, label) = entry
+                            val valColor = when (idx % 3) {
+                                0 -> p.successText
+                                1 -> p.accentText
+                                else -> p.dangerText
+                            }
+                            Surface(
+                                shape = FakeFrameShapes.card,
+                                color = p.surfaceHigh,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(vertical = Spacing.md, horizontal = Spacing.sm),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(Spacing.xs)
+                                ) {
+                                    Text(
+                                        text = value,
+                                        color = valColor,
+                                        style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+                                        fontWeight = FontWeight.ExtraBold,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                        maxLines = 2
+                                    )
+                                    Text(
+                                        text = label,
+                                        color = p.textMuted,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                        maxLines = 3
+                                    )
+                                }
+                            }
+                        }
+                        repeat((cols - rowItems.size).coerceAtLeast(0)) {
+                            androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                         }
                     }
                 }
@@ -296,7 +309,7 @@ fun HowToPlayBottomSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(Spacing.md)
                 ) {
-                    Surface(shape = FakeFrameShapes.pill, color = p.pink) {
+                    Surface(shape = FakeFrameShapes.badge, color = p.pink) {
                         Text(
                             text = "TWIST",
                             color = p.onPink,

@@ -1201,7 +1201,7 @@ fun TeamAndCodewordGameScreen(
                         title = { Text("Spymasters only?") },
                         text = { Text("Confirm guessers cannot see the phone screen before unlocking Spymaster colors.") },
                         confirmButton = {
-                            ExpressiveTextAction("Unlock Key", color = p.coral, onClick = {
+                            ExpressiveTextAction("Unlock Key", color = p.dangerText, onClick = {
                                 showSpymasterConfirm = false
                                 session.spymasterKeyOpen = true
                             })

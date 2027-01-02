@@ -703,7 +703,7 @@ fun PartyPackHubScreen(
                                         modifier = Modifier
                                             .size(SizeTokens.avatarDefault)
                                             .clip(FakeFrameShapes.pill)
-                                            .background(Color(0xFF140D24).copy(alpha = 0.88f))
+                                            .background(p.text.copy(alpha = 0.14f))
                                     ) {
                                         item.icon()
                                     }

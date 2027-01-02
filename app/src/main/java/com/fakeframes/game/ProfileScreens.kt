@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -143,33 +144,23 @@ fun ProfileEditorScreen(
     var frame by remember(initialProfile.profileId) { mutableStateOf(initialProfile.frame) }
     var nameFocused by remember { mutableStateOf(false) }
     var showValidationError by remember { mutableStateOf(false) }
+    var shakeTrigger by remember { mutableIntStateOf(0) }
     var confirmReset by remember { mutableStateOf(false) }
 
     if (confirmReset && onReset != null) {
-        AlertDialog(
-            onDismissRequest = { confirmReset = false },
-            containerColor = p.surface,
-            titleContentColor = p.text,
-            textContentColor = p.textMuted,
-            title = { Text("Reset local profile?") },
-            text = { Text("Clears your saved display name, avatar color, frame, and generates a new local profile ID.") },
-            confirmButton = {
-                ExpressiveTextAction(
-                    label = "Reset",
-                    color = p.dangerText,
-                    onClick = {
-                        confirmReset = false
-                        onReset()
-                    }
-                )
+        ExpressiveConfirmDialog(
+            title = "Reset local profile?",
+            message = "Clears your saved display name, avatar color, frame, and generates a new local profile ID.",
+            confirmLabel = "Reset",
+            dismissLabel = "Cancel",
+            animationsOn = animationsOn,
+            confirmContainerColor = p.pink,
+            confirmContentColor = p.onPink,
+            onConfirm = {
+                confirmReset = false
+                onReset()
             },
-            dismissButton = {
-                ExpressiveTextAction(
-                    label = "Cancel",
-                    color = p.text,
-                    onClick = { confirmReset = false }
-                )
-            }
+            onDismiss = { confirmReset = false }
         )
     }
 
@@ -192,6 +183,7 @@ fun ProfileEditorScreen(
                         val trimmed = nameInput.trim()
                         if (trimmed.isEmpty()) {
                             showValidationError = true
+                            shakeTrigger++
                             feedback?.trigger(HapticEvent.BUZZ)
                         } else {
                             showValidationError = false
@@ -297,6 +289,7 @@ fun ProfileEditorScreen(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .validationShake(shakeTrigger, animationsOn)
                         .onFocusChanged { nameFocused = it.isFocused }
                         .then(
                             if (nameFocused) {
@@ -384,7 +377,10 @@ fun ProfileEditorScreen(
                                         feedback?.trigger(HapticEvent.SELECT)
                                         colorIndex = idx
                                     }
-                                    .semantics { contentDescription = spec.name }
+                                    .semantics {
+                                        contentDescription = spec.name
+                                        stateDescription = if (selected) "Selected" else "Not selected"
+                                    }
                             ) {
                                 if (selected) {
                                     CheckmarkIcon(tint = spec.onFill, modifier = Modifier.size(18.dp))

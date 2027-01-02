@@ -56,6 +56,7 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -2037,6 +2038,27 @@ fun RankedScoreRow(
 }
 
 @Composable
+fun PlayersGroupIcon(tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val w = size.width; val h = size.height
+        val sw = size.minDimension * 0.095f
+        drawCircle(tint, radius = w * 0.145f, center = Offset(w * 0.37f, h * 0.34f), style = Stroke(width = sw))
+        val body1 = Path().apply {
+            moveTo(w * 0.16f, h * 0.78f)
+            quadraticTo(w * 0.19f, h * 0.56f, w * 0.37f, h * 0.56f)
+            quadraticTo(w * 0.55f, h * 0.56f, w * 0.58f, h * 0.78f)
+        }
+        drawPath(body1, tint, style = Stroke(width = sw, cap = StrokeCap.Round))
+        drawCircle(tint, radius = w * 0.11f, center = Offset(w * 0.70f, h * 0.38f), style = Stroke(width = sw * 0.9f))
+        val body2 = Path().apply {
+            moveTo(w * 0.64f, h * 0.57f)
+            quadraticTo(w * 0.80f, h * 0.59f, w * 0.84f, h * 0.76f)
+        }
+        drawPath(body2, tint, style = Stroke(width = sw * 0.9f, cap = StrokeCap.Round))
+    }
+}
+
+@Composable
 fun FloatingPillBottomNav(
     activeTab: String,
     animationsOn: Boolean,
@@ -2051,6 +2073,12 @@ fun FloatingPillBottomNav(
             "players" to "Players"
         )
     }
+    val activeIdx = if (activeTab == "players") 1 else 0
+    val thumbProgress by animateFloatAsState(
+        targetValue = activeIdx.toFloat(),
+        animationSpec = if (animationsOn) MotionTokens.bouncySpring() else tween(0),
+        label = "navThumbSlide"
+    )
     Surface(
         shape = FakeFrameShapes.pill,
         color = p.surface,
@@ -2058,57 +2086,68 @@ fun FloatingPillBottomNav(
         shadowElevation = 6.dp,
         modifier = modifier.fillMaxWidth()
     ) {
-        Row(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(Spacing.xs),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(Spacing.xs)
         ) {
-            tabs.forEach { (id, label) ->
-                val selected = activeTab == id
-                val interactionSource = remember { MutableInteractionSource() }
-                val pillBg by animateColorAsState(
-                    targetValue = if (selected) p.lemon else Color.Transparent,
-                    animationSpec = if (animationsOn) tween(MotionTokens.DURATION_FAST) else tween(0),
-                    label = "navPillBg"
-                )
-                val pillFg by animateColorAsState(
-                    targetValue = if (selected) p.onLemon else p.textMuted,
-                    animationSpec = if (animationsOn) tween(MotionTokens.DURATION_FAST) else tween(0),
-                    label = "navPillFg"
-                )
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = SizeTokens.minTouchTarget)
-                        .pressScale(interactionSource, animationsOn)
-                        .clip(FakeFrameShapes.pill)
-                        .background(pillBg)
-                        .clickable(
-                            interactionSource = interactionSource,
-                            indication = androidx.compose.foundation.LocalIndication.current,
-                            role = Role.Tab
-                        ) {
-                            feedback?.trigger(HapticEvent.TAP)
-                            onSelect(id)
-                        }
-                ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm)
+            val slotW = (maxWidth - Spacing.xs) / 2f
+            Box(
+                modifier = Modifier
+                    .width(slotW)
+                    .height(SizeTokens.minTouchTarget)
+                    .graphicsLayer {
+                        translationX = ((slotW + Spacing.xs) * thumbProgress).toPx()
+                    }
+                    .clip(FakeFrameShapes.pill)
+                    .background(p.lemon)
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                tabs.forEach { (id, label) ->
+                    val selected = activeTab == id
+                    val interactionSource = remember { MutableInteractionSource() }
+                    val pillFg by animateColorAsState(
+                        targetValue = if (selected) p.onLemon else p.textMuted,
+                        animationSpec = if (animationsOn) tween(MotionTokens.DURATION_FAST) else tween(0),
+                        label = "navPillFg"
+                    )
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = SizeTokens.minTouchTarget)
+                            .pressScale(interactionSource, animationsOn)
+                            .clip(FakeFrameShapes.pill)
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = androidx.compose.foundation.LocalIndication.current,
+                                role = Role.Tab
+                            ) {
+                                feedback?.trigger(HapticEvent.TAP)
+                                onSelect(id)
+                            }
                     ) {
-                        if (id == "home" && selected) {
-                            HomeIcon(tint = pillFg, modifier = Modifier.size(16.dp))
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm)
+                        ) {
+                            if (id == "home") {
+                                HomeIcon(tint = pillFg, modifier = Modifier.size(16.dp))
+                            } else {
+                                PlayersGroupIcon(tint = pillFg, modifier = Modifier.size(18.dp))
+                            }
+                            Text(
+                                text = label,
+                                color = pillFg,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
-                        Text(
-                            text = label,
-                            color = pillFg,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Bold
-                        )
                     }
                 }
             }
@@ -2408,7 +2447,7 @@ fun VisualModeTogglePill(
     val onToggle = LocalOnToggleVisual3d.current ?: return
     val p = LocalFakeFramePalette.current
     val pillColor = if (visual3dOn && !batterySaver) p.mint.copy(alpha = 0.22f) else p.surfaceHigh
-    val contentColor = if (visual3dOn && !batterySaver) p.mint else p.textMuted
+    val contentColor = if (visual3dOn && !batterySaver) p.successText else p.textMuted
     val borderColor = if (visual3dOn && !batterySaver) p.mint.copy(alpha = 0.6f) else p.outline.copy(alpha = 0.4f)
 
     Surface(
@@ -2418,7 +2457,7 @@ fun VisualModeTogglePill(
         color = pillColor,
         border = BorderStroke(1.dp, borderColor),
         modifier = modifier
-            .defaultMinSize(minWidth = 48.dp, minHeight = 40.dp)
+            .defaultMinSize(minWidth = SizeTokens.minTouchTarget, minHeight = SizeTokens.minTouchTarget)
             .semantics {
                 contentDescription = when {
                     batterySaver -> "2D visuals active due to Battery Saver"
@@ -2442,6 +2481,133 @@ fun VisualModeTogglePill(
                 color = contentColor,
                 maxLines = 1
             )
+        }
+    }
+}
+
+fun Modifier.validationShake(
+    trigger: Int,
+    animationsOn: Boolean
+): Modifier = composed {
+    val offsetX = remember { Animatable(0f) }
+    val density = LocalDensity.current
+    LaunchedEffect(trigger, animationsOn) {
+        if (trigger > 0 && animationsOn) {
+            val steps = listOf(-8f, 7f, -5f, 3f, 0f)
+            for (dpVal in steps) {
+                val px = with(density) { dpVal.dp.toPx() }
+                offsetX.animateTo(px, tween(durationMillis = 62, easing = LinearEasing))
+            }
+        } else {
+            offsetX.snapTo(0f)
+        }
+    }
+    graphicsLayer { translationX = offsetX.value }
+}
+
+@Composable
+fun ExpressiveConfirmDialog(
+    title: String,
+    message: String,
+    confirmLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    dismissLabel: String = "Cancel",
+    animationsOn: Boolean = true,
+    confirmContainerColor: Color = LocalFakeFramePalette.current.coral,
+    confirmContentColor: Color = LocalFakeFramePalette.current.onCoral,
+    badgeText: String? = null,
+    badgeBackgroundColor: Color = LocalFakeFramePalette.current.mint.copy(alpha = 0.22f),
+    badgeTextColor: Color = LocalFakeFramePalette.current.successText
+) {
+    val p = LocalFakeFramePalette.current
+    val feedback = LocalFeedback.current
+    val enterAnim = remember { Animatable(if (animationsOn) 0f else 1f) }
+    LaunchedEffect(animationsOn) {
+        if (animationsOn) enterAnim.animateTo(1f, MotionTokens.bouncySpring())
+        else enterAnim.snapTo(1f)
+    }
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = {
+            feedback?.trigger(HapticEvent.TAP)
+            onDismiss()
+        },
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.gutter)
+        ) {
+            Surface(
+                shape = expressiveCardShape(0),
+                color = p.surface,
+                border = BorderStroke(1.5.dp, p.outline.copy(alpha = 0.35f)),
+                modifier = Modifier
+                    .widthIn(max = SizeTokens.maxTabletWidth)
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        val t = enterAnim.value
+                        alpha = t.coerceIn(0f, 1f)
+                        val sc = 0.92f + 0.08f * t
+                        scaleX = sc
+                        scaleY = sc
+                    }
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(Spacing.xl),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.md)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
+                    ) {
+                        if (!badgeText.isNullOrBlank()) {
+                            Surface(shape = FakeFrameShapes.badge, color = badgeBackgroundColor) {
+                                Text(
+                                    text = badgeText,
+                                    color = badgeTextColor,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier.padding(horizontal = Spacing.sm, vertical = 3.dp)
+                                )
+                            }
+                        }
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = p.text,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Text(
+                        text = message,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = p.textMuted
+                    )
+                    ExpressivePrimaryButton(
+                        label = confirmLabel,
+                        containerColor = confirmContainerColor,
+                        contentColor = confirmContentColor,
+                        animationsOn = animationsOn,
+                        onClick = onConfirm
+                    )
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ExpressiveTextAction(
+                            label = dismissLabel,
+                            color = p.textMuted,
+                            onClick = onDismiss
+                        )
+                    }
+                }
+            }
         }
     }
 }

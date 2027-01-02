@@ -69,6 +69,9 @@ object SizeTokens {
 }
 
 object FakeFrameShapes {
+    val badge: Shape = RoundedCornerShape(8.dp)
+    val chipMeta: Shape = RoundedCornerShape(10.dp)
+    val banner: Shape = RoundedCornerShape(12.dp)
     val small: Shape = RoundedCornerShape(12.dp)
     val medium: Shape = RoundedCornerShape(16.dp)
     val card: Shape = RoundedCornerShape(24.dp)

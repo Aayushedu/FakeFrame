@@ -38,8 +38,8 @@ android {
         applicationId = "com.fakeframes.game"
         minSdk = 23
         targetSdk = 36
-        versionCode = 9
-        versionName = "3.0"
+        versionCode = 10
+        versionName = "3.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         val feedbackEndpointUrl = secretOrEnv("FEEDBACK_ENDPOINT_URL").replace("\"", "\\\"")
         val feedbackSupportEmail = secretOrEnv("FEEDBACK_SUPPORT_EMAIL")

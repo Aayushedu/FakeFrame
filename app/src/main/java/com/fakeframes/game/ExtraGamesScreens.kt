@@ -2670,7 +2670,7 @@ fun DontSaySameScreen(
                         Text(
                             text = if (session.thinkSecondsLeft > 0) "${session.thinkSecondsLeft}" else if (session.pulseCount > 0) "${session.pulseCount}" else "NOW!",
                             style = MaterialTheme.typography.displayLarge.copy(fontFeatureSettings = "tnum"),
-                            color = p.coral,
+                            color = p.dangerText,
                             modifier = Modifier.graphicsLayer {
                                 scaleX = countScale.value
                                 scaleY = countScale.value
@@ -3640,8 +3640,8 @@ fun GameNightScreen(
                                 horizontalArrangement = Arrangement.spacedBy(Spacing.sm)
                             ) {
                                 Text("${idx + 1}. ${entry.title}", style = MaterialTheme.typography.titleSmall, color = p.text, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                ExpressiveSecondaryButton(label = "Up", animationsOn = animationsOn, onClick = { session.moveUp(idx) })
-                                ExpressiveSecondaryButton(label = "Down", animationsOn = animationsOn, onClick = { session.moveDown(idx) })
+                                ExpressiveSecondaryButton(label = "↑", animationsOn = animationsOn, onClick = { session.moveUp(idx) })
+                                ExpressiveSecondaryButton(label = "↓", animationsOn = animationsOn, onClick = { session.moveDown(idx) })
                             }
                         }
                     }

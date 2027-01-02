@@ -485,33 +485,23 @@ fun Game(
     var pendingBeta3dConfirm by remember { mutableStateOf(false) }
 
     if (pendingBeta3dConfirm) {
-        AlertDialog(
-            onDismissRequest = { pendingBeta3dConfirm = false },
-            containerColor = p.surface,
-            titleContentColor = p.text,
-            textContentColor = p.textMuted,
-            title = { Text("Enable 3D Animation (BETA)?") },
-            text = {
-                Text("3D animation mode is still in beta and may not work properly on all devices. You can switch back to 2D anytime.")
+        ExpressiveConfirmDialog(
+            title = "Enable 3D Animation?",
+            message = "3D animation mode is still in beta and may not work properly on all devices. You can switch back to 2D anytime.",
+            confirmLabel = "Enable",
+            dismissLabel = "Cancel",
+            animationsOn = animationsOn,
+            confirmContainerColor = p.mint,
+            confirmContentColor = p.onMint,
+            badgeText = "BETA",
+            badgeBackgroundColor = p.mint.copy(alpha = 0.22f),
+            badgeTextColor = p.successText,
+            onConfirm = {
+                pendingBeta3dConfirm = false
+                onVisual3dChange(true)
             },
-            confirmButton = {
-                ExpressiveTextAction(
-                    label = "Enable",
-                    color = p.mint,
-                    onClick = {
-                        pendingBeta3dConfirm = false
-                        onVisual3dChange(true)
-                    }
-                )
-            },
-            dismissButton = {
-                ExpressiveTextAction(
-                    label = "Cancel",
-                    color = p.textMuted,
-                    onClick = {
-                        pendingBeta3dConfirm = false
-                    }
-                )
+            onDismiss = {
+                pendingBeta3dConfirm = false
             }
         )
     }

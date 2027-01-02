@@ -12,6 +12,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.net.toUri
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -96,6 +97,43 @@ data class WhatsNewRelease(
 )
 
 internal val FAKE_FRAME_RELEASES: List<WhatsNewRelease> = listOf(
+    WhatsNewRelease(
+        versionCode = 10,
+        versionName = "3.1",
+        headline = "What's New in v3.1",
+        subtitle = "UI polish, balanced shapes, contrast fixes & crisp micro-animations.",
+        sections = listOf(
+            WhatsNewSection(
+                title = "Balanced UI & Contrast",
+                badge = "UI POLISH",
+                items = listOf(
+                    "Added soft-rounded badge (8dp), metadata (10dp), and banner (12dp) shapes while keeping action buttons and filter chips pill-shaped.",
+                    "Improved light-theme text contrast on BETA/3D tags, dialogs, and the 2D/3D toggle (now a 48dp touch target).",
+                    "Replaced hardcoded dark hero card badge tints with theme-derived palette colors.",
+                    "Unified confirmation dialogs with ExpressiveConfirmDialog matching the Update dialog style."
+                )
+            ),
+            WhatsNewSection(
+                title = "Micro-Animations",
+                badge = "MOTION",
+                items = listOf(
+                    "Spring-sliding thumb indicator on Pass & Play / LAN toggle and bottom nav (with balanced Home & Players icons).",
+                    "Favorite star bounce + radial ring burst and directional rolling player count in All Games.",
+                    "Breathing unread dot on New release notes, input validation shake, animated update checkmark draw, and staggered How to Play steps."
+                )
+            ),
+            WhatsNewSection(
+                title = "Layout & Updater",
+                badge = "POLISH",
+                items = listOf(
+                    "Tighter Home top bar so FakeFrames Party stays on a single line on narrow phones.",
+                    "Stacked LAN Rejoin banner to prevent long room names from truncating.",
+                    "Decluttered All games hub (8 rows → 4 calm rows) with a Filter dialog, ★ Favorites pinned at the top, and compact Playlist / 3D Beta shortcuts.",
+                    "Includes the simplified Update dialog with a compact What's New pop-up button."
+                )
+            )
+        )
+    ),
     WhatsNewRelease(
         versionCode = 9,
         versionName = "3.0",
@@ -586,7 +624,7 @@ fun HomeWhatsNewTogglePill(
     val fg = if (showingWhatsNew) p.onLemon else p.text
 
     Surface(
-        shape = FakeFrameShapes.pill,
+        shape = FakeFrameShapes.banner,
         color = bg,
         border = BorderStroke(
             width = 1.dp,
@@ -595,7 +633,7 @@ fun HomeWhatsNewTogglePill(
         modifier = modifier
             .heightIn(min = SizeTokens.minTouchTarget)
             .pressScale(interactionSource, animationsOn)
-            .clip(FakeFrameShapes.pill)
+            .clip(FakeFrameShapes.banner)
             .clickable(
                 interactionSource = interactionSource,
                 indication = androidx.compose.foundation.LocalIndication.current,
@@ -620,7 +658,7 @@ fun HomeWhatsNewTogglePill(
         ) {
             WhatsNewSparkIcon(tint = fg, modifier = Modifier.size(14.dp))
             Text(
-                text = if (showingWhatsNew) "Games" else "What's New",
+                text = if (showingWhatsNew) "Games" else "New",
                 style = MaterialTheme.typography.labelLarge.copy(fontSize = 12.sp),
                 fontWeight = FontWeight.Bold,
                 color = fg,
@@ -628,14 +666,66 @@ fun HomeWhatsNewTogglePill(
                 softWrap = false
             )
             if (hasUnread && !showingWhatsNew) {
-                Box(
-                    Modifier
-                        .size(7.dp)
-                        .clip(FakeFrameShapes.pill)
-                        .background(p.coral)
-                )
+                BreathingUnreadDot(color = p.coral, animationsOn = animationsOn)
             }
         }
+    }
+}
+
+@Composable
+private fun BreathingUnreadDot(
+    color: Color,
+    animationsOn: Boolean
+) {
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    var isStarted by remember(lifecycle) {
+        mutableStateOf(lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED))
+    }
+    androidx.compose.runtime.DisposableEffect(lifecycle) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, _ ->
+            isStarted = lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
+        }
+        lifecycle.addObserver(obs)
+        onDispose { lifecycle.removeObserver(obs) }
+    }
+    val pulseProgress = if (animationsOn && isStarted) {
+        val inf = androidx.compose.animation.core.rememberInfiniteTransition(label = "unreadDot")
+        inf.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                animation = tween(durationMillis = 1900, easing = MotionTokens.easeStandard),
+                repeatMode = androidx.compose.animation.core.RepeatMode.Restart
+            ),
+            label = "unreadPulse"
+        ).value
+    } else {
+        0f
+    }
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier.size(12.dp)
+    ) {
+        if (animationsOn && isStarted) {
+            Box(
+                Modifier
+                    .size(7.dp)
+                    .graphicsLayer {
+                        val sc = 1f + pulseProgress * 1.15f
+                        scaleX = sc
+                        scaleY = sc
+                        alpha = (1f - pulseProgress) * 0.65f
+                    }
+                    .clip(FakeFrameShapes.pill)
+                    .background(color)
+            )
+        }
+        Box(
+            Modifier
+                .size(7.dp)
+                .clip(FakeFrameShapes.pill)
+                .background(color)
+        )
     }
 }
 
@@ -774,7 +864,7 @@ fun WhatsNewHomeContent(
                         modifier = Modifier
                             .size(SizeTokens.avatarLarge)
                             .clip(FakeFrameShapes.pill)
-                            .background(Color(0xFF2B2100).copy(alpha = 0.88f))
+                            .background(p.onLemon.copy(alpha = 0.88f))
                     ) {
                         SunflowerIcon(modifier = Modifier.size(32.dp))
                     }
@@ -783,12 +873,12 @@ fun WhatsNewHomeContent(
                         verticalArrangement = Arrangement.spacedBy(Spacing.xs)
                     ) {
                         Surface(
-                            shape = FakeFrameShapes.pill,
-                            color = Color(0xFF2B2100).copy(alpha = 0.88f)
+                            shape = FakeFrameShapes.badge,
+                            color = p.onLemon.copy(alpha = 0.88f)
                         ) {
                             Text(
                                 text = "RELEASE v${latest.versionName}",
-                                color = Color.White,
+                                color = p.lemon,
                                 style = MaterialTheme.typography.labelSmall,
                                 modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs)
                             )

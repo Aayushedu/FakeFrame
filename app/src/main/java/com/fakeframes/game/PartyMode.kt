@@ -550,12 +550,12 @@ fun PartyMode(
                     verticalArrangement = Arrangement.spacedBy(Spacing.lg)
                 ) {
                     Surface(
-                        shape = FakeFrameShapes.pill,
-                        color = Color(0xFF1E0B24).copy(alpha = 0.85f)
+                        shape = FakeFrameShapes.badge,
+                        color = p.onPink.copy(alpha = 0.85f)
                     ) {
                         Text(
                             text = if (isDare) "DARE" else "TRUTH",
-                            color = Color.White,
+                            color = p.pink,
                             style = MaterialTheme.typography.labelMedium,
                             modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.xs + 2.dp)
                         )
